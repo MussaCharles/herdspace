@@ -2,7 +2,7 @@
 
 Scope: find the herdspace command or key for each VS Code action that you use.
 
-herdspace is terminal first. Herdr holds the terminals, `hopen` opens your projects, and Neovim shows the code. Most VS Code actions have a match. This table lists them. On Linux, use `Ctrl+Shift` in place of `Cmd+Shift`.
+herdspace brings these actions into one terminal, next to your agents, so that you follow them with no second app. Herdr holds the terminals, `hopen` opens your projects, and Neovim shows the code. Most VS Code actions have a match. This table lists them. On Linux, use `Ctrl+Shift` in place of `Cmd+Shift`.
 
 ## Projects and files
 

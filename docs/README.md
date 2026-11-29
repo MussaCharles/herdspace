@@ -1,6 +1,6 @@
 # Documentation
 
-Scope: each guide of herdspace, in groups. herdspace is a terminal workspace for coding agents, built on Herdr. Start with the [README](../README.md) for the install commands.
+Scope: each guide of herdspace, in groups. herdspace helps you stay in the loop with your coding agents from one terminal: open, find, read, and review. Herdr runs the agents. Start with the [README](../README.md) for the install commands.
 
 ## Set up
 
