@@ -124,7 +124,8 @@ for f in bootstrap.sh "herdspace-${tag}.tar.gz"; do
 done
 piped() { HOME="$home" XDG_DATA_HOME="" HS_BASE_URL="file://$1" HS_NO_TTY=1 HS_DRY_RUN=1 bash -s -- "${@:2}" <"$1/bootstrap.sh" 2>&1; }
 out="$(piped "$dist" client --os wsl --server example)"
-contains "$out" 'bootstrap/platforms/client-linux.sh --server example --no-ghostty' 'piped bootstrap.sh picks the WSL client'
+contains "$out" 'bootstrap/platforms/client-linux.sh --no-ghostty' 'piped bootstrap.sh picks the WSL client, with no --server'
+contains "$out" 'does not need --server' 'piped bootstrap.sh says that --server is not needed'
 if [ -x "${home}/.local/share/herdspace/${tag}/bootstrap/platforms/server-linux.sh" ]; then pass 'piped bootstrap.sh keeps the release files'; else fail 'piped bootstrap.sh keeps the release files'; fi
 if [ ! -d "${home}/.local/share/herdspace/${tag}/tests" ]; then pass 'the release has no tests folder'; else fail 'the release has no tests folder'; fi
 out="$(piped "$dist" --check server --os linux)"

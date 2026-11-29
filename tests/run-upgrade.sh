@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# run-upgrade.sh runs tests/test-upgrade.sh in a fresh container for each
-# older release: it installs the release, and updates to this folder.
+# run-upgrade.sh runs tests/test-upgrade.sh and tests/test-upgrade-client.sh in
+# a fresh container for each older release: it installs the release, and
+# updates to this folder.
 # Usage: tests/run-upgrade.sh [tag ...]   Default: the last 3 tagged releases in CHANGELOG.md.
 # Set IMAGE to change the base image. Default: ubuntu:24.04. Do not run it at
 # the same time as tests/run-linux.sh: both use the same apt download cache.
@@ -29,6 +30,14 @@ for tag in "$@"; do
   rc=$?
   grep -E '^(PASS|FAIL|RESULT)' "$log" | cut -c1-200
   echo "${tag}: exit ${rc}"
+  [ "$rc" -eq 0 ] || status=1
+  # The client: an older setup saved --server, and the update drops it.
+  log="tests/.work/upgrade-client-${tag}.log"
+  docker run --rm --name "${tag_name}-client-${tag//./-}-$$" ${APT_CACHE[@]+"${APT_CACHE[@]}"} "$tag_name" \
+    tests/test-upgrade-client.sh "$tag" >"$log" 2>&1
+  rc=$?
+  grep -E '^(PASS|FAIL|RESULT)' "$log" | cut -c1-200
+  echo "${tag} client: exit ${rc}"
   [ "$rc" -eq 0 ] || status=1
 done
 remove_images "$tag_name"

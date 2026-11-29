@@ -15,11 +15,6 @@ TEST_HOME="$(mktemp -d /tmp/hbt.XXXXXX)"
 STUBS="${TEST_HOME}/stubs"
 CALLS="${TEST_HOME}/calls.log"
 mkdir -p "$STUBS" "${TEST_HOME}/home/.claude" "${TEST_HOME}/home/.pi/agent/extensions"
-# The client sends the Ghostty terminal description to the server. A machine
-# with no Ghostty has none, so the test makes one from xterm-256color.
-TEST_TERMINFO="${TEST_HOME}/terminfo"
-infocmp -x xterm-256color | sed '1,/^xterm-256color|/s/^xterm-256color|/xterm-ghostty|/' | tic -x -o "$TEST_TERMINFO" - ||
-  { echo "FAIL the test could not make a terminal description"; exit 1; }
 # hopen needs Python 3.11 or later. The test uses the newest Homebrew Python.
 for py in /opt/homebrew/bin/python3.1[1-9]; do
   [ -x "$py" ] && ln -sf "$py" "${STUBS}/python3"
@@ -42,14 +37,10 @@ echo "launchctl \$*" >>"${CALLS}"
 if [ "\$1" = print ]; then [ -f "${TEST_HOME}/loaded" ]; exit \$?; fi
 exit 0
 STUB
+# The client setup must not connect to a server. The stub ssh logs each call.
 cat >"${STUBS}/ssh" <<STUB
 #!/bin/sh
 echo "ssh \$*" >>"${CALLS}"
-case "\$*" in
-  *" true") exit 0 ;;
-  *infocmp*) [ -s "${TEST_HOME}/terminfo.sent" ]; exit \$? ;;
-  *tic*) cat >"${TEST_HOME}/terminfo.sent"; exit 0 ;;
-esac
 exit 0
 STUB
 cat >"${STUBS}/brew" <<STUB
@@ -77,7 +68,7 @@ chmod 755 "${STUBS}"/*
 run() {
   env -i HOME="${TEST_HOME}/home" USER="$(id -un)" LANG=en_US.UTF-8 TERM=xterm-256color \
     PATH="${STUBS}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
-    ACTIVATE_SETTINGS="${STUBS}/activate-stub" GHOSTTY_TERMINFO="${TEST_TERMINFO:-}" "$@"
+    ACTIVATE_SETTINGS="${STUBS}/activate-stub" "$@"
 }
 
 # shellcheck disable=SC2329 # The trap below calls this function.
@@ -109,13 +100,16 @@ for target in "$@"; do
       ;;
     client)
       rm -f "${TEST_HOME}/home/.zshrc"
-      run "$ROOT/bootstrap.sh" client --server example-server || status=1
+      run "$ROOT/bootstrap.sh" client || status=1
       grep -q 'keybind = super+alt+t=new_tab' "${TEST_HOME}/home/.config/ghostty/config.ghostty" && grep -q 'background-opacity' "${TEST_HOME}/home/.config/ghostty/config.ghostty" && echo 'PASS ghostty configuration' || { echo 'FAIL ghostty configuration'; status=1; }
       grep -q 'BOOTSTRAP_PROMPT_COLOR=166' "${TEST_HOME}/home/.config/herdspace/env.zsh" && echo 'PASS client prompt color' || { echo 'FAIL client prompt color'; status=1; }
-      grep -q 'ssh -- example-server tic -x -' "$CALLS" && echo 'PASS terminal description sent' || { echo 'FAIL terminal description sent'; status=1; }
+      if grep -q '^ssh ' "$CALLS"; then echo 'FAIL the client setup does not connect to a server'; status=1; else echo 'PASS the client setup does not connect to a server'; fi
       [ "$(grep -c 'defaults write com.apple.symbolichotkeys' "$CALLS")" = 4 ] && echo 'PASS four shortcuts released' || { echo 'FAIL four shortcuts released'; status=1; }
       grep -q 'activate-stub -u' "$CALLS" && echo 'PASS shortcuts applied' || { echo 'FAIL shortcuts applied'; status=1; }
       run "$ROOT/tests/test-idempotent.sh" bootstrap.sh "${TEST_HOME}/home/.config/herdspace/extras.zsh" client --server example-server || status=1
+      # An old command with --server still works, and the saved setup drops it.
+      if grep -q -- '--server' "${TEST_HOME}/home/.local/share/herdspace/last-setup" 2>/dev/null; then echo 'FAIL the saved setup drops --server'; status=1; else echo 'PASS the saved setup drops --server'; fi
+      if grep -q '^ssh ' "$CALLS"; then echo 'FAIL the old --server option does not connect to a server'; status=1; else echo 'PASS the old --server option does not connect to a server'; fi
       out="$(run zsh -i -c 'print -r -- CLIENT_OK' </dev/null 2>&1)"
       case "$out" in *CLIENT_OK*) echo 'PASS client shell starts' ;; *) echo "FAIL client shell starts: ${out:0:200}"; status=1 ;; esac
       ;;
@@ -135,12 +129,12 @@ for target in "$@"; do
       # with no key option keeps the choice. --use-herdspace-keys goes back.
       cfg="${TEST_HOME}/home/.config/ghostty/config.ghostty"
       : >"$CALLS"
-      run "$ROOT/bootstrap.sh" client --keep-terminal-keys --server example-server >/dev/null || status=1
+      run "$ROOT/bootstrap.sh" client --keep-terminal-keys >/dev/null || status=1
       if grep -q 'unbind\|macos-option-as-alt' "$cfg"; then echo 'FAIL keys: terminal keys in Ghostty'; status=1; else echo 'PASS keys: terminal keys in Ghostty'; fi
       grep -q '^terminal$' "${TEST_HOME}/home/.config/herdspace/keys" && echo 'PASS keys: the choice is saved' || { echo 'FAIL keys: the choice is saved'; status=1; }
       [ "$(grep -c 'symbolichotkeys.*<true/>' "$CALLS")" = 4 ] && echo 'PASS keys: Mission Control gets its keys back' || { echo 'FAIL keys: Mission Control gets its keys back'; status=1; }
-      if run "$ROOT/bootstrap.sh" client --check --server example-server >/dev/null && ! grep -q unbind "$cfg"; then echo 'PASS keys: a later run keeps the choice'; else echo 'FAIL keys: a later run keeps the choice'; status=1; fi
-      run "$ROOT/bootstrap.sh" client --use-herdspace-keys --server example-server >/dev/null || status=1
+      if run "$ROOT/bootstrap.sh" client --check >/dev/null && ! grep -q unbind "$cfg"; then echo 'PASS keys: a later run keeps the choice'; else echo 'FAIL keys: a later run keeps the choice'; status=1; fi
+      run "$ROOT/bootstrap.sh" client --use-herdspace-keys >/dev/null || status=1
       grep -q 'keybind = super+t=unbind' "$cfg" && echo 'PASS keys: herdspace keys again' || { echo 'FAIL keys: herdspace keys again'; status=1; }
       [ "$(grep -c 'symbolichotkeys.*<false/>' "$CALLS")" = 4 ] && echo 'PASS keys: Mission Control releases the keys again' || { echo 'FAIL keys: Mission Control releases the keys again'; status=1; }
       ;;
