@@ -1,8 +1,24 @@
 # herdspace
 
-herdspace sets up [Herdr](https://herdr.dev) and its tools on your machines, and opens your projects in Herdr with one command. Herdr is a terminal multiplexer for coding agents. It keeps your terminals and agents running after you disconnect.
+A terminal workspace for coding agents, on your server or on one machine.
+
+![Open the command palette, quick open a file in Neovim, and go to another project](docs/media/workspace.gif)
+
+herdspace sets up [Herdr](https://herdr.dev) and the tools around it with one command: a command palette, quick open and search, project templates, Neovim, and lazygit. Then `hopen` opens your projects in Herdr. Herdr is a terminal multiplexer for coding agents. It keeps your terminals and agents running after you disconnect.
 
 [Documentation index](docs/README.md) · [Setup guide](docs/setup.md) · [Cheat sheet](docs/cheat-sheet.md) · [Keys by task](docs/cheat-sheet.md#by-task) · [Changelog](CHANGELOG.md)
+
+## What you get
+
+| Command palette | Quick open and search |
+|:---------------:|:---------------------:|
+| ![The command palette: every action in groups, with its key](docs/media/palette.png) | ![Quick open: type a few letters, and see the file](docs/media/quick-open.png) |
+| Every action in groups, with its key. `Cmd+Shift+P` | Open a file, or search the text of the project. `Cmd+P` |
+| Project templates | Neovim and lazygit |
+| ![The grid template: two agents, tests, and a shell](docs/media/template-grid.png) | ![The review template: lazygit and Neovim](docs/media/template-review.png) |
+| Named panes with an agent, tests, or a shell in each. `hopen` | A file tree, the editor, and the changes of an agent. `Cmd+Shift+G` |
+
+The keys are for a Mac. On Linux, use `Ctrl+Shift` in place of `Cmd`, and `Alt+Space`, then `F` for quick open. See [Find your way in Herdr](#find-your-way-in-herdr).
 
 ## Quick start
 

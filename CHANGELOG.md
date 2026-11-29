@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The README starts with what you get: a short video of the command palette, quick open, and the go-to picker, and screenshots of the palette, quick open, templates, and Neovim with lazygit. The guides of the palette, quick open, and the search have screenshots too.
+
 ## [0.19.0] - 2026-11-29
 
 ### Changed

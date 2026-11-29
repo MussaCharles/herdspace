@@ -1,6 +1,6 @@
 # herdspace
 
-A CLI workspace and session manager for Herdr, the terminal multiplexer for coding agents. These instructions are for every coding agent that works in this repository. Codex and other agents read this file. Claude Code reads `CLAUDE.md`, a link to this file.
+A terminal workspace for coding agents, built on Herdr, the terminal multiplexer for coding agents: a command palette, quick open and search, project templates, Neovim, and lazygit, set up with one command. These instructions are for every coding agent that works in this repository. Codex and other agents read this file. Claude Code reads `CLAUDE.md`, a link to this file.
 
 ## The parts
 
