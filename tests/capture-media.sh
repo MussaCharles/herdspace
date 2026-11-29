@@ -180,6 +180,53 @@ sleep 2
 WAIT=4 press Return 'Enter: go'
 record_stop go-to
 
+# 6. The command palette, quick open, and the search of the palette. Each
+# popup gets a screenshot. Then the workspace video for the top of the README.
+focus_ws website
+clear_idle
+WAIT=4 key ctrl+shift+p
+media_shot palette
+WAIT=1 key Escape
+WAIT=0.6 key alt+space
+WAIT=4 key f
+cli_user xdotool type --delay 120 'index'
+sleep 2
+media_shot quick-open
+WAIT=1 key Escape
+WAIT=4 key ctrl+shift+p
+cli_user xdotool type --delay 120 'search in the files'
+sleep 1.5
+WAIT=4 key Return
+cli_user xdotool type --delay 120 'greet'
+WAIT=4 key Return
+media_shot search
+WAIT=2 key Escape
+
+# The workspace video plays slower than the others, so that a first reader
+# can follow it.
+focus_ws website
+clear_idle
+record_start workspace
+sleep 1.5
+WAIT=3 press ctrl+shift+p 'Ctrl+Shift+P: the command palette'
+say 'type: template'
+cli_user xdotool type --delay 160 'template'
+sleep 2.5
+WAIT=1.5 press Escape 'Esc'
+WAIT=0.6 press alt+space 'alt+space, f: quick open a file'
+WAIT=3 key f
+say 'type: index'
+cli_user xdotool type --delay 160 'index'
+sleep 2
+WAIT=4 press Return 'Enter: open it in Neovim'
+WAIT=3 press ctrl+shift+k 'Ctrl+Shift+K: go to a project'
+WAIT=1.5 press slash '/: search'
+say 'type: api'
+cli_user xdotool type --delay 180 'api'
+sleep 2
+WAIT=4 press Return 'Enter: go'
+SPEED=1.5 record_stop workspace
+
 find "$out" -maxdepth 1 -type f | sort
 echo "RESULT exit=${status}"
 exit "$status"

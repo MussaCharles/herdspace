@@ -14,6 +14,8 @@ Scope: quick open, find and search in the files, Neovim, and Markdown and images
 
 In Herdr, a result of the search of the palette ("Files: Search in the files") opens like quick open, at its line. See [Quick open](hopen.md#quick-open).
 
+![The search of the palette: each line that holds the text, with a preview](media/search.png)
+
 ### Search the ignored files
 
 Quick open and the search skip the files that `.gitignore` names, for example a build log or a generated file. To search them, use the palette action "Files: Choose folders, and search them with the ignored files":

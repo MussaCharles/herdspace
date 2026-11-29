@@ -101,6 +101,13 @@ type_text() { cli_user xdotool type --delay "${TYPE_DELAY:-40}" "$1"; sleep 0.5;
 shot() {
   if ! cli_user xdotool getwindowname "$win" >/dev/null 2>&1; then
     win="$(cli_user xdotool search --onlyvisible --class ghostty 2>/dev/null | tail -n 1)"
+    [ -n "$win" ] || win="$(cli_user xdotool search --class ghostty 2>/dev/null | tail -n 1)"
+  fi
+  # With no window id, import waits for a mouse click, so stop here.
+  if [ -z "$win" ]; then
+    fail "screenshot $1: no Ghostty window"
+    cli_user tail -n 5 /tmp/ghostty.log
+    return 1
   fi
   if ! cli_user import -window "$win" "/tmp/$1.png" ||
     ! docker cp "$cli:/tmp/$1.png" "tests/.work/shots/$1.png" >/dev/null; then
