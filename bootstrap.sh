@@ -4,7 +4,7 @@
 # the folder bootstrap/platforms/. It is safe to run again.
 #
 # Usage: ./bootstrap.sh server [options]
-#        ./bootstrap.sh client --server HOST [--server HOST]... [options]
+#        ./bootstrap.sh client [options]
 #        ./bootstrap.sh both [options]
 #        curl -fsSL <release-url>/bootstrap.sh | bash -s -- server
 #
@@ -23,8 +23,8 @@
 #   --skip-login-service  Do not start Herdr at login.
 #
 # Options for a client:
-#   --server HOST         An SSH host name of a server, or user@address. Repeat it
-#                         for each server.
+#   --server HOST         Not needed. The client setup does not connect to a
+#                         server. It accepts the option, and ignores it.
 #   --no-ghostty          Linux: use another terminal. WSL always uses this.
 #   --skip-mission-control  macOS: keep the Mission Control shortcuts.
 #   --keep-terminal-keys  Keep the keys of Ghostty and macOS. The choice stays.
@@ -33,7 +33,7 @@
 #   --use-herdspace-look  Use the herdspace look of Ghostty again (the default).
 #
 # both runs the server setup and then the client setup on this machine. It
-# takes the options of both, and --server is not necessary.
+# takes the options of both.
 #
 # With curl, the script downloads the release into
 # ~/.local/share/herdspace/<tag>, compares its checksum, and runs it.
@@ -49,11 +49,16 @@ OS=""
 OS_GIVEN=""
 TAG=""
 PASS=()
+SERVER_GIVEN=0
 
 die() { printf '  [err]  %s\n' "$*" >&2; exit 1; }
 # At a terminal, the lines of this script have no [info] word, as in the setup scripts.
 info() {
   if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != "dumb" ]; then printf '  %s\n' "$*"; else printf '  [info] %s\n' "$*"; fi
+}
+# server_note says once that --server is not needed any more.
+server_note() {
+  [ "$SERVER_GIVEN" -eq 0 ] || info "The client setup does not need --server any more, so it ignores it. Connect with: ssh <SSH name>"
 }
 usage() { sed -n '2,37p' "${BASH_SOURCE[0]}" 2>/dev/null | sed 's/^# \{0,1\}//' || echo "Usage: bootstrap.sh server|client|both [options]"; }
 
@@ -80,10 +85,13 @@ while [ "$i" -lt "${#ARGS[@]}" ]; do
       ;;
     -h | --help) usage; exit 0 ;;
     --server)
+      # An older client setup copied a terminal description to each server.
+      # The setup no longer connects to a server, so it ignores the option,
+      # and the saved setup drops it.
       i=$((i + 1))
-      [ "$i" -lt "${#ARGS[@]}" ] || die "--server needs a host name."
-      PASS+=("$arg" "${ARGS[$i]}")
+      SERVER_GIVEN=1
       ;;
+    --server=*) SERVER_GIVEN=1 ;;
     *) PASS+=("$arg") ;;
   esac
   i=$((i + 1))
@@ -201,6 +209,7 @@ save_setup() {
 
 if [ "$ROLE" != "both" ]; then
   info "herdspace setup (bootstrap.sh ${script_version}): a ${ROLE} on ${os_name}."
+  server_note
   if [ -n "${HS_DRY_RUN:-}" ]; then
     echo "bootstrap/platforms/${script} ${PASS[*]:-}"
     exit 0
@@ -226,10 +235,6 @@ while [ "$j" -lt "${#PASS[@]}" ]; do
   case "$arg" in
     --skip-nvim-tools | --skip-login-service) PASS_SERVER+=("$arg") ;;
     --no-ghostty | --skip-mission-control | --keep-terminal-keys | --use-herdspace-keys | --keep-terminal-look | --use-herdspace-look) PASS_CLIENT+=("$arg") ;;
-    --server)
-      j=$((j + 1))
-      PASS_CLIENT+=("$arg" "${PASS[$j]}")
-      ;;
     *)
       [ "$arg" = "--check" ] && check=1
       PASS_SERVER+=("$arg")
@@ -240,6 +245,7 @@ while [ "$j" -lt "${#PASS[@]}" ]; do
 done
 
 info "herdspace setup (bootstrap.sh ${script_version}): a server and a client on ${os_name}, on this one machine."
+server_note
 if [ -n "${HS_DRY_RUN:-}" ]; then
   echo "bootstrap/platforms/${server_script} ${PASS_SERVER[*]:-}"
   echo "bootstrap/platforms/${script} ${PASS_CLIENT[*]:-}"
