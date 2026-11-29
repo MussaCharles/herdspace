@@ -256,6 +256,22 @@ When `docker` is installed, the palette has a Docker group. Type `docker` to see
 
 The output is a table in the popup, and Enter closes it. If Docker does not answer, the action says how to start it.
 
+### System
+
+The System group shows the state of the machine. Type `system`, `disk`, or `memory` to see its actions. Each action uses the command of the system, Linux or macOS, and only reads.
+
+| Action | Linux | macOS |
+|--------|-------|-------|
+| Show the disk space. Only local disks, with no memory or system volumes. | `df -h` | `df -h -l` |
+| Show the memory use, and the top processes by memory | `/proc/meminfo` | `vm_stat`, `memory_pressure` |
+| Show the CPU load and the top processes by CPU | `ps` | `ps` |
+| Show the logged-in users | `who` | `who` |
+| Show the uptime and the last start | `/proc/uptime` | `sysctl kern.boottime` |
+| Show the GPU use. Only when `nvidia-smi` is installed. | `nvidia-smi` | - |
+| Open btop, a live view of the machine, in a new tab. Only when `btop` is installed. | `btop` | `btop` |
+
+The memory view is one summary on both systems: the total, the used memory, the cached files, the used swap, and the free part.
+
 ## Use a VS Code workspace file
 
 If you use VS Code, you can keep one list for VS Code and Herdr. `hopen` reads a VS Code workspace file at `~/<name>.code-workspace` or at `~/<name>/<name>.code-workspace`. Each folder of the file becomes a workspace. The settings go in the `settings` block, and VS Code ignores them:

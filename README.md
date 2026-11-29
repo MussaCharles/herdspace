@@ -113,7 +113,7 @@ The default is `plain`, one pane with a shell. The [templates guide](docs/templa
 | Next or previous pane | `Alt+Up`, `Alt+Down` | The same |
 | lazygit over the pane | `Cmd+Shift+G` | `Ctrl+Shift+G` |
 
-The palette lists every action, as in VS Code: projects, tasks, files, git, agents, layout, tabs, sessions, Docker, and help. Type a few letters to find an action. See [The command palette](docs/hopen.md#the-command-palette).
+The palette lists every action, as in VS Code: projects, tasks, files, git, agents, layout, tabs, sessions, Docker, the system, and help. Type a few letters to find an action. See [The command palette](docs/hopen.md#the-command-palette).
 
 The keys for each task have their own page: [move around](docs/navigation.md), [panes and layout](docs/layout.md), [files and the editor](docs/files.md), [git and worktrees](docs/git.md), [sessions](docs/sessions.md), and [agents](docs/agents.md).
 
