@@ -4,6 +4,15 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The client setup needs no server any more, and it does not connect to one. It does not check the SSH connection, and it does not copy the Ghostty terminal description to a server: an `ssh` that you type in Ghostty sends the terminal type `xterm-256color`, which each server knows. The quick start is now `bash -s -- client`.
+- `--server NAME` is not needed. The setup accepts it, prints one note, and ignores it. `herdspace update` drops it from the saved setup, so an older client setup updates with no question.
+
+### Added
+
+- The SSH guide (`docs/ssh.md`) explains how to work with many servers: `ssh` to each server, or `herdr --remote NAME --session LIST --remote-keybindings server` with Herdr on the client, and `herdr machine add`. The palette and the prefix work with `--remote` only with the keys of the server.
+
 ## [0.18.0] - 2026-11-28
 
 ### Added
