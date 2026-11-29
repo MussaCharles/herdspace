@@ -63,6 +63,10 @@ The Auto Title plugin also names panes. It keeps a name that a person chose, but
 
 The views live in `lib/hopen/docker.py` and `lib/hopen/system.py`, and the palette modules only add rows and call them. Each view only reads, and it prints through an `out` argument, so a test collects the lines. A view runs its commands through one function (`docker.docker`, `system.cmd`), and the tests replace it with a stub table. An action shows only when its program exists (`shutil.which`). The palette never asks the Docker daemon, so that it opens fast: a view says how to start Docker when it does not answer. A view picks the command of the system with `system.is_mac()`. On Linux, read `/proc` when a slim image can lack the command (`free`, `ps`).
 
+## Results, slow views, and full-screen tools
+
+`then_wait` shows a result in the popup and returns `BACK` when the person presses Esc, so that `palette()` opens the palette again. An action must return what `then_wait` returns. Wrap a slow command in `ui.Spinner`, which writes to standard error only at a terminal, and only after 0.3 seconds. Open a full-screen program (logs, lazydocker, btop, a live view) with `run_tool`, not `panes.run_at`: Herdr has one focus for all windows of a session, so a new tab or pane with `--focus` moves each window. A test with two clients on one server showed that `herdr workspace focus` and `herdr tab create --focus` move both. `run_tool` runs the program in the popup, and ignores `SIGINT` while it runs, so that `Ctrl+C` stops only the program. A cleanup asks with `ui.confirm` (default no) and never uses `docker system prune`, `--all`, or `--volumes`.
+
 ## Pitfalls
 
 Each of these mistakes broke `hopen` one time:
