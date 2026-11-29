@@ -52,6 +52,26 @@ class Context:
         self.items.append((action, group, line, color))
 
 
+def run_tool(ctx, label, command, default="tab"):
+    """Run the full-screen program COMMAND, for example btop. In a popup with
+    no place chosen, it runs in the popup: a new tab or pane would move each
+    window of the session, because Herdr has one focus for all of them. When
+    the program ends, Enter closes the popup and Esc goes back. With Ctrl+V,
+    Ctrl+S, or Ctrl+T, or outside a popup, it opens in DEFAULT or the chosen
+    place."""
+    import signal
+    if not (panes.in_popup() and not ctx.place.where):
+        panes.run_at(ctx.place, default, label, ctx.dir, command)
+        return 0
+    old = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        core.run(["bash", "-c", command], cwd=ctx.dir,
+                 preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+    finally:
+        signal.signal(signal.SIGINT, old)
+    return then_wait(lambda: None)
+
+
 def then_wait(action, *args):
     """Run a command, or a function that prints a result. In a popup, wait for
     a key, so that the person can read the result: Enter closes the popup, and
