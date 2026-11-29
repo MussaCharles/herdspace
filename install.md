@@ -23,7 +23,7 @@ If the person did not say it, ask which of these four tasks they want on this ma
 | `both` | This one machine is the server machine and the client machine. The person uses Herdr on it, with no SSH. | `bootstrap.sh both` |
 | `hopen` | This machine has Herdr already. The person wants only the `hopen` command and its templates. | `install.sh`, not `bootstrap.sh` |
 
-For `client`, ask for the SSH name of each server, for example `my-server`. An address such as `me@203.0.113.10` also works.
+The `client` setup needs no server and connects to none. To connect after the setup, the person needs the SSH name of a server, for example `my-server`. An address such as `me@203.0.113.10` also works.
 
 ## 2. Make sure that the system is supported
 
@@ -41,7 +41,7 @@ curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/in
 
 ## 4. Make sure that SSH works (client only)
 
-For each server, run:
+The client setup does not need this step, and it runs without a server. Do this step only if the person names a server to connect to. For each server, run:
 
 ```bash
 ssh -o BatchMode=yes -o ConnectTimeout=5 my-server true && echo ok
