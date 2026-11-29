@@ -24,8 +24,23 @@ while time.time() - start < limit:
     if keys and not sent and time.time() - start > limit / 2:
         os.write(fd, keys.encode().decode("unicode_escape").encode())
         sent = True
+def drain():
+    """Read the output that waits in the terminal. On macOS, a program cannot
+    finish its exit while its last output waits to be read."""
+    global output
+    while select.select([fd], [], [], 0)[0]:
+        try:
+            data = os.read(fd, 65536)
+        except OSError:
+            return
+        if not data:
+            return
+        output += data
+
+
 status = 124
 for _ in range(20):
+    drain()
     done, code = os.waitpid(pid, os.WNOHANG)
     if done:
         status = os.waitstatus_to_exitcode(code)
@@ -33,6 +48,8 @@ for _ in range(20):
     time.sleep(0.1)
 else:
     os.kill(pid, signal.SIGKILL)
+    drain()
+    os.close(fd)
     os.waitpid(pid, 0)
 if os.environ.get("PTY_RAW"):
     open(os.environ["PTY_RAW"], "wb").write(output)
