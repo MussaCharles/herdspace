@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-11-30
+
 ### Added
 
 - The command palette has a Docker group, when `docker` is installed: the services of the Compose project of the folder, the containers, the logs of a container, the networks with their containers, the disk use, the images, and the volumes. Each action only reads. See [Docker](docs/hopen.md#docker).
@@ -390,7 +392,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.19.1...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.20.0...HEAD
+[0.20.0]: https://github.com/MussaCharles/herdspace/compare/0.19.1...0.20.0
 [0.19.1]: https://github.com/MussaCharles/herdspace/compare/0.19.0...0.19.1
 [0.19.0]: https://github.com/MussaCharles/herdspace/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/MussaCharles/herdspace/compare/0.17.1...0.18.0
