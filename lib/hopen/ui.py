@@ -39,6 +39,7 @@ GROUP_COLORS = {
     "herdspace": "#a78bfa",
     "Network": "#a4ffff",
     "Docker": "#38bdf8",
+    "System": "#94e2a8",
 }
 RESET = "\033[0m"
 

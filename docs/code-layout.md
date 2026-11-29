@@ -42,6 +42,7 @@ The setup installs the modules before the command, so that a new command never r
 | `lib/hopen/quickopen.py` | Quick open, like `Ctrl+P` in VS Code, and the menus of `hopen --find` and `--grep`. |
 | `lib/hopen/ports.py` | `hopen --ports`, like the Ports view of VS Code. |
 | `lib/hopen/docker.py` | The views of the Docker group of the palette. Each view only reads. |
+| `lib/hopen/system.py` | The views of the System group of the palette: disk, memory, CPU, users, uptime, GPU. Each view only reads. |
 | `lib/hopen/prefix.py` | The prefix key of Herdr, and `value()`, which reads a value of the Herdr configuration. |
 | `lib/hopen/look.py` | The themes and the accent colors of Herdr, with a sample of each, for the palette. |
 | `lib/hopen/convert.py` | `hopen --convert`: write a `herdspace.toml` file from a VS Code workspace file. |
