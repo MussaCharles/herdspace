@@ -242,7 +242,7 @@ A workspace takes its name from the folder of its first pane, so an agent that y
 
 ### Docker
 
-When `docker` is installed, the palette has a Docker group. Type `docker` to see its actions. Each action only reads. None of them stops or deletes a container, an image, or a volume.
+When `docker` is installed, the palette has a Docker group. Type `docker` to see its actions. The views only read. The two cleanups ask before they remove anything, and they never remove a container or a volume. The palette has no `docker system prune`, because it also removes the stopped containers, and a stopped container can hold data.
 
 | Action | Command |
 |--------|---------|
@@ -253,13 +253,15 @@ When `docker` is installed, the palette has a Docker group. Type `docker` to see
 | Show the disk use of Docker | `docker system df` |
 | Show the images | `docker image ls` |
 | Show the volumes | `docker volume ls` |
+| Clean the build cache. It shows the disk use, asks, and shows the space that it freed. | `docker builder prune` |
+| Remove the untagged images: the images with no name that no container uses. It asks first. | `docker image prune` |
 | Open lazydocker in a new tab. Only when `lazydocker` is installed. See [optional tools](setup.md#optional-tools). | `lazydocker` |
 
 The output is a table in the popup. Enter closes it, and Esc goes back to the palette. If Docker does not answer, the action says how to start it.
 
 ### System
 
-The System group shows the state of the machine. Type `system`, `disk`, or `memory` to see its actions. Each action uses the command of the system, Linux or macOS, and only reads.
+The System group shows the state of the machine. Type `system`, `disk`, `memory`, or `largest` to see its actions. Each action uses the command of the system, Linux or macOS, and only reads.
 
 | Action | Linux | macOS |
 |--------|-------|-------|
@@ -269,6 +271,14 @@ The System group shows the state of the machine. Type `system`, `disk`, or `memo
 | Show the logged-in users | `who` | `who` |
 | Show the uptime and the last start | `/proc/uptime` | `sysctl kern.boottime` |
 | Show the GPU use. Only when `nvidia-smi` is installed. | `nvidia-smi` | - |
+| Watch the GPU live, in a new pane below. Only when `nvidia-smi` is installed. `Ctrl+C` stops it. | `watch -n 1 nvidia-smi`, or `nvidia-smi -l 1` with no `watch` | - |
+| Show the largest folders of the current folder, from big to small, on the same disk | `du -d 1` | `du -d 1` |
+| Show the 20 largest files under the current folder | a walk of the folder | a walk of the folder |
+| Show the IP addresses | `ip -brief address` | `ifconfig` |
+| Show the recent logins | `last` | `last` |
+| Show the system and kernel version | `/etc/os-release`, `uname` | `sw_vers`, `uname` |
+| Show the failed services. Only with systemd. | `systemctl --failed` | - |
+| Show the recent errors of the system log, since the last start. Only with systemd. | `journalctl -p err -b` | - |
 | Open btop, a live view of the machine, in a new tab. Only when `btop` is installed. See [optional tools](setup.md#optional-tools). | `btop` | `btop` |
 
 The memory view is one summary on both systems: the total, the used memory, the cached files, the used swap, and the free part.

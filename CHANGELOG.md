@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- New palette actions for daily use. Docker: clean the build cache, and remove the untagged images. Each cleanup shows the disk use, asks first, and never removes a container or a volume. System: the largest folders and files of the current folder, the IP addresses, the recent logins, the system and kernel version, and on Linux with systemd the failed services and the recent errors of the system log. With `nvidia-smi`, "Watch the GPU live" opens a pane that shows the GPU each second.
+
 ### Changed
 
 - When a palette action shows a result in the popup, Esc goes back to the palette, and Enter closes the popup as before. A slow view, for example of Docker or the disks, shows a spinner until its result is ready.

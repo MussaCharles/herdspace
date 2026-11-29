@@ -242,3 +242,155 @@ def gpu(out=print):
     out("  GPU\n")
     out(indent(text))
     return status
+
+
+# Folders and files
+
+TOP_SIZES = 20
+
+
+def quiet(args):
+    """Run ARGS with no error output, and return (status, output). du and
+    find print an error for each folder that they cannot read."""
+    with ui.Spinner("Counting"):
+        done = core.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+    return done.returncode, done.stdout or ""
+
+
+def size_rows(pairs, folder):
+    """The rows of a size table: the size, then the path inside FOLDER."""
+    rows = []
+    for size, path in pairs:
+        name = os.path.relpath(path, folder)
+        rows.append(f"{human(size):>8}  {name if name != '.' else '(all of it)'}")
+    return "\n".join(rows)
+
+
+def largest_folders(folder, out=print):
+    """The folders of FOLDER, from big to small, on the same disk."""
+    out(f"  The largest folders of {folder}\n")
+    _, text = quiet(["du", "-k", "-x", "-d", "1", folder])
+    pairs = []
+    for line in text.split("\n"):
+        size, _, path = line.partition("\t")
+        if size.isdigit() and path:
+            pairs.append((int(size) * 1024, path))
+    pairs.sort(reverse=True)
+    out(indent(size_rows(pairs[:TOP_SIZES + 1], folder)) if pairs else "  None.")
+    return 0
+
+
+def walk_sizes(folder):
+    """The (size, path) of each file under FOLDER, on the same disk, with no
+    symbolic links."""
+    try:
+        device = os.stat(folder).st_dev
+    except OSError:
+        return []
+    found = []
+    for top, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(top, d))
+                   and _same_device(os.path.join(top, d), device)]
+        for name in files:
+            path = os.path.join(top, name)
+            try:
+                info = os.lstat(path)
+            except OSError:
+                continue
+            if not os.path.islink(path):
+                found.append((info.st_size, path))
+    return found
+
+
+def _same_device(path, device):
+    try:
+        return os.lstat(path).st_dev == device
+    except OSError:
+        return False
+
+
+def largest_files(folder, out=print):
+    """The largest files under FOLDER."""
+    import heapq
+    out(f"  The largest files under {folder}\n")
+    with ui.Spinner("Counting"):
+        top = heapq.nlargest(TOP_SIZES, walk_sizes(folder))
+    out(indent(size_rows(top, folder)) if top else "  None.")
+    return 0
+
+
+# Network, logins, version, and the logs of systemd
+
+def mac_addresses(ifconfig):
+    """The IPv4 and IPv6 addresses of each interface in the output of macOS
+    ifconfig, with no loopback and no link-local address."""
+    rows, name = [], ""
+    for line in ifconfig.split("\n"):
+        if line and not line[0].isspace():
+            name = line.split(":")[0]
+            continue
+        words = line.split()
+        if len(words) >= 2 and words[0] in ("inet", "inet6") and name != "lo0" and not words[1].startswith("fe80"):
+            rows.append(f"{name:<10} {words[1]}")
+    return "\n".join(rows)
+
+
+def addresses(out=print):
+    out("  IP addresses\n")
+    if is_mac():
+        text = mac_addresses(cmd(["ifconfig"])[1])
+    else:
+        _, text = cmd(["ip", "-brief", "address"])
+    out(indent(text) if text.strip() else "  None.")
+    return 0
+
+
+def logins(out=print):
+    out("  The recent logins\n")
+    _, text = cmd(["last", "-n", "10"])
+    text = "\n".join(line for line in text.split("\n") if line.strip() and not line.startswith("wtmp begins"))
+    out(indent(text) if text else "  None.")
+    return 0
+
+
+def os_name():
+    if is_mac():
+        _, name = cmd(["sw_vers", "-productName"])
+        _, version = cmd(["sw_vers", "-productVersion"])
+        return f"{name.strip()} {version.strip()}"
+    try:
+        with open("/etc/os-release") as handle:
+            for line in handle:
+                if line.startswith("PRETTY_NAME="):
+                    return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return "Linux"
+
+
+def version(out=print):
+    out("  The system\n")
+    _, kernel = cmd(["uname", "-srm"])
+    out(f"  System  {os_name()}")
+    out(f"  Kernel  {kernel.strip()}")
+    out(f"  Host    {os.uname().nodename}")
+    return 0
+
+
+def failed_services(out=print):
+    out("  The failed services\n")
+    _, text = cmd(["systemctl", "--failed", "--no-pager", "--plain", "--no-legend"])
+    out(indent(text) if text.strip() else "  None.")
+    return 0
+
+
+def log_errors(out=print):
+    out("  The errors of the system log since the last start (the last 50)\n")
+    _, text = cmd(["journalctl", "-p", "err", "-b", "-n", "50", "--no-pager", "-q"])
+    out(indent(text) if text.strip() else "  None.")
+    return 0
+
+
+def gpu_watch_command():
+    """The command that shows the GPU each second."""
+    return "watch -n 1 nvidia-smi" if has("watch") else "nvidia-smi -l 1"
