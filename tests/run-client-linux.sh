@@ -11,9 +11,12 @@ source "$(dirname "$0")/lib-pair.sh"
 pair_setup
 grep -E '\[(warn|err)\]' tests/.work/client.log | cut -c1-160
 if cli_user grep -q 'ctrl+alt+shift+t=new_tab' /home/tester/.config/ghostty/config.ghostty; then pass 'ghostty configuration'; else fail 'ghostty configuration'; fi
-if srv_user infocmp -x xterm-ghostty >/dev/null 2>&1; then pass 'terminal description on the server'; else fail 'terminal description on the server'; fi
+# The client setup needs no server: it does not connect to one, and copies
+# nothing to it. The key checks below run over SSH with TERM=xterm-256color.
+if ! grep -qi 'terminal description\|SSH connection' tests/.work/client.log; then pass 'the client setup does not connect to a server'; else fail 'the client setup does not connect to a server'; fi
 if cli_user grep -q 'BOOTSTRAP_PROMPT_COLOR=166' /home/tester/.config/herdspace/env.zsh; then pass 'client prompt color'; else fail 'client prompt color'; fi
-if cli_user tests/test-idempotent.sh bootstrap.sh /home/tester/.config/herdspace/extras.zsh client --server my-server >tests/.work/client-idem.log 2>&1; then pass 'idempotent client'; else fail 'idempotent client'; fi
+if cli_user tests/test-idempotent.sh bootstrap.sh /home/tester/.config/herdspace/extras.zsh client --server my-server >tests/.work/client-idem.log 2>&1; then pass 'idempotent client, also with the old --server option'; else fail 'idempotent client, also with the old --server option'; fi
+if cli_user grep -q -- '--server' /home/tester/.local/share/herdspace/last-setup; then fail 'the saved setup drops --server'; else pass 'the saved setup drops --server'; fi
 grep -E '^(FAIL|RESULT)' tests/.work/client-idem.log | cut -c1-170
 
 # Real Ghostty, real key presses, over SSH.
@@ -79,10 +82,10 @@ key Escape
 
 # --keep-terminal-keys keeps the keys of Ghostty, and a later run keeps the choice.
 cfg=/home/tester/.config/ghostty/config.ghostty
-cli_user ./bootstrap.sh client --keep-terminal-keys --server my-server >/dev/null 2>&1 || fail 'keys: terminal run'
+cli_user ./bootstrap.sh client --keep-terminal-keys >/dev/null 2>&1 || fail 'keys: terminal run'
 if cli_user grep -q unbind "$cfg"; then fail 'keys: terminal keys in Ghostty'; else pass 'keys: terminal keys in Ghostty'; fi
-if cli_user ./bootstrap.sh client --check --server my-server >/dev/null 2>&1; then pass 'keys: a later check keeps the choice'; else fail 'keys: a later check keeps the choice'; fi
-cli_user ./bootstrap.sh client --use-herdspace-keys --server my-server >/dev/null 2>&1 || fail 'keys: herdspace run'
+if cli_user ./bootstrap.sh client --check >/dev/null 2>&1; then pass 'keys: a later check keeps the choice'; else fail 'keys: a later check keeps the choice'; fi
+cli_user ./bootstrap.sh client --use-herdspace-keys >/dev/null 2>&1 || fail 'keys: herdspace run'
 if cli_user grep -q 'ctrl+shift+t=unbind' "$cfg"; then pass 'keys: herdspace keys again'; else fail 'keys: herdspace keys again'; fi
 echo "RESULT exit=${status}"
 exit "$status"

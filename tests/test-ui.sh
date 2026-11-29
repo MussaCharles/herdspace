@@ -144,12 +144,13 @@ contains "$(python3 "$ROOT/tests/pty_run.py" 4 '\r' env TERM=xterm-256color "$tm
 
 # The end of a run: the kept files, the backups, and the next steps.
 out="$(run "printf 'a\n' >\$HOME/.p10k.zsh; write_file $tmp/files/new \$HOME/.p10k.zsh 644; KEPT_LIST=\"\$HOME/.zshrc
-\"; EDITED=1; ZSHRC_KEPT_NO_EXTRAS=1; HS_DOC_BASE=https://example.test/blob/1.0; NEXT_SERVER=box; finish_run client")"
+\"; EDITED=1; ZSHRC_KEPT_NO_EXTRAS=1; HS_DOC_BASE=https://example.test/blob/1.0; finish_run client")"
 contains "$out" 'Kept 1 file that differ' 'the kept line uses one file'
 lacks "$out" 'replace-all' 'the end of a run does not advise --replace-all'
 contains "$out" 'answer f or e for ~/.zshrc' 'the end of a run names the missing block'
 contains "$out" 'mv ~/.p10k.zsh.bak-' 'the end of a run shows the command to put a backup back'
-contains "$out" 'ssh box' 'the next steps of a client name the server'
+contains "$out" 'ssh <SSH name>' 'the next steps of a client show the ssh command'
+contains "$out" '/docs/ssh.md' 'the next steps of a client point to the SSH guide'
 contains "$out" 'https://example.test/blob/1.0/docs/keyboard-shortcuts.md' 'the next steps link to the docs of the release'
 out="$(run "HS_DOC_BASE=https://example.test/blob/1.0; finish_run server")"
 contains "$out" 'README.md#client-machine' 'the next steps of a server link to the client setup'

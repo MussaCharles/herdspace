@@ -10,6 +10,7 @@ status=0
 pass() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; status=1; }
 contains() { case "$1" in *"$2"*) pass "$3" ;; *) fail "$3: ${1:0:300}" ;; esac; }
+lacks() { case "$1" in *"$2"*) fail "$3: found [$2]" ;; *) pass "$3" ;; esac; }
 
 tag="hb-test-prereqs"
 # shellcheck disable=SC2046 # build_flags prints one option or nothing.
@@ -41,9 +42,9 @@ contains "$out" "[ok]   sudo" 'root needs no sudo'
 contains "$out" "rc=0" 'root: the prerequisites step ends'
 
 out="$(box tester './bootstrap.sh client --server nowhere.invalid --yes </dev/null; echo "rc=$?"')"
-contains "$out" "SSH connection to each server (optional)" 'client reports a server with no SSH'
-contains "$out" "/docs/ssh.md" 'client points to the SSH guide'
-contains "$out" "rc=0" 'a server with no SSH does not stop the client'
+lacks "$out" "SSH connection" 'the client setup does not check an SSH connection'
+contains "$out" 'does not need --server' 'the client setup says that --server is not needed'
+contains "$out" "rc=0" 'the old --server option does not stop the client'
 
 remove_images "$tag"
 echo "RESULT exit=${status}"
