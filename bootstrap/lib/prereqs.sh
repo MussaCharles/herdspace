@@ -148,16 +148,6 @@ install_locale() {
   run_root locale-gen >/dev/null
 }
 
-# servers_ready exits 0 if the client connects to each server in SERVERS with
-# no password. The setup never changes the server to make this work.
-servers_ready() {
-  local server
-  for server in "${SERVERS[@]}"; do
-    ssh -o BatchMode=yes -o ConnectTimeout=5 -- "$server" true 2>/dev/null || return 1
-  done
-}
-ssh_fix() { printf 'The server must accept SSH, and %s needs an SSH name and key. See %s/docs/ssh.md' "$1" "$HS_DOC_BASE"; }
-
 # ---------- macOS items
 
 is_admin() { id -Gn | tr ' ' '\n' | grep -qx admin; }

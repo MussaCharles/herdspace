@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # bootstrap/platforms/client-macos.sh. Run it with ./bootstrap.sh client, which picks it on macOS.
 #
-# Sets up Ghostty and the shell on the Mac that you use for SSH. It also copies
-# the Ghostty terminal description to each server. It does only the parts that
-# are not done.
+# Sets up Ghostty and the shell on the Mac that you use for SSH. It needs no
+# server: an ssh that you type in Ghostty sends TERM=xterm-256color, which every
+# server knows. It does only the parts that are not done.
 #
-# Usage: ./bootstrap.sh client [options] [--server HOST]... [--skip-mission-control]
+# Usage: ./bootstrap.sh client [options] [--skip-mission-control]
 #        [--keep-terminal-keys | --use-herdspace-keys]
 #        [--keep-terminal-look | --use-herdspace-look]
 #
@@ -22,11 +22,9 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export REPO_ROOT
-SERVERS=()
 SKIP_MISSION_CONTROL=0
 FORMULAS="eza zoxide fzf bat fd"
 ACTIVATE_SETTINGS="${ACTIVATE_SETTINGS:-/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings}"
-export TERMINFO="${GHOSTTY_TERMINFO:-/Applications/Ghostty.app/Contents/Resources/terminfo}"
 
 # shellcheck source=bootstrap/lib/common.sh
 source "${REPO_ROOT}/bootstrap/lib/common.sh"
@@ -45,11 +43,8 @@ while [ "$#" -gt 0 ]; do
     continue
   fi
   case "$1" in
-    --server)
-      [ "$#" -ge 2 ] || die "--server needs a host name."
-      SERVERS+=("$2")
-      shift 2
-      ;;
+    # bootstrap.sh drops --server. A direct run ignores it too.
+    --server) shift; [ "$#" -eq 0 ] || shift ;;
     --skip-mission-control) SKIP_MISSION_CONTROL=1; shift ;;
     -h | --help) print_usage "$0"; exit 0 ;;
     *) die "Unknown option: $1" ;;
@@ -107,9 +102,6 @@ set_mission_control() {
 prereq_add "Homebrew" necessary homebrew_ready install_homebrew yes "Install Homebrew from https://brew.sh, and run the setup again."
 prereq_add "Homebrew can write to its folder" necessary brew_writable - no "Run the setup from the account that owns Homebrew, or give this account write access to $(brew --prefix 2>/dev/null || echo /opt/homebrew)."
 prereq_add "Ghostty" necessary ghostty_ready install_ghostty_app no "Ghostty needs an admin account. From an admin account, run: brew install --cask ghostty"
-if [ "${#SERVERS[@]}" -gt 0 ]; then
-  prereq_add "SSH connection to each server" optional servers_ready - no "$(ssh_fix "${SERVERS[*]}")"
-fi
 run_prereqs
 
 step "Checking this machine"
@@ -118,11 +110,5 @@ setup_shell client
 setup_zprofile client
 load_keys
 install_ghostty_config "${REPO_ROOT}/config/ghostty/config.ghostty"
-if [ "${#SERVERS[@]}" -gt 0 ]; then
-  for server in "${SERVERS[@]}"; do
-    run_part "Terminal description on ${server}" terminfo_ready copy_terminfo "$server"
-  done
-fi
 run_part "Mission Control shortcuts" mission_control_ready set_mission_control
-NEXT_SERVER="${SERVERS[0]:-}"
 finish_run "$([ "${HS_ROLE:-}" = both ] && echo both || echo client)"

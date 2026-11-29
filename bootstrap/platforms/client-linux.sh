@@ -2,10 +2,11 @@
 # bootstrap/platforms/client-linux.sh. Run it with ./bootstrap.sh client, which picks it on Linux.
 #
 # Sets up the shell and Ghostty on a Debian or Ubuntu machine that you use for
-# SSH. It also copies the Ghostty terminal description to each server. It does
-# only the parts that are not done. Use --no-ghostty with another terminal.
+# SSH. It needs no server: an ssh that you type in Ghostty sends
+# TERM=xterm-256color, which every server knows. It does only the parts that
+# are not done. Use --no-ghostty with another terminal.
 #
-# Usage: ./bootstrap.sh client [options] [--server HOST]... [--no-ghostty]
+# Usage: ./bootstrap.sh client [options] [--no-ghostty]
 #        [--keep-terminal-keys | --use-herdspace-keys]
 #        [--keep-terminal-look | --use-herdspace-look]
 #
@@ -22,7 +23,6 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export REPO_ROOT
-SERVERS=()
 USE_GHOSTTY=1
 PACKAGES="ca-certificates curl git zsh python3 tar gzip openssh-client ncurses-bin fd-find bat"
 
@@ -45,11 +45,8 @@ while [ "$#" -gt 0 ]; do
     continue
   fi
   case "$1" in
-    --server)
-      [ "$#" -ge 2 ] || die "--server needs a host name."
-      SERVERS+=("$2")
-      shift 2
-      ;;
+    # bootstrap.sh drops --server. A direct run ignores it too.
+    --server) shift; [ "$#" -eq 0 ] || shift ;;
     --no-ghostty) USE_GHOSTTY=0; shift ;;
     -h | --help) print_usage "$0"; exit 0 ;;
     *) die "Unknown option: $1" ;;
@@ -74,9 +71,6 @@ install_packages() {
 
 prereq_add "sudo" necessary sudo_ready install_sudo no "Run the setup as root, or ask an admin to give this account sudo."
 prereq_add "Locale $(wanted_locale)" optional locale_ready install_locale yes "Run: sudo apt-get install locales && sudo locale-gen $(wanted_locale)"
-if [ "${#SERVERS[@]}" -gt 0 ]; then
-  prereq_add "SSH connection to each server" optional servers_ready - no "$(ssh_fix "${SERVERS[*]}")"
-fi
 run_prereqs
 
 step "Checking this machine"
@@ -96,14 +90,8 @@ if [ "$USE_GHOSTTY" -eq 1 ]; then
   run_part "Ghostty" ghostty_ready install_ghostty
   load_keys
   install_ghostty_config "${REPO_ROOT}/config/ghostty/config-linux.ghostty"
-  if [ "${#SERVERS[@]}" -gt 0 ]; then
-    for server in "${SERVERS[@]}"; do
-      run_part "Terminal description on ${server}" terminfo_ready copy_terminfo "$server"
-    done
-  fi
 fi
 
 run_part "Login shell" login_shell_ready set_login_shell_zsh
 move_bash_exports
-NEXT_SERVER="${SERVERS[0]:-}"
 finish_run "$([ "${HS_ROLE:-}" = both ] && echo both || echo client)"
