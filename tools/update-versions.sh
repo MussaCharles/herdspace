@@ -50,6 +50,9 @@ TOOLS = [
     ("eza", "eza-community/eza", {"x86_64": r"^eza_x86_64-unknown-linux-gnu\.tar\.gz$", "aarch64": r"^eza_aarch64-unknown-linux-gnu\.tar\.gz$"}),
     ("zoxide", "ajeetdsouza/zoxide", {"x86_64": r"x86_64-unknown-linux-musl\.tar\.gz$", "aarch64": r"aarch64-unknown-linux-musl\.tar\.gz$"}),
     ("fzf", "junegunn/fzf", {"x86_64": r"linux_amd64\.tar\.gz$", "aarch64": r"linux_arm64\.tar\.gz$"}),
+    # The optional tools of herdspace add.
+    ("lazydocker", "jesseduffield/lazydocker", {"x86_64": r"_Linux_x86_64\.tar\.gz$", "aarch64": r"_Linux_arm64\.tar\.gz$"}),
+    ("btop", "aristocratos/btop", {"x86_64": r"^btop-x86_64-unknown-linux-musl\.tar\.gz$", "aarch64": r"^btop-aarch64-unknown-linux-musl\.tar\.gz$"}),
     # Community packages of Ghostty, for Debian. Ubuntu 26.04 and later have their own.
     ("ghostty-trixie", "mkasberg/ghostty-ubuntu", {"x86_64": r"_amd64_trixie\.deb$", "aarch64": r"_arm64_trixie\.deb$"}),
     ("ghostty-forky", "mkasberg/ghostty-ubuntu", {"x86_64": r"_amd64_forky\.deb$", "aarch64": r"_arm64_forky\.deb$"}),

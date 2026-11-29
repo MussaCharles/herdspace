@@ -9,10 +9,30 @@ from .. import core, look, panes, prefix, ui
 from . import then_wait
 
 
-def role(home):
+# The optional tools of herdspace add, as in lib/herdspace/tools.sh.
+TOOLS = {
+    "lazydocker": "A terminal UI for Docker: containers, logs, and stats.",
+    "btop": "A live view of the CPU, memory, disks, network, and processes.",
+}
+
+
+def state_file(home, name):
     data = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
+    return os.path.join(data, "herdspace", name)
+
+
+def added_tools(home):
+    """The optional tools that herdspace add installed."""
     try:
-        with open(os.path.join(data, "herdspace", "last-setup"), encoding="utf-8", errors="replace") as handle:
+        with open(state_file(home, "tools"), encoding="utf-8", errors="replace") as handle:
+            return [line for line in handle.read().split("\n") if line in TOOLS]
+    except OSError:
+        return []
+
+
+def role(home):
+    try:
+        with open(state_file(home, "last-setup"), encoding="utf-8", errors="replace") as handle:
             return next((m.group(1) for m in (re.match(r"^role=(.*)$", l) for l in handle.read().split("\n")) if m), "")
     except OSError:
         return ""
@@ -31,6 +51,10 @@ def items(ctx):
         ctx.add("hs-prefix", "herdspace", "Change the Herdr prefix key", f"now {prefix.now(ctx.home)}")
         ctx.add("hs-theme", "herdspace", "Change the Herdr theme", f"now {look.theme(ctx.home)}")
         ctx.add("hs-color", "herdspace", "Change the Herdr accent color", f"now {look.color_name(look.accent(ctx.home))}")
+        if any(not shutil.which(name) for name in TOOLS):
+            ctx.add("hs-add", "herdspace", "Add a tool: lazydocker or btop", "herdspace add")
+        if added_tools(ctx.home):
+            ctx.add("hs-remove", "herdspace", "Remove a tool that herdspace added", "herdspace remove")
 
 
 def run_here(*args):
@@ -128,6 +152,21 @@ def choose_look(prompt, rows):
         raise SystemExit(1)
 
 
+def add_tool(ctx, action):
+    rows = "\n".join(f"{name}\t%-11s {about}" % name for name, about in TOOLS.items() if not shutil.which(name))
+    pick = choose("Add", rows)
+    if not pick:
+        raise SystemExit(0)
+    return then_wait("herdspace", "add", pick)
+
+
+def remove_tool(ctx, action):
+    pick = choose("Remove", "\n".join(f"{name}\t%-11s {TOOLS[name]}" % name for name in added_tools(ctx.home)))
+    if not pick:
+        raise SystemExit(0)
+    return then_wait("herdspace", "remove", pick)
+
+
 ACTIONS = {
     "hs-version": lambda ctx, action: then_wait("herdspace", "--version"),
     "hs-update": update,
@@ -136,4 +175,6 @@ ACTIONS = {
     "hs-prefix": change_prefix,
     "hs-theme": change_theme,
     "hs-color": change_color,
+    "hs-add": add_tool,
+    "hs-remove": remove_tool,
 }

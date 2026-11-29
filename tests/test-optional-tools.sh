@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# test-optional-tools.sh checks herdspace add and herdspace remove, the step of
+# the setup that keeps the tools current, and the uninstall of the tools. Stub
+# commands stand in for curl, brew, and uname, so it needs no network, and it
+# works in a temporary home folder.
+# Usage: tests/test-optional-tools.sh
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+pass() { echo "PASS $1"; }
+fail() { echo "FAIL $1"; failures=$((failures + 1)); }
+contains() { case "$1" in *"$2"*) pass "$3" ;; *) fail "$3: wanted [$2] in [${1:0:500}]" ;; esac; }
+lacks() { case "$1" in *"$2"*) fail "$3: found [$2]" ;; *) pass "$3" ;; esac; }
+sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d ' ' -f 1; else shasum -a 256 "$1" | cut -d ' ' -f 1; fi; }
+
+export HOME="$tmp/home" XDG_CACHE_HOME="$tmp/home/.cache"
+STATE="$HOME/.local/share/herdspace"
+mkdir -p "$STATE" "$tmp/bin" "$tmp/release/lazydocker" "$tmp/release/btop/btop/bin"
+
+# The release files: a tar.gz with the program, as the real releases have.
+printf '#!/bin/sh\necho lazydocker one\n' >"$tmp/release/lazydocker/lazydocker"
+printf '#!/bin/sh\necho btop one\n' >"$tmp/release/btop/btop/bin/btop"
+tar -czf "$tmp/release/lazydocker.tar.gz" -C "$tmp/release/lazydocker" lazydocker
+tar -czf "$tmp/release/btop.tar.gz" -C "$tmp/release/btop" btop
+pins() {
+  printf 'lazydocker\t%s\tx86_64\thttps://example.invalid/lazydocker.tar.gz\t%s\n' "$1" "$(sha "$tmp/release/lazydocker.tar.gz")"
+  printf 'btop\t1.0\tx86_64\thttps://example.invalid/btop.tar.gz\t%s\n' "$(sha "$tmp/release/btop.tar.gz")"
+}
+pins 1.0 >"$STATE/versions.tsv"
+
+cat >"$tmp/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+url="" out=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in -o) out="$2"; shift ;; http*) url="$1" ;; esac
+  shift
+done
+cp "$RELEASE_DIR/$(basename "$url")" "$out"
+STUB
+cat >"$tmp/bin/uname" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in -m) echo x86_64 ;; *) echo "${FAKE_OS:-Linux}" ;; esac
+STUB
+# The stub brew keeps its formulas in a file, and logs each call.
+cat >"$tmp/bin/brew" <<'STUB'
+#!/usr/bin/env bash
+echo "brew $*" >>"$HOME/brew.log"
+list="$HOME/brew.formulas"
+case "$1" in
+  install) echo "$2" >>"$list" ;;
+  uninstall) grep -vx "$2" "$list" >"$list.new"; mv "$list.new" "$list" ;;
+  list) grep -qx "${3:-$2}" "$list" 2>/dev/null ;;
+esac
+STUB
+chmod 755 "$tmp/bin/curl" "$tmp/bin/uname" "$tmp/bin/brew"
+export PATH="$HOME/.local/bin:$tmp/bin:/usr/bin:/bin" RELEASE_DIR="$tmp/release"
+hs() { "$ROOT/bin/herdspace" "$@" 2>&1; }
+
+# Linux: the list, add, and add again.
+out="$(hs add)"
+contains "$out" 'lazydocker  not installed' 'add with no name lists the tools'
+contains "$out" 'btop        not installed' 'add with no name lists btop'
+out="$(hs add lazydocker)"
+contains "$out" 'lazydocker 1.0 is in ~/.local/bin' 'add installs the pinned release'
+contains "$("$HOME/.local/bin/lazydocker")" 'lazydocker one' 'the added tool runs'
+grep -qx lazydocker "$STATE/tools" && pass 'add records the tool' || fail 'add records the tool'
+contains "$(hs add lazydocker)" 'lazydocker is added already' 'add again changes nothing'
+contains "$(hs add)" 'lazydocker  added by herdspace' 'the list shows the added tool'
+out="$(hs add vim)"; rc=$?
+contains "$out" "'vim' is not an optional tool" 'add with an unknown name says so'
+[ "$rc" -eq 2 ] && pass 'add with an unknown name exits 2' || fail "add with an unknown name exits 2: ${rc}"
+
+# A wrong checksum installs nothing.
+cp "$STATE/versions.tsv" "$tmp/good.tsv"
+awk -F '\t' -v OFS='\t' '$1 == "btop" {$5 = "0000"} {print}' "$tmp/good.tsv" >"$STATE/versions.tsv"
+out="$(hs add btop)"; rc=$?
+contains "$out" 'The checksum of btop does not match' 'a wrong checksum stops the add'
+[ "$rc" -ne 0 ] && [ ! -e "$HOME/.local/bin/btop" ] && ! grep -qx btop "$STATE/tools" && pass 'a wrong checksum installs nothing' || fail 'a wrong checksum installs nothing'
+cp "$tmp/good.tsv" "$STATE/versions.tsv"
+
+# A tool that you installed yourself stays yours.
+mkdir -p "$tmp/own"
+printf '#!/bin/sh\necho own btop\n' >"$tmp/own/btop"
+chmod 755 "$tmp/own/btop"
+contains "$(PATH="$tmp/own:$PATH" hs add btop)" 'btop is installed already, not by herdspace' 'add leaves your own tool alone'
+contains "$(PATH="$tmp/own:$PATH" hs remove btop)" 'herdspace did not install btop' 'remove leaves your own tool alone'
+[ -x "$tmp/own/btop" ] && pass 'your own tool stays' || fail 'your own tool stays'
+
+# The setup keeps the added tools at the pinned version, as herdspace update does.
+printf '#!/bin/sh\necho lazydocker two\n' >"$tmp/release/lazydocker/lazydocker"
+tar -czf "$tmp/release/lazydocker.tar.gz" -C "$tmp/release/lazydocker" lazydocker
+pins 2.0 >"$STATE/versions.tsv"
+out="$(STATE="$STATE" bash -c 'source "$1/lib/herdspace/tools.sh"; tools_keep_current' _ "$ROOT" 2>&1)"
+contains "$out" 'lazydocker 2.0' 'the setup installs the new pin of an added tool'
+contains "$("$HOME/.local/bin/lazydocker")" 'lazydocker two' 'the new version runs'
+lacks "$out" 'btop' 'the setup does not add a tool that is not on the list'
+
+# With no terminal, the setup offers nothing and adds nothing.
+out="$(STATE="$STATE" bash -c 'source "$1/lib/herdspace/tools.sh"; tools_offer' _ "$ROOT" </dev/null 2>&1)"
+contains "$out" 'Add one later with: herdspace add NAME' 'with no terminal the setup only names the tools'
+[ ! -e "$STATE/tools-asked" ] && [ ! -e "$HOME/.local/bin/btop" ] && pass 'with no terminal the setup adds nothing' || fail 'with no terminal the setup adds nothing'
+
+# remove, and the uninstall.
+contains "$(hs remove lazydocker)" 'Removed lazydocker' 'remove removes an added tool'
+[ ! -e "$HOME/.local/bin/lazydocker" ] && ! grep -qx lazydocker "$STATE/tools" && pass 'remove drops the file and the record' || fail 'remove drops the file and the record'
+contains "$(hs remove lazydocker)" 'lazydocker is not installed' 'remove of a missing tool says so'
+hs add btop >/dev/null
+contains "$(hs uninstall --check)" 'btop (an optional tool of herdspace add)' 'the uninstall check names the added tool'
+[ -x "$HOME/.local/bin/btop" ] && pass 'the uninstall check changes nothing' || fail 'the uninstall check changes nothing'
+hs uninstall --yes >/dev/null
+[ ! -e "$HOME/.local/bin/btop" ] && pass 'the uninstall removes the added tool' || fail 'the uninstall removes the added tool'
+
+# macOS: the tools come from Homebrew.
+mkdir -p "$STATE"
+export FAKE_OS=Darwin
+contains "$(hs add btop)" '[ok]   btop' 'on macOS add uses Homebrew'
+grep -qx 'brew install btop' "$HOME/brew.log" && pass 'on macOS add runs brew install' || fail 'on macOS add runs brew install'
+hs remove btop >/dev/null
+grep -qx 'brew uninstall btop' "$HOME/brew.log" && pass 'on macOS remove runs brew uninstall' || fail 'on macOS remove runs brew uninstall'
+
+echo "RESULT failures=${failures}"
+exit $((failures > 0))

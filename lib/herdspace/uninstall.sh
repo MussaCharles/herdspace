@@ -268,6 +268,18 @@ un_state() {
   fi
 }
 
+# un_tools removes the optional tools that herdspace add installed.
+un_tools() {
+  local name
+  for name in $(tools_mine); do
+    tool_known "$name" || continue
+    if [ "$UN_CHECK" -eq 0 ]; then
+      tool_uninstall "$name" >/dev/null 2>&1 || printf '  [warn] Could not remove %s.\n' "$name"
+    fi
+    un_say remove "${name} (an optional tool of herdspace add)"
+  done
+}
+
 # un_stays says what the uninstall leaves, and how to remove it by hand.
 un_stays() {
   printf '\n  What stays:\n'
@@ -315,6 +327,7 @@ cmd_uninstall() {
   un_mission_control
   un_generated
   un_prune
+  un_tools
   [ "$UN_CHECK" -eq 1 ] || ! command -v systemctl >/dev/null 2>&1 || systemctl --user daemon-reload >/dev/null 2>&1 || true
   un_state
   un_stays

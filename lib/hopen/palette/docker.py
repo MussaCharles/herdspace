@@ -2,6 +2,7 @@
 services of the Compose project of the folder, the containers, the logs, the
 networks, the disk use, the images, and the volumes."""
 import shlex
+import shutil
 import sys
 
 from .. import docker, panes, ui
@@ -21,6 +22,8 @@ def items(ctx):
     ctx.add("docker-disk", GROUP, "Show the disk use of Docker", "docker system df")
     ctx.add("docker-images", GROUP, "Show the images", "docker image ls")
     ctx.add("docker-volumes", GROUP, "Show the volumes", "docker volume ls")
+    if shutil.which("lazydocker"):
+        ctx.add("docker-lazydocker", GROUP, "Open lazydocker, a terminal UI for Docker", "lazydocker")
 
 
 def view(title, args, folder=None):
@@ -44,6 +47,10 @@ def logs(ctx, action):
     panes.run_at(ctx.place, "tab", f"logs {pick}", ctx.dir, command)
 
 
+def lazydocker(ctx, action):
+    panes.run_at(ctx.place, "tab", "lazydocker", ctx.dir, "lazydocker")
+
+
 ACTIONS = {
     "docker-compose": view("Services of this folder", docker.COMPOSE_PS, folder=True),
     "docker-ps": view("Containers", docker.PS),
@@ -52,4 +59,5 @@ ACTIONS = {
     "docker-disk": view("Disk use of Docker", docker.DISK),
     "docker-images": view("Images", docker.IMAGES),
     "docker-volumes": view("Volumes", docker.VOLUMES),
+    "docker-lazydocker": lazydocker,
 }
