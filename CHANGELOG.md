@@ -4,6 +4,11 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- The command palette shows each action one time. A recently used action moved to the top as a copy, so a search showed it two times.
+- The letters that match a search in the palette and the other popups are white, bold, and underlined. They used the pink of the "Agents" group, so they did not stand out in some rows.
+
 ### Changed
 
 - The README starts with what you get: a short video of the command palette, quick open, and the go-to picker, and screenshots of the palette, quick open, templates, and Neovim with lazygit. The guides of the palette, quick open, and the search have screenshots too.

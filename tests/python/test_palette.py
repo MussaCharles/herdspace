@@ -40,6 +40,17 @@ class PaletteTest(unittest.TestCase):
                 palette.remember(action, path)
             self.assertEqual(pathlib.Path(path).read_text(), "c\nf\ne\nd\nb\n")
 
+    def test_a_recent_action_is_one_row_and_the_first(self):
+        ctx = context("p1")
+        ctx.add("edit", "Files", "Open this folder in the editor", "nvim .")
+        ctx.add("git", "Git", "Git status (lazygit)")
+        with tempfile.TemporaryDirectory() as tmp:
+            recent = os.path.join(tmp, "recent")
+            pathlib.Path(recent).write_text("git\ngone\ngit\n")
+            rows = palette.menu_rows(ctx, recent)
+        self.assertEqual([row[0] for row in rows], ["git", "edit"])
+        self.assertEqual(rows[0][1], "Recently used")
+
     @mock.patch.dict(os.environ, {"TERM": "dumb"})
     def test_the_numbered_menu_takes_a_place_after_the_answer(self):
         ctx = context("p1")

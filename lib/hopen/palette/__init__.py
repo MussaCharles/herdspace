@@ -121,23 +121,31 @@ def remember(action, path):
         pass
 
 
+def menu_rows(ctx, recent_path):
+    """The rows of the menu: the recent actions first, in the group "Recently
+    used", and then the other actions. Each action is one row, so that a
+    search does not show it two times."""
+    try:
+        with open(recent_path, encoding="utf-8", errors="replace") as handle:
+            ids = [line for line in handle.read().split("\n") if line]
+    except OSError:
+        ids = []
+    recent = []
+    for action in ids:
+        match = next((item for item in ctx.items if item[0] == action), None)
+        if match and match[0] not in [row[0] for row in recent]:
+            recent.append((match[0], "Recently used", match[2], match[3]))
+    used = {row[0] for row in recent}
+    return recent + [item for item in ctx.items if item[0] not in used]
+
+
 def menu(ctx, recent_path, read=None):
     """Show the menu, and return (id, place), or None. In fzf, Ctrl+V, Ctrl+S,
     and Ctrl+T choose the place. In the numbered menu, a word after the name
     or the number does: "edit right", "3 down", "git tab". The recent actions
     come first. With no fzf, the numbered menu has a heading for each group.
     An unknown answer raises ui.NoItem."""
-    recent = []
-    try:
-        with open(recent_path, encoding="utf-8", errors="replace") as handle:
-            ids = [line for line in handle.read().split("\n") if line]
-    except OSError:
-        ids = []
-    for action in ids:
-        match = next((item for item in ctx.items if item[0] == action), None)
-        if match:
-            recent.append((match[0], "Recently used", match[2], match[3]))
-    rows = recent + ctx.items
+    rows = menu_rows(ctx, recent_path)
     if ui.has_fzf():
         header = "Type to filter. Enter runs. Esc closes. At the right: the key or the command of each action."
         if ctx.pane:
