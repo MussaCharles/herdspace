@@ -51,7 +51,7 @@ herdspace never replaces `~/.config/ghostty/config.ghostty`. It writes three mar
 |-------|---------------|-----------------|
 | `herdspace appearance` | The background, the opacity, the window size, and on a Mac the blur and the tab title bar | `--keep-terminal-look` |
 | `herdspace keys` | The keys of the table above, the replacement keys, and on a Mac, `Option` as `Alt` | `--keep-terminal-keys` |
-| `herdspace ssh` | `shell-integration-features = ssh-env`, for a [server without herdspace](ssh.md#a-server-without-herdspace) | Put your own `shell-integration-features` line below the blocks |
+| `herdspace ssh` | `shell-integration-features = ssh-env`, for a [server without herdspace](ssh.md#the-terminal-type-on-a-server) | Put your own `shell-integration-features` line below the blocks |
 
 Put your own lines below the blocks. Ghostty uses the last value of each setting, so your value wins over the herdspace value. For example, a `window-position-x` line of yours stays, and your own `background` replaces the herdspace one. The file of an older herdspace gets this layout after a backup, and its own lines stay below the blocks.
 
@@ -99,7 +99,7 @@ The Goto picker of Herdr and the lists of herdspace use different keys. See [Mov
 To keep the keys of Ghostty and macOS, add `--keep-terminal-keys` to the client setup:
 
 ```bash
-curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --server my-server --keep-terminal-keys
+curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --keep-terminal-keys
 ```
 
 The option works with `both` too. With it, the setup does these things:
@@ -113,7 +113,7 @@ The setup saves the choice in `~/.config/herdspace/keys`. A later run keeps the 
 To use the herdspace keys again, add `--use-herdspace-keys`:
 
 ```bash
-curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --server my-server --use-herdspace-keys
+curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --use-herdspace-keys
 ```
 
 ## Switch the keys later

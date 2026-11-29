@@ -38,7 +38,7 @@ wsl --install -d Ubuntu
 Open Ubuntu from the Start menu, and run the client setup there. The script finds WSL, so it sets up the shell and does not install Ghostty:
 
 ```bash
-curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --server my-server
+curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client
 ```
 
 Windows Terminal does not need the terminal description, because it uses `xterm-256color`.

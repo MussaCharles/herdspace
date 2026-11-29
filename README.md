@@ -18,13 +18,13 @@ It installs Herdr, `hopen`, Neovim and its tools, and the shell.
 
 ### Client machine
 
-Set up the server first. Replace `my-server` with the SSH name of the server:
+Run this on the machine that you type on:
 
 ```bash
-curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --server my-server
+curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client
 ```
 
-It installs Ghostty, the [Herdr keys](docs/keyboard-shortcuts.md), and the shell. If you have no SSH name for the server, follow [Connect to the server with SSH](docs/ssh.md) first.
+It installs Ghostty, the [Herdr keys](docs/keyboard-shortcuts.md), and the shell. It needs no server, and it does not connect to one. Then connect to each server with `ssh my-server`. If you have no SSH name for the server, follow [Connect to the server with SSH](docs/ssh.md).
 
 ### One machine as both
 
@@ -164,7 +164,7 @@ The first command lists what an uninstall changes, and changes nothing. The seco
 
 - On the client, herdspace sends `Cmd+T`, `Cmd+W`, and `Cmd+K` to Herdr (`Ctrl+Shift+T` and others on Linux). Outside Herdr, for example in an SSH session to another server, these keys do nothing. To give them back to Ghostty, run `herdspace keys normal` on the client. To send them to Herdr again, run `herdspace keys herdr`. See [Switch the keys later](docs/keyboard-shortcuts.md#switch-the-keys-later).
 - herdspace sends no telemetry. The setup and the update checks only download files. See [Network use and privacy](docs/setup.md#network-use-and-privacy), and the [supported systems](docs/setup.md#supported-systems).
-- A server without herdspace does not know the terminal type of Ghostty. herdspace turns on the `ssh-env` feature of Ghostty, so that the `ssh` command that you type works there. If you still see `'xterm-ghostty': unknown terminal type`, see [A server without herdspace](docs/ssh.md#a-server-without-herdspace).
+- A server without herdspace does not know the terminal type of Ghostty. herdspace turns on the `ssh-env` feature of Ghostty, so that the `ssh` command that you type works there. If you still see `'xterm-ghostty': unknown terminal type`, see [The terminal type on a server](docs/ssh.md#the-terminal-type-on-a-server).
 
 ## How the parts fit
 
