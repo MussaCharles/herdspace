@@ -253,6 +253,7 @@ When `docker` is installed, the palette has a Docker group. Type `docker` to see
 | Show the disk use of Docker | `docker system df` |
 | Show the images | `docker image ls` |
 | Show the volumes | `docker volume ls` |
+| Open lazydocker in a new tab. Only when `lazydocker` is installed. See [optional tools](setup.md#optional-tools). | `lazydocker` |
 
 The output is a table in the popup, and Enter closes it. If Docker does not answer, the action says how to start it.
 
@@ -268,7 +269,7 @@ The System group shows the state of the machine. Type `system`, `disk`, or `memo
 | Show the logged-in users | `who` | `who` |
 | Show the uptime and the last start | `/proc/uptime` | `sysctl kern.boottime` |
 | Show the GPU use. Only when `nvidia-smi` is installed. | `nvidia-smi` | - |
-| Open btop, a live view of the machine, in a new tab. Only when `btop` is installed. | `btop` | `btop` |
+| Open btop, a live view of the machine, in a new tab. Only when `btop` is installed. See [optional tools](setup.md#optional-tools). | `btop` | `btop` |
 
 The memory view is one summary on both systems: the total, the used memory, the cached files, the used swap, and the free part.
 

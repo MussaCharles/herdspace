@@ -72,6 +72,7 @@ A new group needs a new file with `items` and `ACTIONS`, and its name in `GROUPS
 | `lib/herdspace/prefix.sh` | `herdspace prefix`, the prefix key of Herdr. |
 | `lib/herdspace/theme.sh` | `herdspace theme` and `herdspace color`, the theme and the accent color of Herdr. |
 | `lib/herdspace/uninstall.sh` | `herdspace uninstall`, which removes what the setup wrote. |
+| `lib/herdspace/tools.sh` | The optional tools: `herdspace add`, `herdspace remove`, and the setup step that offers them and keeps them current. |
 
 ### Add a herdspace command
 

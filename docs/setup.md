@@ -243,6 +243,31 @@ Each machine runs one role:
 
 The scripts do not install the agent programs. Install them first, or run the server script again after you install one.
 
+## Optional tools
+
+The server setup can add two tools that help you follow what changes on the machine:
+
+| Tool | What it shows | In the command palette |
+|------|---------------|------------------------|
+| [lazydocker](https://github.com/jesseduffield/lazydocker) | A terminal UI for Docker: containers, logs, and stats | "Open lazydocker", in the Docker group |
+| [btop](https://github.com/aristocratos/btop) | A live view of the CPU, memory, disks, network, and processes | "Open btop", in the System group |
+
+The first server setup at a terminal asks about each tool that is not installed. The default answer is no. With `--yes`, or with no terminal, the setup asks nothing and adds nothing. It asks only one time.
+
+To see the tools, and to add or remove one later, run:
+
+```bash
+herdspace add
+herdspace add lazydocker
+herdspace remove lazydocker
+```
+
+The palette has the same actions in the herdspace group: "Add a tool" and "Remove a tool that herdspace added".
+
+On a Mac, the tools come from Homebrew. On Linux, they come from their release pages to `~/.local/bin`, with a pinned version and a checksum, as the other tools do. `herdspace update` keeps each added tool at the pinned version.
+
+herdspace changes only the tools that it added. If you installed a tool yourself, `herdspace add` and `herdspace remove` leave it, and the palette uses it. `herdspace uninstall` removes the tools that herdspace added.
+
 ## Rules that the setup follows
 
 - A script does only the parts that are not done. [Run a script again](#run-a-script-again) lists the options.
@@ -343,9 +368,10 @@ The command does these steps:
 3. It removes each marked block, `# >>> herdspace ... >>>`, from `~/.zshrc`, `~/.zprofile`, and your Ghostty file. Your own lines stay. A file that has only the blocks of herdspace is removed.
 4. On Linux, it turns off the Herdr service that starts at boot, and removes its file. On a Mac, it removes the LaunchAgent. A running Herdr server keeps running, and every pane stays open.
 5. On a Mac, if the setup turned off the Ctrl arrow shortcuts of Mission Control, it turns them on again. The setup records that in `~/.local/share/herdspace/done/mission-control`.
-6. It removes the data of the herdspace Neovim, your choice of keys and look, the cache, and the state folder. A backup file keeps its folder. It removes the `herdspace` command last.
+6. It removes the [optional tools](#optional-tools) that `herdspace add` installed.
+7. It removes the data of the herdspace Neovim, your choice of keys and look, the cache, and the state folder. A backup file keeps its folder. It removes the `herdspace` command last.
 
-The command never removes a project, a Herdr session, Herdr, or a package that apt or Homebrew installed. It never changes a file of yours. The output ends with what stays and how to remove it by hand: Herdr and the other tools, your login shell, Oh My Zsh in `~/.oh-my-zsh`, the backups named `*.bak-<date>`, and the integrations and the plugin of Herdr.
+The command never removes a project, a Herdr session, Herdr, or a package that apt or Homebrew installed, except the optional tools that `herdspace add` installed. It never changes a file of yours. The output ends with what stays and how to remove it by hand: Herdr and the other tools, your login shell, Oh My Zsh in `~/.oh-my-zsh`, the backups named `*.bak-<date>`, and the integrations and the plugin of Herdr.
 
 The block `# >>> herdspace bash env >>>` in `~/.zshenv` stays. It holds the exports that the setup moved from your bash files, and zsh needs them. See [Exports from your bash files](#exports-from-your-bash-files).
 

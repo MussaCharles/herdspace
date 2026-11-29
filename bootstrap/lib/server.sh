@@ -28,6 +28,8 @@ setup_server_files() {
 source "${REPO_ROOT}/lib/herdspace/herdrconf.sh"
 # shellcheck source=lib/herdspace/prefix.sh
 source "${REPO_ROOT}/lib/herdspace/prefix.sh"
+# shellcheck source=lib/herdspace/tools.sh
+source "${REPO_ROOT}/lib/herdspace/tools.sh"
 
 # install_herdr_config installs the Herdr configuration. The choices of the
 # person stay: the prefix ("herdspace prefix"), the theme, and the accent
@@ -437,11 +439,33 @@ update_running_sessions() {
   info "To use Herdr ${installed} in a session, run: herdr session stop <name>, and open the session again. A stop ends the programs in its panes. The layout comes back."
 }
 
+# optional_tools_ready succeeds if each tool that herdspace add installed has
+# its pinned version.
+optional_tools_ready() {
+  local name
+  for name in $(tools_mine); do
+    tool_known "$name" || continue
+    tool_current "$name" || return 1
+  done
+}
+
+# setup_optional_tools copies the pins for herdspace add, keeps the added tools
+# current, and offers the tools once. See lib/herdspace/tools.sh.
+setup_optional_tools() {
+  if [ "$MODE" != "check" ]; then
+    mkdir -p "$STATE_DIR"
+    cp "${REPO_ROOT}/tools/versions.tsv" "${STATE_DIR}/versions.tsv"
+  fi
+  run_part "Optional tools" optional_tools_ready tools_keep_current
+  [ "$MODE" = "check" ] || tools_offer
+}
+
 setup_server_common() {
   run_part "Neovim plugins" nvim_plugins_ready install_nvim_plugins
   run_part "Neovim language tools" nvim_tools_ready install_nvim_tools
   run_part "Auto Title plugin" auto_title_ready install_auto_title
   run_part "Agent integrations and skill" agents_ready install_agents
+  setup_optional_tools
   stop_setup_server
   update_running_sessions
 }
