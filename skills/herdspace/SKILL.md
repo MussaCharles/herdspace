@@ -34,7 +34,7 @@ These commands are for the person, in their own terminal. They open a menu or an
 | `ff`, or `hopen --find` | Choose a file with fzf, and open it in the editor. |
 | `fif TEXT`, or `hopen --grep TEXT` | Search the files, and open a result at its line. From the palette in Herdr, the result opens like quick open. |
 | `hopen --find --with-ignored FOLDER`, or `hopen --grep TEXT --with-ignored FOLDER` | Search only FOLDER, with the files that `.gitignore` names, but not `node_modules`, `.venv`, and other folders of dependencies. The palette action "Files: Choose folders, and search them with the ignored files" does the same. |
-| `hopen --palette` | A menu of every action, in groups like the command palette of VS Code. The groups are projects, tasks, files, git, agents and their Herdr integrations, layout, tabs, sessions, ports, herdspace, Herdr, and help. In Herdr, `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Linux) opens it. Each action shows its key or its command at the right. In place of Enter, `Ctrl+V` opens a program on the right, `Ctrl+S` below, and `Ctrl+T` in a new tab. A person runs it. An agent uses the commands of each action. |
+| `hopen --palette` | A menu of every action, in groups like the command palette of VS Code. The groups are projects, tasks, files, git, agents and their Herdr integrations, layout, tabs, sessions, ports, Docker, the system, herdspace, Herdr, and help. The Docker group (when `docker` is installed) and the System group (disk, memory, CPU, users, uptime, and the GPU with `nvidia-smi`) only read. In Herdr, `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Linux) opens it. Each action shows its key or its command at the right. In place of Enter, `Ctrl+V` opens a program on the right, `Ctrl+S` below, and `Ctrl+T` in a new tab. A person runs it. An agent uses the commands of each action. |
 
 `ff` and `fif` load only in an interactive zsh. A person who comes from VS Code can read the VS Code guide: `https://github.com/MussaCharles/herdspace/blob/main/docs/vscode.md`. The keys and commands for each task are in the documentation index: `https://github.com/MussaCharles/herdspace/blob/main/docs/README.md`.
 
@@ -83,7 +83,7 @@ Use `client` or `both` in place of `server`, for the role of the machine. The cl
 
 To update a machine that has herdspace 0.8.0 or later, run `herdspace update`. It runs the setup of the latest release with the role and the options of the last setup. Add an option after `update` for one run, for example `herdspace update --keep-existing`. If the latest release is already installed, it changes nothing. To run the setup again anyway, add `--force`. To go back to an older release after a bad update, run `herdspace update --version <tag>`, for example `herdspace update --version 0.9.0`. The tag has no `v` in front. Tell the person that the setup leaves out each saved option that the older release does not know. To see the installed and the latest version, run `herdspace --version`. On an older version, run the `curl` command above with no `--check`.
 
-To remove herdspace, run `herdspace uninstall --check` first. It lists what the uninstall changes, and it changes nothing. Then run `herdspace uninstall`. It asks once. With no terminal, add `--yes`, and only after the person asks for the uninstall. It removes the files that the setup wrote and no person changed, and the marked blocks of herdspace. It never removes a project, a Herdr session, Herdr, or a package.
+To remove herdspace, run `herdspace uninstall --check` first. It lists what the uninstall changes, and it changes nothing. Then run `herdspace uninstall`. It asks once. With no terminal, add `--yes`, and only after the person asks for the uninstall. It removes the files that the setup wrote and no person changed, and the marked blocks of herdspace. It never removes a project, a Herdr session, Herdr, or a package, except the optional tools that `herdspace add` installed.
 
 To update only `hopen`:
 
@@ -94,6 +94,10 @@ curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/in
 ## Change the prefix key, the theme, or the accent color
 
 On a server, `herdspace prefix KEY` changes the prefix key of Herdr, for example `herdspace prefix ctrl+a`. `herdspace theme NAME` changes the Herdr theme, and `herdspace color NAME` changes the accent color, the color of the headers. Each takes `random` and `default` too, and shows the current value with no argument. The palette has the same three actions in the herdspace group. Do not edit these values in `~/.config/herdr/config.toml` by hand: the commands save the choice, so that an update keeps it and asks no question.
+
+## Optional tools
+
+On a server, `herdspace add` lists the optional tools: lazydocker, a terminal UI for Docker, and btop, a live view of the machine. `herdspace add NAME` adds one, and `herdspace remove NAME` removes one that herdspace added. Add a tool only when the person asks for it. A tool that the person installed is theirs: herdspace does not change it. `herdspace update` keeps the added tools current.
 
 ## Rules
 

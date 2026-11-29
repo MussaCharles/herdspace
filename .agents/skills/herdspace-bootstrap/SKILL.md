@@ -80,6 +80,10 @@ Before you add a Herdr key, compare it with the default keys of Herdr. For examp
 7. Add the tool to "What the setup installs" in `docs/setup.md`, and to `docs/credits.md`.
 8. Add a line to `CHANGELOG.md`.
 
+## Optional tools
+
+`lib/herdspace/tools.sh` holds the optional tools (lazydocker and btop): `herdspace add`, `herdspace remove`, and the setup step `setup_optional_tools` in `bootstrap/lib/server.sh`. Both `bin/herdspace` and the setup load it, so it uses `STATE` or else `STATE_DIR`, and its own helpers. The setup copies `tools/versions.tsv` to the state folder, because `herdspace add` runs later with no repository. `${STATE}/tools` lists the tools that herdspace installed: update, remove, and uninstall touch only those. The setup asks once at a terminal, with no as the default, and asks nothing with `--yes` or no terminal. To add a tool, add it to `OPTIONAL_TOOLS` and `tool_about`, to `TOOLS` in `tools/update-versions.sh` and `lib/hopen/palette/herdspace.py`, and pin it. `tests/test-optional-tools.sh` tests it with stub commands.
+
 ## Pitfalls
 
 Each of these mistakes broke the setup one time:
