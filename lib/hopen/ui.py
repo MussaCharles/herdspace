@@ -21,7 +21,10 @@ UI_ROW = "#45475a"
 UI_FG = "#f8f8f2"
 UI_DIM = "#6272a4"
 UI_ACCENT = "#bd93f9"
-UI_MATCH = "#ff79c6"
+UI_POINTER = "#ff79c6"
+# The letters that match the search: white, bold, and underlined. No group
+# uses white, so the hits stand out in each row.
+UI_MATCH = "#ffffff"
 UI_MARK = "#50fa7b"
 
 GROUP_COLORS = {
@@ -66,8 +69,8 @@ def fzf_command(label, *args):
     and a rounded frame with LABEL at the top. With NO_COLOR, no color."""
     if ui_color():
         colors = ",".join([
-            f"bg:{UI_BG}", f"bg+:{UI_ROW}", f"fg:{UI_FG}", f"fg+:{UI_FG}", f"hl:{UI_MATCH}",
-            f"hl+:{UI_MATCH}", f"prompt:{UI_ACCENT}", f"pointer:{UI_MATCH}", f"marker:{UI_MARK}",
+            f"bg:{UI_BG}", f"bg+:{UI_ROW}", f"fg:{UI_FG}", f"fg+:{UI_FG}", f"hl:{UI_MATCH}:bold:underline",
+            f"hl+:{UI_MATCH}:bold:underline", f"prompt:{UI_ACCENT}", f"pointer:{UI_POINTER}", f"marker:{UI_MARK}",
             f"header:{UI_DIM}", f"info:{UI_DIM}", f"border:{UI_DIM}", f"label:{UI_ACCENT}",
             f"spinner:{UI_ACCENT}", f"gutter:{UI_BG}", f"preview-bg:{UI_BG}", f"preview-border:{UI_DIM}",
         ])

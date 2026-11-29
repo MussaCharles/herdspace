@@ -60,6 +60,12 @@ class LookTest(unittest.TestCase):
         self.assertEqual(ui.group_color("Files"), "#ffb86c")
         self.assertEqual(ui.group_color("Help"), ui.UI_FG)
 
+    @mock.patch.dict(os.environ, {"NO_COLOR": ""})
+    def test_the_search_hits_have_a_color_of_their_own(self):
+        self.assertNotIn(ui.UI_MATCH.lower(), [c.lower() for c in ui.GROUP_COLORS.values()])
+        colors = ui.fzf_command("Menu")[ui.fzf_command("Menu").index("--color") + 1]
+        self.assertIn(f"hl:{ui.UI_MATCH}:bold:underline", colors.split(","))
+
     @mock.patch.dict(os.environ, {"NO_COLOR": "1"})
     def test_no_color_turns_the_colors_off(self):
         self.assertFalse(ui.ui_color())
