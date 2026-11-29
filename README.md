@@ -1,22 +1,24 @@
 # herdspace
 
-A terminal workspace for coding agents, on your server or on one machine.
+Stay in the loop with your coding agents: open, find, read, and review, from one terminal.
 
 ![Open the command palette, quick open a file in Neovim, and go to another project](docs/media/workspace.gif)
 
-herdspace sets up [Herdr](https://herdr.dev) and the tools around it with one command: a command palette, quick open and search, project templates, Neovim, and lazygit. Then `hopen` opens your projects in Herdr. Herdr is a terminal multiplexer for coding agents. It keeps your terminals and agents running after you disconnect.
+[Herdr](https://herdr.dev) runs your agents, and it keeps them running after you disconnect. herdspace is your side. It sets up Herdr and the tools around it with one command, so that you follow the agents and steer them in the same terminal, with no second app.
 
 [Documentation index](docs/README.md) · [Setup guide](docs/setup.md) · [Cheat sheet](docs/cheat-sheet.md) · [Keys by task](docs/cheat-sheet.md#by-task) · [Changelog](CHANGELOG.md)
 
 ## What you get
 
-| Command palette | Quick open and search |
-|:---------------:|:---------------------:|
-| ![The command palette: every action in groups, with its key](docs/media/palette.png) | ![Quick open: type a few letters, and see the file](docs/media/quick-open.png) |
-| Every action in groups, with its key. `Cmd+Shift+P` | Open a file, or search the text of the project. `Cmd+P` |
-| Project templates | Neovim and lazygit |
-| ![The grid template: two agents, tests, and a shell](docs/media/template-grid.png) | ![The review template: lazygit and Neovim](docs/media/template-review.png) |
-| Named panes with an agent, tests, or a shell in each. `hopen` | A file tree, the editor, and the changes of an agent. `Cmd+Shift+G` |
+| Open | Find |
+|:----:|:----:|
+| ![The grid template: two agents, tests, and a shell](docs/media/template-grid.png) | ![The command palette: every action in groups, with its key](docs/media/palette.png) |
+| `hopen` opens each project of a list as a Herdr workspace, with named panes for the agents, the tests, and a shell. A list is a `herdspace.toml` file or a VS Code workspace file. | The command palette has every action in groups (`Cmd+Shift+P`). Quick open finds a file (`Cmd+P`), and the search finds text in the files. |
+| Read | Review |
+| ![Neovim with a file tree and a file preview](docs/media/neovim.png) | ![The review template: lazygit and Neovim](docs/media/template-review.png) |
+| Neovim with a file tree, Markdown and images shown as they look, and a reader mode with no warnings. | lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and Neovim side by side. |
+
+Make it yours: one setup command for macOS, Linux, and Windows with WSL, `herdspace update` and `herdspace uninstall`, the keys of VS Code in Ghostty, and the prefix key, theme, and accent color from the palette.
 
 The keys are for a Mac. On Linux, use `Ctrl+Shift` in place of `Cmd`, and `Alt+Space`, then `F` for quick open. See [Find your way in Herdr](#find-your-way-in-herdr).
 

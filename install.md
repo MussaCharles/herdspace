@@ -2,7 +2,7 @@
 
 These instructions are for a coding agent that installs herdspace for a person. Follow the steps in order. Do not clone the repository. Every command downloads a release.
 
-herdspace is a terminal workspace for coding agents. It sets up Herdr and its tools on a machine: a command palette, quick open and search, project templates, Neovim, and lazygit. It opens projects in Herdr. It has two parts: the setup script `bootstrap.sh`, and the project opener `hopen`, which the server setup installs. It uses two machines. The server machine runs Herdr, the projects, and the agents. The client machine is the machine that the person uses, and it connects to the server machine with SSH.
+Herdr runs coding agents, and herdspace helps a person stay in the loop with them from one terminal. It sets up Herdr and its tools on a machine: a command palette, quick open and search, project templates, Neovim, and lazygit. It opens projects in Herdr. It has two parts: the setup script `bootstrap.sh`, and the project opener `hopen`, which the server setup installs. It uses two machines. The server machine runs Herdr, the projects, and the agents. The client machine is the machine that the person uses, and it connects to the server machine with SSH.
 
 All commands use the newest release, from this address:
 
