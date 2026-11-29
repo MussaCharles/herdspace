@@ -18,7 +18,7 @@ import sys
 
 from .. import core, panes, prefix, ui
 
-GROUPS = ["projects", "tasks", "files", "git", "agents", "layout", "tabs", "sessions", "network",
+GROUPS = ["projects", "tasks", "files", "git", "agents", "layout", "tabs", "sessions", "network", "docker",
           "herdspace", "herdr", "help"]
 KEYS = {"ctrl-v": "right", "ctrl-s": "down", "ctrl-t": "tab"}
 

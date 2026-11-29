@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- The command palette has a Docker group, when `docker` is installed: the services of the Compose project of the folder, the containers, the logs of a container, the networks with their containers, the disk use, the images, and the volumes. Each action only reads. See [Docker](docs/hopen.md#docker).
+
 ## [0.19.1] - 2026-11-29
 
 ### Changed

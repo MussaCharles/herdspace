@@ -240,6 +240,22 @@ Herdr has open issues about two windows on one session. Until they are fixed, ke
 
 A workspace takes its name from the folder of its first pane, so an agent that you start in another folder shows that first name in the sidebar ([herdr#5628](https://github.com/herdrdev/herdr/issues/5628)). To see each agent under its own folder, choose "Projects: Open this folder as its own workspace".
 
+### Docker
+
+When `docker` is installed, the palette has a Docker group. Type `docker` to see its actions. Each action only reads. None of them stops or deletes a container, an image, or a volume.
+
+| Action | Command |
+|--------|---------|
+| Show the services of this folder. Only in a folder with a Compose file. | `docker compose ps` |
+| Show the containers | `docker ps --all` |
+| Follow the logs of a container. Choose it from a list. The logs open in a new tab, and `Ctrl+C` stops them. In a folder with a Compose file, the list has only its containers. | `docker logs --follow` |
+| Show the networks and their containers | `docker network ls` |
+| Show the disk use of Docker | `docker system df` |
+| Show the images | `docker image ls` |
+| Show the volumes | `docker volume ls` |
+
+The output is a table in the popup, and Enter closes it. If Docker does not answer, the action says how to start it.
+
 ## Use a VS Code workspace file
 
 If you use VS Code, you can keep one list for VS Code and Herdr. `hopen` reads a VS Code workspace file at `~/<name>.code-workspace` or at `~/<name>/<name>.code-workspace`. Each folder of the file becomes a workspace. The settings go in the `settings` block, and VS Code ignores them:
