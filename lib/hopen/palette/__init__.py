@@ -54,7 +54,8 @@ class Context:
 
 def then_wait(action, *args):
     """Run a command, or a function that prints a result. In a popup, wait for
-    Enter, so that the person can read the result."""
+    a key, so that the person can read the result: Enter closes the popup, and
+    Esc returns BACK, so that the palette opens again."""
     if callable(action):
         try:
             action(*args)
@@ -66,12 +67,8 @@ def then_wait(action, *args):
         except OSError as error:
             print(f"hopen: {action}: {error.strerror}", file=sys.stderr)
     sys.stdout.flush()
-    if panes.in_popup():
-        print("\n  Press Enter to close.", end="", flush=True)
-        try:
-            sys.stdin.readline()
-        except OSError:
-            pass
+    if panes.in_popup() and ui.wait_close_or_back() == "back":
+        return BACK
     return 0
 
 
@@ -192,6 +189,11 @@ def menu(ctx, recent_path, read=None):
     return action, where
 
 
+# An action returns BACK when the person pressed Esc after its result: the
+# palette opens again in the same popup.
+BACK = "back"
+
+
 def run(ctx, action):
     for name in GROUPS:
         table = group_module(name).ACTIONS
@@ -206,14 +208,25 @@ def palette(self_path, home, print_only=False):
     """Show the actions that fit the current folder and place, and run the one
     that the person chooses. With PRINT_ONLY, print the actions only."""
     folder = os.environ.get("HERDR_ACTIVE_PANE_CWD") or os.environ.get("PWD") or os.getcwd()
-    ctx = Context(folder, self_path, home, panes.Place.active())
-    items(ctx)
     if print_only:
+        ctx = Context(folder, self_path, home, panes.Place.active())
+        items(ctx)
         for action, _, line, _ in ctx.items:
             print(f"{action}\t{line}")
         return 0
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise core.Fail("hopen --palette needs a terminal.")
+    while True:
+        result = palette_once(folder, self_path, home)
+        if result != BACK:
+            return result
+        print("\033[2J\033[H", end="", flush=True)
+
+
+def palette_once(folder, self_path, home):
+    """Show the palette one time, and run the chosen action."""
+    ctx = Context(folder, self_path, home, panes.Place.active())
+    items(ctx)
     path = recent_file(home)
     try:
         chosen = menu(ctx, path)

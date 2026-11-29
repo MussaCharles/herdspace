@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- When a palette action shows a result in the popup, Esc goes back to the palette, and Enter closes the popup as before. A slow view, for example of Docker or the disks, shows a spinner until its result is ready.
+
 ## [0.20.0] - 2026-11-30
 
 ### Added
