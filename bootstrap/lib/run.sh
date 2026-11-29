@@ -42,7 +42,7 @@ summary_table() {
 
 # next_steps ROLE prints what to do after a run, with links to the docs of the release.
 next_steps() {
-  local server="${NEXT_SERVER:-<SSH name>}"
+  local server="<SSH name>"
   # In a run of "both", the server part prints none. The client part follows.
   [ "$1" != "none" ] || return 0
   printf '\n  %sNext steps%s\n\n' "$C_BOLD" "$C_RESET"
@@ -61,6 +61,7 @@ next_steps() {
       ghostty_step
       printf '    2. Connect to your server:\n'
       printf '       ssh %s\n' "$server"
+      printf '       To set up an SSH name and key: %s/docs/ssh.md\n' "$HS_DOC_BASE"
       printf '       If the server has no herdspace yet: %s/README.md#server-machine\n' "$HS_DOC_BASE"
       printf '    3. On the server, open your projects:\n'
       printf '       hopen .          the current folder\n'
