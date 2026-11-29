@@ -59,6 +59,10 @@ If you add a template, add it to `docs/templates.md`, and record its image with 
 
 The Auto Title plugin also names panes. It keeps a name that a person chose, but every session writes its choices to one shared file, and pane IDs repeat across sessions. After a restart, the plugin can rename a template pane. For `HOPEN_GUARD_SECONDS` (30 by default), `guard_names` runs in the background and puts back each template pane name and each list tab name (`GUARD_TABS`) that changed. `HOPEN_GUARD_SECONDS=0` turns it off. Keep the guard while the plugin uses one shared file for all sessions.
 
+## The Docker and System groups
+
+The views live in `lib/hopen/docker.py` and `lib/hopen/system.py`, and the palette modules only add rows and call them. Each view only reads, and it prints through an `out` argument, so a test collects the lines. A view runs its commands through one function (`docker.docker`, `system.cmd`), and the tests replace it with a stub table. An action shows only when its program exists (`shutil.which`). The palette never asks the Docker daemon, so that it opens fast: a view says how to start Docker when it does not answer. A view picks the command of the system with `system.is_mac()`. On Linux, read `/proc` when a slim image can lack the command (`free`, `ps`).
+
 ## Pitfalls
 
 Each of these mistakes broke `hopen` one time:

@@ -91,6 +91,8 @@ tests/run-release-check.sh --version 0.5.0
 
 ## Pitfalls that broke tests before
 
+- `tests/pty_run.py` once waited forever in a macOS VM of the release check. After its time limit it stopped to read the terminal, and on macOS a program cannot end while its last output waits to be read. The helper now reads while it waits and closes the terminal before the last wait. Keep both in a change to it.
+- Run each long check, for example `tests/run-release-check.sh`, in the background with a stall watchdog: stop it, and find the cause, when its logs do not grow for 15 minutes.
 - A fixed port can be in use by another program, or by a server that an earlier test left. Use a random port, and stop each server that a test starts.
 - `pgrep -f "hopen --palette"` finds its own command line. Write the pattern as `"hopen [-]-palette"`.
 - If the keys hold a filter and Enter, fzf can take Enter first. Send only Enter, and choose the first item.
