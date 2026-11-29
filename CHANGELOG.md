@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-11-29
+
 ### Changed
 
 - herdspace describes itself as the human side of Herdr: "Stay in the loop with your coding agents: open, find, read, and review, from one terminal." The README tiles use these four groups.
@@ -382,7 +384,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.19.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.19.1...HEAD
+[0.19.1]: https://github.com/MussaCharles/herdspace/compare/0.19.0...0.19.1
 [0.19.0]: https://github.com/MussaCharles/herdspace/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/MussaCharles/herdspace/compare/0.17.1...0.18.0
 [0.17.1]: https://github.com/MussaCharles/herdspace/compare/0.17.0...0.17.1
