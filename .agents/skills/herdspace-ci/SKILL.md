@@ -49,6 +49,7 @@ Each of these made a job fail one time:
 - The pitfalls of the tests themselves are in the `herdspace-test` skill. Read them too.
 - A client test once lost its Ghostty window on a runner, and the next commands waited until the job stopped at 60 minutes. Give a step that can hang its own `timeout-minutes`, below the limit of the job, and give the test itself time limits.
 - `apt-get` failed with "File has unexpected size ... Mirror sync in progress?". The Ubuntu mirror was in a sync. Run the failed jobs again.
+- `apt-get` in the zsh 5.8 job (`ubuntu:22.04`) failed with "Could not connect to archive.ubuntu.com:80" and then "Package 'zsh' has no installation candidate". The Ubuntu servers were down, and `curl http://archive.ubuntu.com/ubuntu/dists/jammy/InRelease` timed out on other machines too. Wait 10 minutes, and run the failed jobs again.
 - A check failed only on the arm64 runners, which are slower. A wait in the test was too short, or two steps raced. The `herdspace-test` skill says how to test with a slow container.
 - A macOS runner has Homebrew and many tools already. It is not a clean Mac, and it has no screen. The real key test runs only in the Linux client test.
 - On the macOS runner, the editor checks of `tests/verify-server.sh` once found no result: Neovim did not write its JSON file within the 12 seconds of `tests/pty_run.py`. The checks start only `nvim`, and a run again passed. It happened again on the Debian 12 jobs of a pull request, on amd64 and arm64, with the quick open checks after it on arm64. Pull request #317 for issue #316 gave them a limit of 40 seconds. If they fail again, run the failed jobs again once, and do not merge on a second failure with no cause.
@@ -83,6 +84,8 @@ Before the merge, make sure that the pull request names each issue that it fixes
 ```bash
 gh pr view <number> --json closingIssuesReferences -q '[.closingIssuesReferences[].number]'
 ```
+
+GitHub also closes an issue when a commit message on main says `Closes #N`, `Fixes #N`, or `Resolves #N`, even in a sentence that says the opposite. A commit once closed issue #316 that way, and another one almost closed the release issue. Write these words in a commit message only for an issue that the commit fixes. If a pushed commit has them by mistake, do not force-push. Close the pull request, and open a new one with a clean commit.
 
 After the merge, make sure that each of those issues is closed. Tick the issue in its tracking issue, if it has one.
 
