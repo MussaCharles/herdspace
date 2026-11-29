@@ -62,10 +62,10 @@ Run the setup with `--check`. It changes nothing. For `server`:
 curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- server --check
 ```
 
-For `client`, with one `--server` for each server:
+For `client`:
 
 ```bash
-curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --server my-server --check
+curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --check
 ```
 
 For `both`, use this command. Do not run `server` and then `client` on one machine. Each one undoes a part of the other.
@@ -100,7 +100,7 @@ On Linux, when zsh is the login shell, the setup can find `export` lines that ar
 ## 7. Make sure that it works
 
 - `server` or `both`: run `herdr --version` and `hopen --version`. Then run the command of step 5 again. It must show no `[todo]` line.
-- `client`: for each server, run `ssh my-server -- infocmp -x xterm-ghostty >/dev/null && echo ok`.
+- `client`: run the command of step 5 again. It must show no `[todo]` line. The client setup needs no server, so nothing on a server needs a check.
 - `hopen`: run `hopen --version` and `hopen --templates`.
 
 Tell the person what changed, and where the backups are. You cannot press keys in the terminal of the person. For a client or `both`, ask the person to do these steps:

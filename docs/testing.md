@@ -17,7 +17,7 @@ The Linux tests use throwaway Docker containers. The macOS test runs on a Mac wi
 | `tests/test-install.sh` | A release builds, `install.sh` installs `hopen`, and `bootstrap.sh` from `curl` picks the right script. A download that stops in the middle runs nothing. |
 | `tests/test-running-sessions.sh` | With a stub `herdr`, the setup reloads the configuration of each running session after a change, names a session with an older Herdr, and stops no session. It runs in a second. |
 | `tests/test-live-update.sh` | In a test container, `tests/run-linux.sh` installs the latest release, starts a session with a running program, and updates to this folder with a changed `config.toml`. The server, the program, and the panes stay, and the session gets the new configuration. The update asks about no file. |
-| `tests/run-upgrade.sh` | For each of the last 3 releases, a fresh container installs the release and updates to this folder. The update asks about no file, also when the manifest is missing, as in an install from before the manifest. A file that the test changed stays, and only that file differs. A second update changes nothing. |
+| `tests/run-upgrade.sh` | For each of the last 3 releases, a fresh container installs the release and updates to this folder. The update asks about no file, also when the manifest is missing, as in an install from before the manifest. A file that the test changed stays, and only that file differs. A second update changes nothing. The client part installs the client of each release with `--server`, and runs the setup of this folder with the saved options: it connects to no server, and the saved setup drops `--server`. |
 | `tests/run-rollback.sh` | A fresh container installs the newest release, goes back to the release before it with `herdspace update --version`, and goes forward again. After each step, a `--check` of the target release finds no changed file, so the setup asked no question about a file that herdspace wrote. |
 | `tools/known-hashes.sh --check` | `bootstrap/known-hashes.tsv` lists each older version of each installed file. CI runs it in the fast checks. |
 | `tests/test-verify-release.sh` | `tools/verify-release.sh` accepts release files that match the build, and finds a changed script, a changed or new file in an archive, an extra file, and a file that does not match `SHA256SUMS`. It needs no network. |
@@ -289,7 +289,7 @@ Then follow [Make a release](updating.md#make-a-release).
 | Option | Command of the README | Linux | macOS | After the install |
 |--------|-----------------------|-------|-------|-------------------|
 | `server` | `bootstrap.sh server` | A fresh container for each image | A fresh clone of the Tart image | `--check` finds nothing to do, and the tour |
-| `client` | `bootstrap.sh client --server my-server` | A server container with SSH, and a client container that connects to it | No: it needs a second machine | `--check`, SSH reaches `hopen` on the server, and the client has no `hopen` |
+| `client` | `bootstrap.sh client` | A server container with SSH, and a client container that connects to it | No: it needs a second machine | `--check`, SSH reaches `hopen` on the server, and the client has no `hopen` |
 | `both` | `bootstrap.sh both` | A fresh container | A fresh clone, with the Ghostty app | `--check`, and the tour |
 | `hopen` | `install.sh` | A fresh container with the terminal program `herdr` from its release | A fresh clone with `brew install herdr` | The tour with `--only-hopen`: no features of the setup, and nothing else installed |
 

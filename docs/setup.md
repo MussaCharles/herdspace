@@ -26,7 +26,7 @@ flowchart LR
   classDef stop fill:#2a0f12,stroke:#ff7b72,stroke-width:2px,color:#ffa198
   a["Install agent programs<br/>on the server"]:::step --> b["Start each agent<br/>one time"]:::step
   b --> c["bootstrap.sh server"]:::cmd
-  c --> d["bootstrap.sh client<br/>--server my-server"]:::cmd
+  c --> d["bootstrap.sh client"]:::cmd
   d --> e["Open a new<br/>terminal window"]:::step
   e --> f["ssh my-server<br/>herdr"]:::host
 ```
@@ -182,7 +182,7 @@ The first word is `server`, `client`, or `both`. The script finds the system. Pu
 | `--version <tag>` | With `curl`: download another release. |
 | `--skip-nvim-tools` | Server: do not install the Neovim language tools. |
 | `--skip-login-service` | Server: do not start Herdr at login. |
-| `--server <name>` | Client: the SSH name of a server, or `user@address`. Repeat it for each server. |
+| `--server <name>` | Client: not needed. The client setup accepts it, ignores it, and drops it from the saved setup. Older releases used it to copy a terminal description to the server. |
 | `--no-ghostty` | Linux client: use another terminal. WSL always uses this. |
 | `--skip-mission-control` | macOS client: keep the Mission Control shortcuts. |
 | `--keep-terminal-keys` | Client: keep the keys of Ghostty and macOS. The setup saves the choice. See the [keyboard shortcuts guide](keyboard-shortcuts.md). |
@@ -224,13 +224,12 @@ flowchart LR
 Each machine runs one role:
 
 - The client setup prepares the machine that you use: Ghostty, its keys, and the shell. It installs no Herdr, no `hopen`, and no Neovim there. You run Herdr on the server, through SSH.
-- `--server NAME` of the client setup installs nothing on a server. It only checks the SSH connection, and copies the terminal description of Ghostty to the server, so that colors and keys work there. Run the server setup on the server itself.
+- The client setup needs no server, and it does not connect to one. An `ssh` that you type in Ghostty sends the terminal type `xterm-256color`, which each server knows. Run the server setup on the server itself.
 - `both` runs the server setup and then the client setup on one machine, for Herdr on the machine that you use.
 
 | Part | Client | Server | Both |
 |------|:------:|:------:|:----:|
 | Ghostty with keys that reach Herdr | yes |  | yes |
-| Terminal description for Ghostty on each server | yes |  |  |
 | Free `Ctrl` arrow keys on a Mac | yes |  | yes |
 | zsh, Oh My Zsh, and Powerlevel10k, with a different color on each side | yes | yes | yes |
 | fzf, zoxide, eza, bat, and fd | yes | yes | yes |
@@ -588,10 +587,10 @@ To start Herdr after a reboot with no person present, turn on automatic login fo
 
 ## macOS client
 
-Give the name of each server:
+The client setup needs no server:
 
 ```bash
-curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --server my-server --server my-other-server
+curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client
 ```
 
 ```mermaid
@@ -611,20 +610,19 @@ flowchart LR
   classDef data fill:#082028,stroke:#39c5cf,stroke-width:1.5px,color:#a5f3fc
   classDef stop fill:#2a0f12,stroke:#ff7b72,stroke-width:2px,color:#ffa198
   a["Install Ghostty<br/>and shell tools"]:::step --> b["Write the Ghostty<br/>configuration"]:::data
-  b --> c["Copy the terminal<br/>description to each server"]:::cmd
-  c --> d["Free the keys<br/>that Herdr uses"]:::step
+  b --> d["Free the keys<br/>that Herdr uses"]:::step
 ```
 
-Without the terminal description, programs on the server can show errors. Herdr uses the `Ctrl` arrow keys, so the script turns off those Mission Control shortcuts. To keep the macOS shortcuts, add `--skip-mission-control`. To keep every key of Ghostty and macOS, add `--keep-terminal-keys`. The [keyboard shortcuts guide](keyboard-shortcuts.md) lists each key that changes.
+Herdr uses the `Ctrl` arrow keys, so the script turns off those Mission Control shortcuts. To keep the macOS shortcuts, add `--skip-mission-control`. To keep every key of Ghostty and macOS, add `--keep-terminal-keys`. The [keyboard shortcuts guide](keyboard-shortcuts.md) lists each key that changes.
 
 Press `Cmd+Shift+,` in Ghostty to reload the configuration. After a change to `background-opacity` or `macos-titlebar-style`, quit Ghostty and open it again.
 
 ## Debian or Ubuntu client
 
-The script needs `sudo`. Give the name of each server:
+The script needs `sudo`. It needs no server:
 
 ```bash
-curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client --server my-server
+curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- client
 ```
 
 Ubuntu 26.04 and later have a Ghostty package. Debian 13 uses a community package with a pinned checksum. For another system, install Ghostty from the [Ghostty install page](https://ghostty.org/docs/install/binary) first. Add `--no-ghostty` to set up only the shell.
@@ -637,7 +635,7 @@ Follow the [Windows with WSL guide](windows-wsl.md).
 
 ## One machine as server and client
 
-If Herdr runs on the machine that you use, and you do not connect to another machine with SSH, use this section. `both` runs the server setup and then the client setup on this machine. It takes the options of both setups. `--server` is not necessary.
+If Herdr runs on the machine that you use, and you do not connect to another machine with SSH, use this section. `both` runs the server setup and then the client setup on this machine. It takes the options of both setups.
 
 ```bash
 curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- both
