@@ -110,7 +110,13 @@ tool_fetch() {
   tmp="$(mktemp -d)"
   file="${tmp}/$(basename "$url")"
   printf '  Downloading %s %s.\n' "$name" "$version"
-  if ! curl -fsSL --retry 2 --connect-timeout 15 -o "$file" "$url"; then
+  # Try 4 times: curl --retry does not retry an odd error code of GitHub.
+  local attempt ok=0
+  for attempt in 1 2 3 4; do
+    if curl -fsSL --connect-timeout 15 -o "$file" "$url"; then ok=1; break; fi
+    [ "$attempt" -lt 4 ] && sleep $((attempt * 5))
+  done
+  if [ "$ok" = 0 ]; then
     rm -rf "$tmp"
     printf '  [err]  Could not download %s.\n' "$url" >&2
     return 1
