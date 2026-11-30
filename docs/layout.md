@@ -32,6 +32,12 @@ A swap moves the focused pane, with its program, to the place of its neighbor. T
 | Swap with the pane above | `alt+space`, `shift+k` |
 | Swap with the pane on the right | `alt+space`, `shift+l` |
 
+The focus moves with the pane. Thus, a second `alt+space`, `shift+h` moves the same pane one more place to the left. When the pane is at the left edge, the key does nothing. To move the pane back, press `alt+space`, `shift+l`.
+
+Each swap needs the prefix again. The prefix ends after one command. Thus, a `shift+h` with no prefix types `H` in the pane.
+
+`tests/verify-server.sh` presses these keys in a real Herdr client, with three panes in a row, and makes sure that each swap moves the pane.
+
 ## Resize and zoom
 
 Drag the border between two panes with the mouse, or press `alt+space`, `r` for the resize mode of Herdr. `alt+space`, `z` zooms the focused pane to the whole tab, and the same keys return.

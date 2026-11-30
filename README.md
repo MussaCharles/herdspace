@@ -39,7 +39,7 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
 
 - Open: `hopen` opens each project of a list as a Herdr workspace, with named panes for the agents, the tests, and a shell. A list is a `herdspace.toml` file or a VS Code workspace file.
 - Find: the command palette has every action in groups (`Cmd+Shift+P`). Quick open finds a file (`Cmd+P`), and the search finds text in the files.
-- Read: Neovim with a file tree, Markdown and images shown as they look, and a reader mode with no warnings.
+- Read: Neovim with a file tree, Markdown shown as it looks, and a reader mode with no warnings.
 - Review: lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and Neovim side by side.
 - Watch the machine: the Docker and System groups of the palette show the containers, the disks, the memory, the CPU, and the ports, with colors for the state. Green is good, yellow is a warning, and red is a problem. Safe cleanups free the space of Docker, and keep the volumes and the containers.
 - Add tools: `herdspace add` adds lazydocker, btop, and ncdu, and the palette opens them in a popup.

@@ -2,7 +2,7 @@
 
 [Documentation index](README.md) · [Cheat sheet](cheat-sheet.md) · [Words](cheat-sheet.md#words)
 
-Scope: quick open, find and search in the files, Neovim, and Markdown and images.
+Scope: quick open, find and search in the files, Neovim, and Markdown.
 
 ## Quick open, find, and search
 
@@ -56,7 +56,7 @@ In Herdr or over SSH, a copy in the editor, for example `yy` or `3yy`, goes to t
 
 In a Python project, Neovim uses the `.venv` or `venv` folder of the project, so that the language server finds its packages.
 
-### Markdown and images
+### Markdown
 
 Neovim renders a Markdown file in the editor: headings with an icon in place of `###`, tables, code blocks, and checkboxes. The line with the cursor shows the raw text, so that you can edit it. To read a Markdown file, open the palette and choose "Files: Read a Markdown file, rendered". Press `Ctrl+V` instead of Enter to open it on the right of an agent.
 
@@ -65,7 +65,7 @@ Neovim renders a Markdown file in the editor: headings with an icon in place of 
 | Show the raw text, or render again | `Space`, `u`, `m` |
 | Preview in a browser (on the machine that runs Neovim) | `Space`, `c`, `p` |
 
-Neovim also shows images: an image in a Markdown file, and an image file that you open. It uses the Kitty graphics protocol. Ghostty supports it, and Herdr 0.9.2 and later pass the images of a pane to Ghostty. With no ImageMagick (`magick`), Neovim shows PNG files only. Run `:checkhealth snacks` to see what works in your terminal.
+Neovim does not show images. Images in a terminal made Neovim slow to open and to scroll a Markdown file.
 
 ## References
 

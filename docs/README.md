@@ -17,7 +17,7 @@ Scope: each guide of herdspace, in groups. herdspace helps you stay in the loop 
 
 - [Move around](navigation.md): workspaces, tabs, the focus between panes, the Goto picker and the keys of the lists, folder jumps, and the mouse.
 - [Panes and layout](layout.md): split, swap, resize, zoom, and close panes, templates, and scroll, search, and copy.
-- [Files and the editor](files.md): quick open, find and search, Neovim, and Markdown and images.
+- [Files and the editor](files.md): quick open, find and search, Neovim, and Markdown.
 - [Git and worktrees](git.md): lazygit, and one worktree for each agent.
 - [Sessions](sessions.md): open all projects, start, leave, return, stop, and delete.
 - [Agents](agents.md): agents in panes.
