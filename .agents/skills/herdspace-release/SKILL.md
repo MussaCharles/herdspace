@@ -90,6 +90,11 @@ gh release edit 0.1.2 --repo MussaCharles/herdspace --notes-file /tmp/notes.md
 
 Read the file before the edit. Change one release first, and look at its page.
 
+## Lessons
+
+- The hopen archive of 0.21.0 held `__pycache__` folders: a test run of Python in the release clone made them, and `release.sh` copied all of `lib/hopen`. `release.sh` now copies only the files that git tracks. Run the Python checks in a second clone, not in the clone that makes the release, and read the job "Release files match the tag" after each release.
+- CodeQL can stop a pull request with an alert. Only the owner dismisses an alert. Write the reason, and wait.
+
 ## Rules
 
 - Do not change a published tag. If a release is wrong, publish a new one. `--publish` stops when the tag already has a release.
