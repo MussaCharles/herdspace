@@ -609,7 +609,7 @@ server_pid=$!
 sleep 2
 ports="$(hopen --ports 2>&1)"
 contains "$ports" "$port" 'hopen --ports shows a port'
-contains "$(grep "^${port} " <<<"$ports")" 'hb-named/web' 'hopen --ports shows the project of the program'
+contains "$(grep -E "^ *${port} " <<<"$ports")" 'hb-named/web' 'hopen --ports shows the project of the program'
 kill "$server_pid" 2>/dev/null
 
 # A list runs its commands only after an approval, and again after a change.
