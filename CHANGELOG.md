@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-11-30
+
 ### Added
 
 - ncdu is a third optional tool: `herdspace add ncdu`. The System group of the palette explores the disk use with it, read-only, in the current folder, your home folder, or the whole disk, from big to small. "Free space here" opens ncdu with its delete key, which asks before each delete. On Linux, ncdu 2.9.1 is pinned with a checksum.
@@ -415,7 +417,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.21.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.22.0...HEAD
+[0.22.0]: https://github.com/MussaCharles/herdspace/compare/0.21.0...0.22.0
 [0.21.0]: https://github.com/MussaCharles/herdspace/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/MussaCharles/herdspace/compare/0.19.1...0.20.0
 [0.19.1]: https://github.com/MussaCharles/herdspace/compare/0.19.0...0.19.1
