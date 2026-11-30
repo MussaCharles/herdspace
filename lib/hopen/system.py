@@ -397,11 +397,35 @@ def whole_disk():
     return "/System/Volumes/Data" if is_mac() else "/"
 
 
-def ncdu_command(folder, read_only=True):
-    """ncdu on FOLDER, on one disk, with more threads to count. READ_ONLY
-    turns off the delete key."""
+# ncdu 2.5 added -t, the option for more threads. herdspace add puts a newer
+# ncdu in ~/.local/bin when the one on the PATH is older (as in lib/herdspace/tools.sh).
+NCDU_FLOOR = (2, 5)
+
+
+def ncdu_version():
+    """The version of the ncdu on the PATH, such as (1, 18), or () if unknown."""
+    try:
+        done = core.run(["ncdu", "-v"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+    except OSError:
+        return ()
+    found = re.search(r"(\d+(?:\.\d+)+)", done.stdout or "")
+    return tuple(int(part) for part in found.group(1).split(".")) if found else ()
+
+
+def ncdu_old():
+    """True if the ncdu on the PATH is older than NCDU_FLOOR."""
+    version = ncdu_version()
+    return bool(version) and version < NCDU_FLOOR
+
+
+def ncdu_command(folder, read_only=True, version=None):
+    """ncdu on FOLDER, on one disk. ncdu 2.5 and newer get more threads to
+    count. READ_ONLY turns off the delete key."""
     import shlex
-    words = ["ncdu", "-x", f"-t{min(os.cpu_count() or 1, 8)}"]
+    version = ncdu_version() if version is None else version
+    words = ["ncdu", "-x"]
+    if version >= NCDU_FLOOR:
+        words.append(f"-t{min(os.cpu_count() or 1, 8)}")
     if read_only:
         words.append("-r")
     if not is_mac():

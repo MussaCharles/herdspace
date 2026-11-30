@@ -253,7 +253,7 @@ The server setup can add three tools that help you follow what changes on the ma
 | [btop](https://github.com/aristocratos/btop) | A live view of the CPU, memory, disks, network, and processes | "Open btop", in the System group |
 | [ncdu](https://dev.yorhel.nl/ncdu) | An interactive view of disk use: folders and files from big to small | "Explore the disk use" (here, your home folder, or the whole disk) and "Free space here", in the System group |
 
-The first server setup at a terminal asks about each tool that is not installed. The default answer is no. With `--yes`, or with no terminal, the setup asks nothing and adds nothing. It asks only one time.
+A server setup at a terminal asks about each tool that is not installed. The default answer is no. With `--yes`, or with no terminal, the setup asks nothing and adds nothing. It asks one time for each tool, so an update asks only about a tool that is new since the last setup.
 
 To see the tools, and to add or remove one later, run:
 
@@ -268,6 +268,8 @@ The palette has the same actions in the herdspace group: "Add a tool" and "Remov
 On a Mac, the tools come from Homebrew. On Linux, they come from their release pages to `~/.local/bin`, with a pinned version and a checksum, as the other tools do. ncdu comes from the download page of its author, and its pin was made from files with a good PGP signature of the author. `herdspace update` keeps each added tool at the pinned version.
 
 herdspace changes only the tools that it added. If you installed a tool yourself, `herdspace add` and `herdspace remove` leave it, and the palette uses it. `herdspace uninstall` removes the tools that herdspace added.
+
+The palette needs ncdu 2.5 or newer for its fast scan with more threads. Some systems have an older ncdu, for example ncdu 1.18 on Debian 12. In that case, the setup asks one time, and `herdspace add ncdu` adds a new ncdu to `~/.local/bin`, for you only. The old ncdu stays, and `~/.local/bin` comes first in the PATH. With an older ncdu, the palette still opens it, with no thread option.
 
 ## Rules that the setup follows
 
