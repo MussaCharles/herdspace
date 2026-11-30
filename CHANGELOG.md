@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- The `hopen` release archive holds only the files that git tracks. The archive of 0.21.0 also held `__pycache__` folders from a local Python run. They do no harm, because Python ignores bytecode of another version or of changed sources.
+
 ## [0.21.0] - 2026-11-30
 
 ### Fixed
