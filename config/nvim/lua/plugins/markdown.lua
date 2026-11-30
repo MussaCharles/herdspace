@@ -4,10 +4,8 @@
 -- an icon in place of ###, and a task shows a box. <leader>um shows the raw
 -- text, and the line with the cursor always shows the raw text.
 --
--- snacks.image shows images in a Markdown file, and image files, with the
--- Kitty graphics protocol. Ghostty supports it, and Herdr 0.9.2 and later pass
--- the images of a pane to the outer terminal. Without ImageMagick (magick),
--- snacks shows PNG files only. :checkhealth snacks shows what works.
+-- snacks.image stays off. Images through Herdr made Neovim slow to open and to
+-- scroll a Markdown file.
 return {
   {
     "MeanderingProgrammer/render-markdown.nvim",
@@ -22,7 +20,7 @@ return {
   {
     "folke/snacks.nvim",
     opts = {
-      image = { enabled = true },
+      image = { enabled = false },
     },
   },
 }

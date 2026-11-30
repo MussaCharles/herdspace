@@ -4,6 +4,14 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- Neovim no longer shows images in a Markdown file or an image file. The images made Neovim slow to open and to scroll a Markdown file.
+
+### Fixed
+
+- The layout guide says how the swap keys of the panes work: the focus moves with the pane, each swap needs the prefix again, and a swap at the edge does nothing. A new test presses the swap keys in a real Herdr client, in the legacy keys and in the kitty keyboard protocol.
+
 ## [0.23.1] - 2026-11-30
 
 ### Changed
@@ -152,7 +160,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 - Quick open, like `Cmd+P` in VS Code: `Cmd+P` in Herdr (`Ctrl+B`, then `F` on Linux) lists the files of the project. The chosen file opens in the Neovim pane of the tab, or in a new split on the right, and gets the focus. See [Quick open](docs/hopen.md#quick-open).
 - Neovim shows Markdown headings with an icon in place of `###`, and checkboxes as boxes. It shows images in a Markdown file and image files, with the Kitty graphics protocol, in Ghostty and in Herdr 0.9.2 and later. Without ImageMagick, it shows PNG files only.
-- The palette action "Files: Read a Markdown file, rendered" opens a Markdown file of the folder read-only in the editor. See [Markdown and images](docs/files.md#markdown-and-images).
+- The palette action "Files: Read a Markdown file, rendered" opens a Markdown file of the folder read-only in the editor. See [Markdown](docs/files.md#markdown).
 
 ### Changed
 

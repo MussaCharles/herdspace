@@ -80,7 +80,7 @@ result.venv = require("lazy.core.config").plugins["venv-selector.nvim"] ~= nil
 local md = require("lazy.core.plugin").values(require("lazy.core.config").plugins["render-markdown.nvim"], "opts", false)
 result.md_icons = #(md.heading and md.heading.icons or {})
 result.md_checkbox = md.checkbox and md.checkbox.enabled == true
-result.image = Snacks.config.image and Snacks.config.image.enabled == true
+result.image_off = not (Snacks.config.image and Snacks.config.image.enabled)
 result.ctrl_q = vim.fn.maparg("<C-q>", "n") ~= ""
 vim.fn.writefile({ vim.json.encode(result) }, vim.env.RESULT)
 vim.cmd("qa!")
@@ -97,7 +97,7 @@ contains "$nv" '"flush":true' 'the editor has the background of the terminal'
 contains "$nv" '"venv":true' 'the Python venv selector is set up'
 contains "$nv" '"md_icons":6' 'Markdown headings show icons'
 contains "$nv" '"md_checkbox":true' 'Markdown checkboxes show as boxes'
-contains "$nv" '"image":true' 'snacks.image is on'
+contains "$nv" '"image_off":true' 'Neovim shows no images, because they make it slow'
 contains "$nv" '"ctrl_q":true' 'Ctrl+Q is mapped at startup'
 
 # `nvim .` opens the file tree and an empty editor, with no folder buffer.
@@ -211,6 +211,16 @@ contains "$ints" 'pi: current' 'pi integration'
 check 'claude skill' test -s "$HOME/.claude/skills/herdr/SKILL.md"
 check 'pi skill' test -s "$HOME/.pi/agent/skills/herdr/SKILL.md"
 contains "$(herdr-update-check --now; echo DONE)" DONE 'update check runs'
+
+# The swap keys, from a real client: the focus moves with the pane, each swap
+# needs the prefix, and a swap at the edge does nothing. kH and kL are the same
+# keys in the kitty keyboard protocol, as Ghostty sends them.
+swaps="$(python3 "$ROOT/tests/swap_keys.py" hb-swap H L L L H H H kL kH 2>&1 | tr '\n' '|')"
+if [ "$swaps" = '*p1 p3 p2|*p1 p3 p2|p3 *p1 p2|p3 p2 *p1|p3 p2 *p1|p3 *p1 p2|*p1 p3 p2|*p1 p3 p2|p3 *p1 p2|*p1 p3 p2|' ]; then
+  pass 'the swap keys move the focused pane each time'
+else
+  fail "the swap keys move the focused pane each time: got [${swaps:0:300}]"
+fi
 
 # hopen creates each project once.
 mkdir -p "$work/list/one" "$work/list/two"
