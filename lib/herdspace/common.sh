@@ -2,6 +2,26 @@
 # The helpers that more than one command of herdspace uses.
 # bin/herdspace loads this file. It defines functions and variables, and runs nothing.
 
+# hs_paint KIND TEXT prints TEXT in the color of KIND, as the views of the
+# palette do (lib/hopen/paint.py): title, name, good, warn, bad, or dim. With
+# NO_COLOR, or when the output is not a terminal, it prints TEXT only.
+hs_paint() {
+  local code
+  if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then
+    printf '%s' "$2"
+    return 0
+  fi
+  case "$1" in
+    title) code='1;38;2;189;147;249' ;;
+    name) code='38;2;139;233;253' ;;
+    good) code='38;2;80;250;123' ;;
+    warn) code='38;2;241;250;140' ;;
+    bad) code='38;2;255;85;85' ;;
+    *) code='38;2;98;114;164' ;;
+  esac
+  printf '\033[%sm%s\033[0m' "$code" "$2"
+}
+
 die() { printf '  [err]  %s\n' "$*" >&2; exit 1; }
 
 installed() { cat "${STATE}/version" 2>/dev/null || echo unknown; }

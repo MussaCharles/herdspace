@@ -36,6 +36,7 @@ The setup installs the modules before the command, so that a new command never r
 | `lib/hopen/templates.py` | The layout templates: find, list, and read one, and the guard of the pane names. |
 | `lib/hopen/panes.py` | The Herdr panes: wait for one, split, open a tab, find the editor of a tab, and open a file in it. |
 | `lib/hopen/editor.py` | Open a file in the editor, and the command that starts the herdspace Neovim. |
+| `lib/hopen/paint.py` | The colors of the results of the palette, by meaning: good, warning, bad, names, and secondary text. Plain text with `NO_COLOR` or with no terminal. |
 | `lib/hopen/ui.py` | The look of the menus, like a Herdr popup, and the questions: a choice, a text, a yes or no, and a pick of folders. |
 | `lib/hopen/tasks.py` | `hopen --task`, with the environment of the project. |
 | `lib/hopen/search.py` | The commands of `fd`, `find`, and `rg` for the file lists and the text search. |

@@ -3,7 +3,7 @@ import os
 import subprocess
 import sys
 
-from . import core, lists
+from . import core, lists, paint
 
 
 def project_folders(home):
@@ -113,11 +113,13 @@ def show_ports(folders):
                 return ""
 
     if not ports:
-        return ["No program of yours listens on a TCP port."]
+        return [paint.dim("No program of yours listens on a TCP port.")]
     row = "{:<7} {:<16} {:<16} {:<8} {:<22} {}"
     out = [row.format("PORT", "ADDRESS", "PROGRAM", "PID", "PROJECT", "FOLDER")]
     for (port, pid), (name, address) in sorted(ports.items()):
         folder = cwd_of(pid)
         shown = "~" + folder[len(home):] if folder == home or folder.startswith(home + "/") else folder
         out.append(row.format(port, address.strip("[]"), (name or "-")[:16], pid, project_of(folder), shown or "-"))
-    return out
+    return paint.table(out, {"PORT": paint.name, "PID": paint.dim, "PROGRAM": paint.strong,
+                             "PROJECT": lambda text: paint.dim(text) if text == "-" else paint.good(text),
+                             "FOLDER": paint.path})

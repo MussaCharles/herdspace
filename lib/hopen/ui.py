@@ -236,7 +236,10 @@ def read_key(fd):
 def wait_close_or_back():
     """In a popup, wait for Enter (close) or Esc (back to the palette), and
     return "close" or "back". With no terminal, read a line and close."""
-    print("\n  Enter closes. Esc goes back to the palette.", end="", flush=True)
+    hint = "Enter closes. Esc goes back to the palette."
+    if ui_color() and sys.stdout.isatty():
+        hint = sgr(UI_DIM) + hint + RESET
+    print("\n  " + hint, end="", flush=True)
     try:
         fd = os.open("/dev/tty", os.O_RDONLY)
     except OSError:

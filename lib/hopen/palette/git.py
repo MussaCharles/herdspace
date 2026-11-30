@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import core, panes, prefix, ui
+from .. import core, paint, panes, prefix, ui
 from . import then_wait
 
 
@@ -68,7 +68,7 @@ def wt_list(ctx, action):
     def show():
         data = json.loads(panes.herdr("worktree", "list", "--cwd", ctx.dir))
         for w in data.get("result", {}).get("worktrees", []):
-            print("  " + (w.get("branch") or "-") + "  " + w.get("path", ""))
+            print("  " + paint.name(w.get("branch") or "-") + "  " + paint.path(w.get("path", "")))
     return then_wait(show)
 
 

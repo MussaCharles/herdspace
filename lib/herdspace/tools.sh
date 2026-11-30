@@ -16,6 +16,9 @@
 # The tools, and what each one does.
 OPTIONAL_TOOLS="lazydocker btop ncdu"
 
+# The setup loads this file with no lib/herdspace/common.sh, so it gets no color.
+declare -F hs_paint >/dev/null || hs_paint() { printf '%s' "$2"; }
+
 tool_about() {
   case "$1" in
     lazydocker) printf 'A terminal UI for Docker: containers, logs, and stats. The palette opens it from the Docker group.' ;;
@@ -151,18 +154,18 @@ tool_uninstall() {
 
 tools_show() {
   local name state
-  printf '  The optional tools:\n\n'
+  printf '  %s\n\n' "$(hs_paint title 'The optional tools')"
   for name in $OPTIONAL_TOOLS; do
     if tool_mine "$name"; then
-      state="added by herdspace"
+      state="$(hs_paint good 'added by herdspace')"
     elif tool_old "$name"; then
-      state="$(tool_version "$name") is installed, older than $(tool_floor "$name"). herdspace add ${name} adds a new one for you"
+      state="$(hs_paint warn "$(tool_version "$name") is installed, older than $(tool_floor "$name"). herdspace add ${name} adds a new one for you")"
     elif tool_present "$name"; then
-      state="installed, not by herdspace"
+      state="$(hs_paint good 'installed, not by herdspace')"
     else
-      state="not installed"
+      state="$(hs_paint dim 'not installed')"
     fi
-    printf '  %-11s %s\n' "$name" "$state"
+    printf '  %s %s\n' "$(hs_paint name "$(printf '%-11s' "$name")")" "$state"
     printf '  %-11s %s\n' "" "$(tool_about "$name")"
   done
   printf '\n  Add a tool: herdspace add NAME. Remove one: herdspace remove NAME.\n'
