@@ -179,6 +179,8 @@ Each action has a group and a name, as in VS Code, and the key or command for it
 
 The palette, quick open, and the search look like the popups of Herdr: the colors of the herdspace theme, and a rounded frame with a label. A theme of `herdspace theme` changes Herdr only. Each group of the palette has its own color, for example green for Projects and orange for Files. Quick open shows the folder of a file dim and the file name bright. To turn off the colors, set `NO_COLOR=1`. The colors of the menus are at the top of `lib/hopen/ui.py`.
 
+### Colors of the results
+
 The results of the palette use color for meaning, so that you see the state at once:
 
 | Color | Meaning | Examples |
@@ -272,6 +274,8 @@ When `docker` is installed, the palette has a Docker group. Type `docker` to see
 | Remove the untagged images: the images with no name that no container uses. It asks first. | `docker image prune` |
 | Open lazydocker. Only when `lazydocker` is installed. See [optional tools](setup.md#optional-tools). | `lazydocker` |
 
+![The Docker group: the containers, with the state in color](media/docker-containers.png)
+
 The output is a table in the popup. Enter closes it, and Esc goes back to the palette.
 
 The logs, lazydocker, btop, ncdu, and the live GPU view run in the popup, so they change only the window where you opened the palette. When the program ends, for example with `q` or `Ctrl+C`, Enter closes the popup, and Esc goes back to the palette. To open one of them in a pane or a tab, press `Ctrl+V` (right), `Ctrl+S` (below), or `Ctrl+T` (new tab) in place of Enter. A new pane or tab can move the other windows of the same session too, because Herdr has one focus for all windows of a session. If Docker does not answer, the action says how to start it.
@@ -299,6 +303,8 @@ The System group shows the state of the machine. Type `system`, `disk`, `memory`
 | Explore the disk use with ncdu, read-only: here, your home folder, or the whole disk. Only when `ncdu` is installed. See [optional tools](setup.md#optional-tools). | `ncdu -x -r` | `ncdu -x -r`, with the Data volume for the whole disk |
 | Free space here with ncdu. In ncdu, `d` deletes the chosen file or folder after a question. | `ncdu -x` | `ncdu -x` |
 | Open btop, a live view of the machine. Only when `btop` is installed. See [optional tools](setup.md#optional-tools). | `btop` | `btop` |
+
+![The System group: the memory use and the top processes](media/system-memory.png)
 
 The memory view is one summary on both systems: the total, the used memory, the cached files, the used swap, and the free part.
 

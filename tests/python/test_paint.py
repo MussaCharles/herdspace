@@ -187,6 +187,13 @@ class OtherViewsTest(unittest.TestCase):
         self.assertIn(GREEN + "web", colored[1])
         self.assertTrue(hasattr(ports, "paint"))
 
+    def test_the_ports_view_has_a_title_and_an_indent(self):
+        lines = []
+        with mock.patch.object(ports, "show_ports", lambda folders: ["PORT  PID", "3000  42"]), \
+                mock.patch.object(ports, "project_folders", lambda home: []):
+            ports.print_ports("/home/me", out=lines.append)
+        self.assertEqual(lines, ["  Ports that your programs listen on\n", "  PORT  PID", "  3000  42"])
+
     def test_integration_states(self):
         with mock.patch.object(paint, "on", lambda: True):
             self.assertIn(GREEN, agents.state_look("current (v11)"))

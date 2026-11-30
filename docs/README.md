@@ -24,7 +24,7 @@ Scope: each guide of herdspace, in groups. herdspace helps you stay in the loop 
 
 ## Use
 
-- [hopen guide](hopen.md): write a list, its settings, the commands, and how to install, update, or remove `hopen`.
+- [hopen guide](hopen.md): write a list, its settings, the commands, the [command palette](hopen.md#the-command-palette) with its [Docker](hopen.md#docker) and [System](hopen.md#system) groups, and how to install, update, or remove `hopen`.
 - [Templates and panes](templates.md): each template, how to add your own, and videos of the pane keys.
 - [Keyboard shortcuts](keyboard-shortcuts.md): the keys that the setup changes, and how to keep the keys of your terminal.
 - [Theme and colors](look.md): change the Herdr theme and its accent color, from the palette or with `herdspace theme` and `herdspace color`.

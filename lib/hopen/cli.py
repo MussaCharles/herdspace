@@ -73,9 +73,7 @@ def _guard(args):
 
 
 def _ports(args):
-    for line in ports.show_ports(ports.project_folders(os.environ.get("HOME", ""))):
-        print(line)
-    return 0
+    return ports.print_ports(os.environ.get("HOME", ""))
 
 
 def _read_fd(fd):

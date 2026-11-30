@@ -16,7 +16,40 @@ out=tests/.work/media
 mkdir -p "$out"
 
 docker exec -u root "$cli" sh -c 'apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg screenkey >/dev/null 2>&1' || fail 'media tools'
+
+# The Docker group needs a Docker daemon. A throwaway docker:dind container on
+# the same network runs it, so the screenshots show only sample containers,
+# never the containers of the machine that runs this script.
+dind="hb-test-dind-$$"
+trap 'docker rm -f "$dind" >/dev/null 2>&1; cleanup' EXIT
+docker run -d --privileged --name "$dind" --network "$net" --network-alias dockerd -e DOCKER_TLS_CERTDIR= docker:dind >/dev/null || fail 'docker daemon'
+docker cp "$dind:/usr/local/bin/docker" tests/.work/docker-cli >/dev/null && docker cp tests/.work/docker-cli "$srv:/usr/local/bin/docker" >/dev/null || fail 'docker command'
+
 pair_setup
+
+# The sample containers: running, healthy, a failed job, and a job that ended
+# with no error. A docker context points the docker command and lazydocker of
+# the server at the daemon.
+# shellcheck disable=SC2016 # These commands run on the server.
+srv_user bash -c 'for _ in $(seq 1 30); do docker -H tcp://dockerd:2375 info >/dev/null 2>&1 && break; sleep 2; done
+docker context create demo --docker host=tcp://dockerd:2375 >/dev/null && docker context use demo >/dev/null
+docker run -d --name web -p 127.0.0.1:8080:80 --health-cmd "wget -qO- http://127.0.0.1/ >/dev/null" --health-interval 3s nginx:alpine
+docker run -d --name api -p 127.0.0.1:3000:80 traefik/whoami
+docker run -d --name db -e POSTGRES_PASSWORD=example -v db-data:/var/lib/postgresql/data postgres:17-alpine
+docker run -d --name cache redis:7-alpine
+docker run --name migrate busybox sh -c "exit 1"
+docker run --name seed busybox true
+docker volume create uploads
+docker pull -q alpine:3.20' >tests/.work/media-docker.log 2>&1 || fail 'sample containers'
+# A build leaves a build cache and an image that no container uses, so the
+# disk use of Docker shows space that a cleanup can free. The build runs in
+# the daemon container, which has the build plugin.
+printf 'FROM busybox\nRUN echo built >/built.txt\n' | docker exec -i "$dind" docker build -q -t demo-app - >>tests/.work/media-docker.log 2>&1 || fail 'sample build'
+# The optional tools, and two programs that listen on a port, for the ports view.
+srv_user bash -c 'herdspace add lazydocker btop ncdu' >>tests/.work/media-docker.log 2>&1 || fail 'optional tools'
+# shellcheck disable=SC2016 # These commands run on the server.
+srv_user bash -c 'cd ~/projects/website && setsid nohup python3 -m http.server 4000 >/dev/null 2>&1 < /dev/null &
+cd ~/projects/api && setsid nohup python3 -m http.server 5000 >/dev/null 2>&1 < /dev/null &'
 srv_user bash -c 'cat >~/my-projects.code-workspace <<JSON
 {
   "folders": [
@@ -226,6 +259,28 @@ cli_user xdotool type --delay 180 'api'
 sleep 2
 WAIT=4 press Return 'Enter: go'
 SPEED=1.5 record_stop workspace
+
+# 7. The results of the palette, with their colors, and the full-screen tools.
+# palette_shot QUERY NAME CLOSE opens the palette, runs the first row that
+# QUERY finds, takes the screenshot NAME, and presses the keys of CLOSE.
+palette_shot() {
+  WAIT=4 key ctrl+shift+p
+  cli_user xdotool type --delay 60 "$1"
+  sleep 1.5
+  WAIT="${SETTLE:-6}" key Return
+  media_shot "$2"
+  local k
+  for k in $3; do WAIT=2 key "$k"; done
+}
+focus_ws api
+clear_idle
+palette_shot 'show the containers' docker-containers Return
+palette_shot 'disk use of docker' docker-disk Return
+SETTLE=8 palette_shot 'open lazydocker' lazydocker 'q Return'
+SETTLE=8 palette_shot 'open btop' btop 'q Return'
+SETTLE=8 palette_shot 'disk use of your home' ncdu 'q Return'
+palette_shot 'show the memory use' system-memory Return
+palette_shot 'ports that your programs' ports Return
 
 find "$out" -maxdepth 1 -type f | sort
 echo "RESULT exit=${status}"

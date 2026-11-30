@@ -28,7 +28,7 @@ docker build -q $(build_flags) --build-arg BASE=ubuntu:24.04 -f tests/Dockerfile
 # shellcheck disable=SC2046
 docker build -q $(build_flags) --build-arg "BASE=${CLIENT_BASE:-ubuntu:26.04}" -f tests/Dockerfile.client -t hb-test-cli . >/dev/null || exit 1
 apt_cache_args ubuntu:24.04
-docker run -d --name "$srv" --network "$net" --network-alias my-server --user root ${APT_CACHE[@]+"${APT_CACHE[@]}"} hb-test-srv sleep 7200 >/dev/null || exit 1
+docker run -d --name "$srv" --hostname my-server --network "$net" --network-alias my-server --user root ${APT_CACHE[@]+"${APT_CACHE[@]}"} hb-test-srv sleep 7200 >/dev/null || exit 1
 apt_cache_args "${CLIENT_BASE:-ubuntu:26.04}"
 docker run -d --name "$cli" --network "$net" ${APT_CACHE[@]+"${APT_CACHE[@]}"} hb-test-cli sleep 7200 >/dev/null || exit 1
 

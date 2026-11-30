@@ -4,6 +4,14 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The README shows a grid of 16 screenshots, with the Docker and System groups, lazydocker, btop, and ncdu. The guides show the new screenshots, and the cheat sheet names the views of Docker and of the machine.
+
+### Fixed
+
+- `hopen --ports` and the ports view of the palette have a title and the indent of the other views, and each column is as wide as its longest value. Before, the wide columns broke the lines in the popup.
+
 ## [0.23.0] - 2026-11-30
 
 ### Added

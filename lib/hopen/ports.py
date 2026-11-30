@@ -24,6 +24,15 @@ def project_folders(home):
     return folders
 
 
+def print_ports(home, out=print):
+    """Print the title and the table of hopen --ports, with the indent of the
+    other views of the palette."""
+    out(f"  {paint.title('Ports that your programs listen on')}\n")
+    for line in show_ports(project_folders(home)):
+        out("  " + line)
+    return 0
+
+
 def show_ports(folders):
     """The table of each TCP port that a program of this user listens on, with
     the program, its process ID, and the project that holds its folder."""
@@ -114,12 +123,15 @@ def show_ports(folders):
 
     if not ports:
         return [paint.dim("No program of yours listens on a TCP port.")]
-    row = "{:<7} {:<16} {:<16} {:<8} {:<22} {}"
-    out = [row.format("PORT", "ADDRESS", "PROGRAM", "PID", "PROJECT", "FOLDER")]
+    rows = [("PORT", "ADDRESS", "PROGRAM", "PID", "PROJECT", "FOLDER")]
     for (port, pid), (name, address) in sorted(ports.items()):
         folder = cwd_of(pid)
         shown = "~" + folder[len(home):] if folder == home or folder.startswith(home + "/") else folder
-        out.append(row.format(port, address.strip("[]"), (name or "-")[:16], pid, project_of(folder), shown or "-"))
+        rows.append((str(port), address.strip("[]"), (name or "-")[:16], str(pid), project_of(folder), shown or "-"))
+    # Each column is as wide as its longest value, with two spaces between
+    # columns, so that the table fits a popup.
+    widths = [max(len(row[i]) for row in rows) for i in range(5)]
+    out = ["  ".join(f"{value:<{widths[i]}}" for i, value in enumerate(row[:5])) + "  " + row[5] for row in rows]
     return paint.table(out, {"PORT": paint.name, "PID": paint.dim, "PROGRAM": paint.strong,
                              "PROJECT": lambda text: paint.dim(text) if text == "-" else paint.good(text),
                              "FOLDER": paint.path})
