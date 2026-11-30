@@ -86,6 +86,10 @@ The images use the Kitty graphics protocol. Ghostty and Kitty support it, and He
 
 ![The reader: the README of herdspace with its contents on the left and its images in a grid](media/reader.png)
 
+The contents on the left show where you are, and `Tab` moves the focus to them. A search marks each result, and the bottom line counts them:
+
+![The reader: the contents on the left, and a search for neovim with each result marked](media/reader-search.png)
+
 When the output is a pipe or a file, `hopen --read FILE` prints the rendered text with no pager.
 
 ## References

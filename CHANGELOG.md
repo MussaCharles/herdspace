@@ -6,7 +6,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Added
 
-- `hopen --read FILE` shows a Markdown file, rendered, in the terminal: colored headings, lists, tables, code blocks, quotes, and links, a table of contents on the left, search, and the images of the file. A row of images in an HTML table shows side by side, as on GitHub. The reader sends each image to the terminal once, with the Kitty graphics protocol, so that the scroll stays fast. It loads the file again when the file changes, and `e` opens the file in the editor. The palette action "Files: Read a Markdown file, rendered" now opens this reader in place of Neovim. See [Read a Markdown file](docs/files.md#read-a-markdown-file).
+- `hopen --read FILE` shows a Markdown file, rendered, in the terminal: colored headings, lists, tables, code blocks, quotes, and links, a table of contents on the left, search, and the images of the file. A row of images in an HTML table shows side by side, as on GitHub. The reader sends each image to the terminal once, with the Kitty graphics protocol, so that the scroll stays fast. It loads the file again when the file changes, and `e` opens the file in the editor. The palette action "Files: Read a Markdown file, rendered" now opens this reader in place of Neovim. See [Read a Markdown file](docs/files.md#read-a-markdown-file). The README and the files guide show screenshots of the reader.
 
 ### Changed
 
