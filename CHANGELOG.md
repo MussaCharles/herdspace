@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-11-30
+
 ### Fixed
 
 - Each update to a new version asks about the optional tools that are not installed, such as the new ncdu. The default answer is no, and a second setup of the same version asks nothing. Before, the setup asked only one time, so an update from 0.20.0 or 0.21.0 did not offer ncdu.
@@ -422,7 +424,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.22.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.22.1...HEAD
+[0.22.1]: https://github.com/MussaCharles/herdspace/compare/0.22.0...0.22.1
 [0.22.0]: https://github.com/MussaCharles/herdspace/compare/0.21.0...0.22.0
 [0.21.0]: https://github.com/MussaCharles/herdspace/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/MussaCharles/herdspace/compare/0.19.1...0.20.0
