@@ -1,8 +1,8 @@
 """The System group of the command palette. Each action shows a view of the
 machine and only reads: the disks, the memory, the CPU, the logged-in users,
 the uptime, and the GPU. It can also open btop, when btop is installed."""
-from .. import panes, system
-from . import then_wait
+from .. import system
+from . import run_tool, then_wait
 
 GROUP = "System"
 
@@ -33,11 +33,11 @@ def items(ctx):
 
 
 def gpu_watch(ctx, action):
-    panes.run_at(ctx.place, "down", "GPU", ctx.dir, system.gpu_watch_command())
+    return run_tool(ctx, "GPU", system.gpu_watch_command(), "down")
 
 
 def btop(ctx, action):
-    panes.run_at(ctx.place, "tab", "btop", ctx.dir, "btop")
+    return run_tool(ctx, "btop", "btop")
 
 
 ACTIONS = {

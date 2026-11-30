@@ -99,3 +99,41 @@ class BackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RunToolTest(unittest.TestCase):
+    class Place:
+        where = ""
+
+    class Ctx:
+        dir = "/"
+
+    def ctx(self, where=""):
+        ctx = self.Ctx()
+        ctx.place = self.Place()
+        ctx.place.where = where
+        return ctx
+
+    def test_in_a_popup_the_tool_runs_there_and_opens_no_tab(self):
+        ran, opened = [], []
+        with mock.patch.object(palette.panes, "in_popup", lambda: True), \
+                mock.patch.object(palette.panes, "run_at", lambda *a: opened.append(a)), \
+                mock.patch.object(palette.core, "run", lambda args, **kw: ran.append(args)), \
+                mock.patch.object(palette.ui, "wait_close_or_back", lambda: "back"):
+            self.assertEqual(palette.run_tool(self.ctx(), "btop", "btop"), palette.BACK)
+        self.assertEqual(ran, [["bash", "-c", "btop"]])
+        self.assertEqual(opened, [])
+
+    def test_a_chosen_place_opens_a_pane_or_tab(self):
+        opened = []
+        with mock.patch.object(palette.panes, "in_popup", lambda: True), \
+                mock.patch.object(palette.panes, "run_at", lambda *a: opened.append(a[1:])):
+            palette.run_tool(self.ctx("right"), "btop", "btop")
+        self.assertEqual(opened, [("tab", "btop", "/", "btop")])
+
+    def test_outside_a_popup_it_opens_the_default_place(self):
+        opened = []
+        with mock.patch.object(palette.panes, "in_popup", lambda: False), \
+                mock.patch.object(palette.panes, "run_at", lambda *a: opened.append(a[1])):
+            palette.run_tool(self.ctx(), "GPU", "nvidia-smi -l 1", "down")
+        self.assertEqual(opened, ["down"])

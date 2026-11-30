@@ -5,8 +5,8 @@ import shlex
 import shutil
 import sys
 
-from .. import docker, panes, ui
-from . import then_wait
+from .. import docker, ui
+from . import run_tool, then_wait
 
 GROUP = "Docker"
 
@@ -46,11 +46,11 @@ def logs(ctx, action):
     if not pick:
         raise SystemExit(0)
     command = "docker logs --tail %d --follow --timestamps %s" % (docker.LOG_LINES, shlex.quote(pick))
-    panes.run_at(ctx.place, "tab", f"logs {pick}", ctx.dir, command)
+    return run_tool(ctx, f"logs {pick}", command)
 
 
 def lazydocker(ctx, action):
-    panes.run_at(ctx.place, "tab", "lazydocker", ctx.dir, "lazydocker")
+    return run_tool(ctx, "lazydocker", "lazydocker")
 
 
 ACTIONS = {

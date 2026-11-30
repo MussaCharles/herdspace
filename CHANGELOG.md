@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- The palette runs the logs of a container, lazydocker, btop, and the live GPU view in its popup, so that they change only the window where the palette opened. Before, a new tab moved each window of the same session, because Herdr has one focus for all of them. `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` still open them in a pane or a tab.
+
 ### Added
 
 - New palette actions for daily use. Docker: clean the build cache, and remove the untagged images. Each cleanup shows the disk use, asks first, and never removes a container or a volume. System: the largest folders and files of the current folder, the IP addresses, the recent logins, the system and kernel version, and on Linux with systemd the failed services and the recent errors of the system log. With `nvidia-smi`, "Watch the GPU live" opens a pane that shows the GPU each second.
