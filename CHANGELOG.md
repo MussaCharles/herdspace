@@ -4,6 +4,17 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `hopen --read` keeps the place where you stopped in each file, and opens the file there the next time. `--line N` starts at the heading of line N of the file, and `--search TEXT` marks each match.
+- `<` and `>` make the contents of the reader narrower or wider, and you can also drag the line beside them with the mouse. The reader keeps this width for all files. `w` shows the text at most 100 cells wide.
+
+### Changed
+
+- A Markdown file opens in the reader of `hopen --read`, not in Neovim: in quick open, the search of the palette, `ff`, and `fif`. A search result starts the reader at its heading, with each match marked. `Ctrl+E` in place of Enter opens the file in the editor, and `HOPEN_MARKDOWN=editor` keeps the editor for all Markdown files. See [Read a Markdown file](docs/files.md#read-a-markdown-file).
+- The text of the reader fills the width of the window. Before, it stopped at 100 cells, and a wide window had an empty part on the right.
+- The contents of the reader have a title with the count of the headings, a bar at the current heading, and an ellipsis at the end of a heading that does not fit.
+
 ## [0.24.0] - 2026-12-01
 
 ### Added

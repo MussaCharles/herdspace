@@ -10,6 +10,7 @@ exits, as cat does.
 """
 import errno
 import fcntl
+import json
 import os
 import re
 import select
@@ -22,11 +23,16 @@ import tty
 
 from . import core, editor, images, markdown, paint, ui
 
-HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   "
-        "[ ]: heading   t: contents   Tab: go to the contents   e: edit   q: quit")
+HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   "
+        "t: contents   Tab: go to the contents   < >: contents width   w: text width   e: edit   q: quit")
 IMAGE_SHARE = 0.6  # An image takes at most this share of the height of the screen.
 CELL = (10, 21)  # The size of a cell in pixels when the terminal does not say it.
 CSI = re.compile(r"\033\[([<?]?)([0-9;:]*)([@-~])")
+TEXT_WIDTH = 100  # The width of the text after w, for long lines that are easy to read.
+SIDE_MIN = 14  # The narrowest contents.
+SIDE_STEP = 4  # < and > change the width of the contents by this many cells.
+SIDE_ROWS = 2  # The title of the contents and its line.
+PLACES = 200  # The reader keeps the place of this many files.
 MATCH = "\033[7m"
 NO_MATCH = "\033[27m"
 
@@ -103,7 +109,8 @@ def find(plain_lines, query):
 
 def keys_of(data):
     """Split the bytes that the terminal sent into keys. A key is a character,
-    or a name such as "up", "pgdn", or ("wheel", 1), or ("click", row, col).
+    or a name such as "up", "pgdn", or ("wheel", 1), or a mouse key:
+    ("click", row, col), ("drag", row, col), or ("release", row, col).
     Answers of the terminal are left out."""
     text = data.decode("utf-8", "replace")
     keys, i = [], 0
@@ -137,6 +144,10 @@ def keys_of(data):
                     keys.append(("wheel", 3))
                 elif button == 0 and final == "M":
                     keys.append(("click", row, col))
+                elif button == 32 and final == "M":
+                    keys.append(("drag", row, col))
+                elif button == 0 and final == "m":
+                    keys.append(("release", row, col))
             elif lead == "" and final in names:
                 keys.append(names[final])
             elif lead == "" and final == "~":
@@ -149,8 +160,41 @@ def keys_of(data):
     return [key for key in keys if key]
 
 
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def heading_at(text, line, headings):
+    """The index in HEADINGS of the heading that holds LINE of the source
+    TEXT, or None. HEADINGS are the (level, title, line) of the rendered page.
+    The headings of the source are counted outside code blocks."""
+    titles, fence = [], ""
+    for number, source in enumerate(text.split("\n"), 1):
+        if number > line:
+            break
+        opened = FENCE.match(source)
+        if fence:
+            if opened and opened.group(1)[0] == fence[0] and len(opened.group(1)) >= len(fence):
+                fence = ""
+            continue
+        if opened:
+            fence = opened.group(1)
+            continue
+        match = markdown.HEADING.match(source)
+        if match:
+            titles.append(markdown.plain_text(markdown.inline(match.group(2) or "")).strip())
+    if not titles or not headings:
+        return None
+    count = titles.count(titles[-1])
+    for n, (_, title, _) in enumerate(headings):
+        if title.strip() == titles[-1]:
+            count -= 1
+            if count == 0:
+                return n
+    return min(len(titles), len(headings)) - 1
+
+
 class Reader:
-    def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1):
+    def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1, line="", query=""):
         self.path, self.home = path, home
         self.folder = os.path.dirname(os.path.abspath(path))
         self.name = markdown.CONTROL.sub("", os.path.basename(path))
@@ -160,13 +204,19 @@ class Reader:
         self.cell = CELL
         self.top = 0
         self.toc = None  # None: shown when the terminal is wide enough.
+        self.state_dir = os.path.join(home or "/tmp", ".cache", "herdspace", "reader")
+        self.settings = self.load_settings()
+        self.side_cols = self.settings.get("side") if isinstance(self.settings.get("side"), int) else 0
+        self.narrow = self.settings.get("narrow") is True  # True: the text is at most TEXT_WIDTH wide.
+        self.dragging = False
+        self.start_line, self.start_query = line, query
         self.focus = "text"
         self.selected = 0
         self.query, self.matches, self.match = "", [], -1
         self.message = ""
         self.mtime = None
         self.text = ""
-        self.term = images.Terminal(self.write, os.path.join(home or "/tmp", ".cache", "herdspace", "reader"))
+        self.term = images.Terminal(self.write, self.state_dir)
         self.wake_r, self.wake_w = os.pipe()
         self.pending = []
 
@@ -215,7 +265,9 @@ class Reader:
         for side in (self.side_width(), 0):
             self.side = side
             self.left = side + (2 if side else 0) + 2
-            self.width = max(20, min(100, self.cols - self.left - 2))
+            room = max(20, self.cols - self.left - 2)
+            self.width = min(TEXT_WIDTH, room) if self.narrow else room
+            self.left += (room - self.width) // 2
             self.page = markdown.render(self.text, self.width, self.folder,
                                         self.image_box if self.show_images else None, True)
             if self.page.headings or not side:
@@ -231,8 +283,91 @@ class Reader:
             self.matches = find(self.page.plain, self.query)
 
     def side_width(self):
-        show = self.toc if self.toc is not None else self.cols >= 110
-        return min(36, self.cols // 3) if show and self.cols >= 60 else 0
+        """The width of the contents: the width that the person chose with
+        < > or the mouse, or a width that fits the terminal. 0 hides them."""
+        show = self.toc if self.toc is not None else self.cols >= 100
+        if not show or self.cols < 60:
+            return 0
+        wanted = self.side_cols or min(32, max(SIDE_MIN, self.cols // 5))
+        return max(SIDE_MIN, min(wanted, self.cols // 2))
+
+    def resize_side(self, cols):
+        """Set the width of the contents, keep it for the next file, and show
+        the contents."""
+        self.side_cols = max(SIDE_MIN, min(cols, self.cols // 2))
+        self.toc = True
+        self.settings["side"] = self.side_cols
+        self.save_settings()
+        self.layout()
+
+    # Settings and places ---------------------------------------------------------
+
+    def load_settings(self):
+        try:
+            with open(os.path.join(self.state_dir, "settings.json"), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def save_settings(self):
+        try:
+            os.makedirs(self.state_dir, exist_ok=True)
+            path = os.path.join(self.state_dir, "settings.json")
+            with open(path + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(self.settings, f)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            pass
+
+    def saved_place(self):
+        """The heading and the line of the file where the person stopped
+        reading last time, or None."""
+        place = self.settings.get("places", {}).get(os.path.abspath(self.path))
+        return place if isinstance(place, list) and len(place) == 2 else None
+
+    def keep_place(self):
+        heads = self.page.headings
+        n = self.current_heading() if heads else -1
+        title = heads[n][1] if n >= 0 else ""
+        offset = self.top - (heads[n][2] - 1 if n >= 0 else 0)
+        places = self.settings.get("places")
+        places = places if isinstance(places, dict) else {}
+        key = os.path.abspath(self.path)
+        places.pop(key, None)
+        places[key] = [title, offset]
+        while len(places) > PLACES:
+            places.pop(next(iter(places)))
+        self.settings["places"] = places
+        self.save_settings()
+
+    def go_place(self):
+        """Go to the start place: the heading of --line, the first match of
+        --search, or the place where the person stopped last time."""
+        if self.start_query:
+            self.query = self.start_query
+            self.matches = find(self.page.plain, self.query)
+        if self.start_line:
+            n = heading_at(self.text, int(self.start_line), self.page.headings)
+            if n is not None:
+                self.go_line(self.page.headings[n][2])
+            if self.matches:
+                after = [k for k, _, _ in self.matches if k >= self.top]
+                target = after[0] if after else self.matches[0][0]
+                self.top = max(0, min(target - 2, self.bottom()))
+            return
+        if self.matches:
+            self.next_match(1)
+            return
+        place = self.saved_place()
+        if place:
+            title, offset = place
+            for _, head, line in self.page.headings:
+                if head == title:
+                    self.top = max(0, min(line - 1 + int(offset), self.bottom()))
+                    return
+            if not title:
+                self.top = max(0, min(int(offset), self.bottom()))
 
     def bottom(self):
         return max(0, len(self.page.lines) - self.height)
@@ -250,18 +385,16 @@ class Reader:
         out = ["\033[?2026h"]
         heads = self.page.headings
         current = self.current_heading() if heads else -1
-        side_top = 0
-        if self.side and heads:
-            focus = self.selected if self.focus == "toc" else current
-            side_top = max(0, min(focus - self.height // 3, len(heads) - self.height))
+        side_top = self.side_top(current)
         spans = {}
         for n, start, end in self.matches:
             spans.setdefault(n, []).append((start, end))
         for y in range(self.height):
             out.append(f"\033[{y + 1};1H\033[2K")
             if self.side:
-                out.append(self.side_line(side_top + y, current))
-                out.append(f"\033[{y + 1};{self.side + 2}H" + ui.sgr(ui.UI_DIM) + "│" + markdown.RESET)
+                out.append(self.side_line(y, side_top, current))
+                line_color = ui.UI_ACCENT if self.focus == "toc" or self.dragging else ui.UI_DIM
+                out.append(f"\033[{y + 1};{self.side + 2}H" + ui.sgr(line_color) + "│" + markdown.RESET)
             k = self.top + y
             if k < len(self.page.lines):
                 out.append(f"\033[{y + 1};{self.left + 1}H")
@@ -273,22 +406,51 @@ class Reader:
         out.append("\033[?2026l")
         self.write("".join(out))
 
-    def side_line(self, n, current):
+    def side_top(self, current):
+        """The first heading that the contents show: the current heading, or
+        the chosen one, stays in the top third."""
         heads = self.page.headings
+        rows = self.height - SIDE_ROWS
+        if not (self.side and heads) or rows < 1:
+            return 0
+        focus = self.selected if self.focus == "toc" else current
+        return max(0, min(focus - rows // 3, len(heads) - rows))
+
+    def side_line(self, y, side_top, current):
+        """Row Y of the contents: a title, a line, then one heading in each
+        row. The current heading has a bar and the accent color. A heading
+        that does not fit ends with an ellipsis."""
+        heads = self.page.headings
+        width = self.side
+        if y == 0:
+            title = "CONTENTS"
+            count = f"{current + 1}/{len(heads)}" if heads else ""
+            if markdown.width_of(title + count) + 2 > width:
+                count = ""
+            gap = max(1, width - 1 - len(title) - len(count))
+            return (" " + markdown.BOLD + ui.sgr(ui.UI_DIM) + title + markdown.RESET + " " * gap
+                    + ui.sgr(ui.UI_DIM) + count + markdown.RESET)
+        if y == 1:
+            return " " + ui.sgr(ui.UI_DIM) + "─" * (width - 1) + markdown.RESET
+        n = side_top + y - SIDE_ROWS
         if n >= len(heads):
             return ""
         level, title, _ = heads[n]
-        indent = "  " * (min(level, 4) - 1)
-        text = markdown.cut(indent + title, self.side - 1)
-        style = ""
+        top_level = min(head[0] for head in heads)
+        depth = min(level - top_level, 3)
+        indent = "  " * depth
+        room = width - 2 - len(indent)
+        text = title if markdown.width_of(title) <= room else markdown.cut(title, max(0, room - 1)) + "…"
         if n == current:
+            bar = ui.sgr(ui.UI_ACCENT) + "▌" + markdown.RESET
             style = markdown.BOLD + ui.sgr(ui.UI_ACCENT)
-        elif level > 2:
-            style = ui.sgr(ui.UI_DIM)
+        else:
+            bar = " "
+            style = ui.sgr(ui.UI_FG) + (markdown.BOLD if depth == 0 else "") if depth < 2 else ui.sgr(ui.UI_DIM)
         if self.focus == "toc" and n == self.selected:
             style += markdown.bg(ui.UI_ROW)
-            text += " " * (self.side - 1 - markdown.width_of(text))
-        return " " + style + text + markdown.RESET
+            text += " " * max(0, room - markdown.width_of(text))
+        return bar + indent + style + " " + text + markdown.RESET
 
     def image_line(self, k):
         out, pos = [], 0
@@ -406,6 +568,22 @@ class Reader:
         """Act on KEY. Returns False to quit."""
         page = max(1, self.height - 2)
         self.message = ""
+        if isinstance(key, tuple):
+            self.mouse(key)
+            return True
+        if key in ("<", ">"):
+            if not self.page.headings:
+                self.message = "The file has no headings."
+            else:
+                self.resize_side((self.side or self.side_width() or SIDE_MIN) + (SIDE_STEP if key == ">" else -SIDE_STEP))
+            return True
+        if key == "w":
+            self.narrow = not self.narrow
+            self.settings["narrow"] = self.narrow
+            self.save_settings()
+            self.layout()
+            self.message = f"The text is at most {TEXT_WIDTH} cells wide." if self.narrow else "The text fills the window."
+            return True
         if self.focus == "toc":
             heads = self.page.headings
             if key in ("j", "down", "\x0e"):
@@ -481,18 +659,30 @@ class Reader:
             self.edit()
         elif key == "?":
             self.message = HELP
-        elif isinstance(key, tuple) and key[0] == "wheel":
-            self.scroll(key[1])
-        elif isinstance(key, tuple) and key[0] == "click":
-            _, row, col = key
-            if self.side and col <= self.side + 1 and self.page.headings:
-                heads = self.page.headings
-                current = self.current_heading()
-                side_top = max(0, min(current - self.height // 3, len(heads) - self.height))
-                n = side_top + row - 1
-                if 0 <= n < len(heads):
-                    self.go_line(heads[n][2])
         return True
+
+    def mouse(self, key):
+        """The wheel scrolls. A click on a heading of the contents goes there.
+        Drag the line beside the contents to change their width."""
+        kind, *where = key
+        if kind == "wheel":
+            self.scroll(where[0])
+            return
+        row, col = where
+        divider = self.side + 2
+        if kind == "click" and self.side and abs(col - divider) <= 1:
+            self.dragging = True
+        elif kind == "drag" and self.dragging:
+            if col - 2 != self.side:
+                self.resize_side(col - 2)
+        elif kind == "release":
+            self.dragging = False
+        elif kind == "click" and self.side and col < divider and self.page.headings:
+            heads = self.page.headings
+            n = self.side_top(self.current_heading()) + row - 1 - SIDE_ROWS
+            if 0 <= n < len(heads):
+                self.go_line(heads[n][2])
+                self.focus = "text"
 
     # Start and end -------------------------------------------------------------
 
@@ -513,16 +703,17 @@ class Reader:
     def start(self):
         self.saved = termios.tcgetattr(self.fd_in)
         tty.setraw(self.fd_in)
-        self.write("\033[?1049h\033[?25l\033[?1000h\033[?1006h\033[2J")
+        self.write("\033[?1049h\033[?25l\033[?1000h\033[?1002h\033[?1006h\033[2J")
         answer = self.probe() if self.image_mode != "off" else False
         self.show_images = images_wanted(self.image_mode, answer)
 
     def stop(self):
         self.term.clear()
-        self.write("\033[?1000l\033[?1006l\033[?25h\033[?1049l")
+        self.write("\033[?1002l\033[?1000l\033[?1006l\033[?25h\033[?1049l")
         termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self.saved)
 
     def edit(self):
+        self.keep_place()
         self.stop()
         sys.stdout.flush()
         core.exec_program(["sh", "-c", f'{editor.editor_command(self.home)} -- "$1"', "sh", self.path])
@@ -533,6 +724,7 @@ class Reader:
         self.start()
         try:
             self.layout()
+            self.go_place()
             self.draw()
             while True:
                 key = self.next_key(1.0)
@@ -545,6 +737,7 @@ class Reader:
                 if key == "resize":
                     self.layout()
                 elif not self.handle(key):
+                    self.keep_place()
                     break
                 if not self.pending:
                     self.draw()
@@ -563,18 +756,20 @@ def print_page(path, out=None):
         width = int(os.environ.get("COLUMNS", "")) or 80
     except ValueError:
         width = 80
-    page = markdown.render(text, min(width, 100), os.path.dirname(os.path.abspath(path)), None, paint.on())
+    page = markdown.render(text, width, os.path.dirname(os.path.abspath(path)), None, paint.on())
     for line in page.lines:
         out(line + "\n")
     return 0
 
 
-def read(path, home, image_mode="auto"):
-    """hopen --read PATH. IMAGE_MODE is "auto", "on", or "off"."""
+def read(path, home, image_mode="auto", line="", query=""):
+    """hopen --read PATH. IMAGE_MODE is "auto", "on", or "off". LINE is a line
+    of the source, and the reader starts at its heading. QUERY marks its
+    matches, as / does."""
     if not os.path.isfile(path):
         raise core.Fail(f"No file {path}.")
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         return print_page(path)
     if os.environ.get("HOPEN_IMAGES") in ("0", "off", "no"):
         image_mode = "off"
-    return Reader(path, home, image_mode).run()
+    return Reader(path, home, image_mode, line=line, query=query).run()

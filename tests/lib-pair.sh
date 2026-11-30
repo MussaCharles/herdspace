@@ -58,7 +58,7 @@ pair_setup() {
 
 # open_ghostty starts the display and a Ghostty window that runs OPEN_CMD.
 open_ghostty() {
-  cli_user bash -c 'Xvfb :9 -screen 0 1400x940x24 +extension GLX >/tmp/x 2>&1 &'
+  cli_user bash -c "Xvfb :9 -screen 0 ${SCREEN_SIZE:-1400x940}x24 +extension GLX >/tmp/x 2>&1 &"
   sleep 2
   # Openbox, like GNOME and KDE, opens its window menu with Alt+Space, the
   # Herdr prefix of herdspace. The docs tell Linux users to turn off that key,
@@ -70,7 +70,7 @@ open_ghostty() {
   # Ghostty can show no window, or close it during the wait, with no error in
   # the log. Then start Ghostty one more time.
   for attempt in 1 2; do
-    cli_user bash -c "nohup dbus-run-session -- ghostty --window-width=150 --window-height=42 --command=${OPEN_CMD:-/home/tester/repo/tests/open-demo.sh} >/tmp/ghostty.log 2>&1 &"
+    cli_user bash -c "nohup dbus-run-session -- ghostty --window-width=${WINDOW_COLS:-150} --window-height=${WINDOW_ROWS:-42} --command=${OPEN_CMD:-/home/tester/repo/tests/open-demo.sh} >/tmp/ghostty.log 2>&1 &"
     win=""
     for _ in $(seq 1 30); do
       win="$(cli_user xdotool search --onlyvisible --class ghostty 2>/dev/null | tail -n 1)"

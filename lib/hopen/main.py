@@ -28,7 +28,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --grep TEXT
        hopen --find | --quick-open | --grep TEXT --with-ignored FOLDER...
        hopen --ports
-       hopen --read FILE [--no-images]
+       hopen --read FILE [--line N] [--search TEXT] [--no-images]
        hopen --palette
        hopen --version"""
 
@@ -43,7 +43,7 @@ class Options:
     def __init__(self):
         self.session = self.list_file = self.template = self.apply = self.shell = self.complete = ""
         self.action, self.attach, self.trust, self.print_only = "one", True, False, False
-        self.task = self.grep = self.read = ""
+        self.task = self.grep = self.read = self.read_line = self.read_search = ""
         self.images = "auto"
         self.search_in = []
 
@@ -92,6 +92,16 @@ def parse(argv, version):
             if not args:
                 usage_error()
             o.action, o.read = "read", args.pop(0)
+        elif arg in ("--line", "--search"):
+            if not args:
+                usage_error()
+            value = args.pop(0)
+            if arg == "--line":
+                if not value.isdigit():
+                    usage_error()
+                o.read_line = value
+            else:
+                o.read_search = value
         elif arg == "--no-images":
             o.images = "off"
         elif arg == "--images":
@@ -215,6 +225,9 @@ def here():
 
 def main(version, self_path, argv):
     home = os.environ.get("HOME", "")
+    if os.path.isabs(self_path or ""):
+        # The reader of a Markdown file starts this hopen again.
+        os.environ["HOPEN_SELF"] = self_path
     o = parse(argv, version)
     run = sessions.Run(home, o.session, o.list_file, "", o.template, o.trust)
     action = o.action
@@ -226,7 +239,7 @@ def main(version, self_path, argv):
     if action == "ports":
         return ports.print_ports(home)
     if action == "read":
-        return reader.read(o.read, home, o.images)
+        return reader.read(o.read, home, o.images, o.read_line, o.read_search)
     if action == "palette":
         return palette.palette(self_path, home, o.print_only)
     if action == "find":

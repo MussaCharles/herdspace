@@ -25,7 +25,7 @@ If `hopen --version` fails, herdspace is not installed. `hopen` needs Python 3.1
 | See the tasks of the project of the current folder | `hopen --task </dev/null` |
 | Run a task of the project | `hopen --task test`. In a Herdr pane, the task opens a new pane. Outside Herdr, it runs in the current terminal. |
 | See which programs listen on a TCP port, and their projects | `hopen --ports` |
-| Read a Markdown file, rendered, with its images | `hopen --read FILE` |
+| Read a Markdown file, rendered, with its images. Quick open and the search open a Markdown file in this reader too. | `hopen --read FILE` (`--line N`, `--search TEXT`) |
 
 These commands are for the person, in their own terminal. They open a menu or an editor, so do not run them yourself:
 

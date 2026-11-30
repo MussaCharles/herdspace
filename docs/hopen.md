@@ -104,7 +104,7 @@ hopen .
 | `hopen --find` | Choose a file of the current folder with fzf, and open it in the editor. The shell command `ff` does the same. |
 | `hopen --grep TEXT` | Search the files of the current folder for TEXT, choose a result, and open the file at that line. The shell command `fif TEXT` does the same. |
 | `--with-ignored FOLDER` | With `--find`, `--quick-open`, or `--grep`: search only FOLDER, with the files that `.gitignore` names. Repeat it for more folders. See [Search the ignored files](files.md#search-the-ignored-files). |
-| `hopen --read FILE` | Read a Markdown file, rendered, with its images and a table of contents. See [Read a Markdown file](files.md#read-a-markdown-file). |
+| `hopen --read FILE` | Read a Markdown file, rendered, with its images and a table of contents. `--line N` starts at the heading of line N of the file, and `--search TEXT` marks each match of TEXT. See [Read a Markdown file](files.md#read-a-markdown-file). |
 | `hopen --ports` | Show each TCP port that your programs listen on, with the program and its project, like the Ports view of VS Code. |
 | `hopen --palette` | Choose an action from a menu, like the command palette of VS Code. In Herdr, `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Linux) opens it. See [The command palette](#the-command-palette). |
 | `hopen --version` | Show the installed release. |
@@ -211,7 +211,9 @@ Type to filter, and press Enter:
 
 To close the file, press `Ctrl+Q` in Neovim. With no other file open, `Ctrl+Q` closes Neovim. With unsaved changes, Neovim asks first.
 
-`Ctrl+V`, `Ctrl+S`, and `Ctrl+T` open a new editor on the right, below, or in a new tab. That editor also closes with Neovim. The palette has the same action: "Files: Quick open". Outside Herdr, `hopen --quick-open` opens the file in the editor in the same terminal.
+`Ctrl+V`, `Ctrl+S`, and `Ctrl+T` open a new editor on the right, below, or in a new tab. That editor also closes with Neovim.
+
+A Markdown file (`.md` or `.markdown`) opens in the [Markdown reader](files.md#read-a-markdown-file), not in Neovim. It opens in the focused shell at its prompt, or else in a split on the right. Press `Ctrl+E` in place of Enter to open a Markdown file in the editor. The search of the palette and `ff` and `fif` do the same, and a search result starts the reader at the heading of its line, with each match marked. The palette has the same action: "Files: Quick open". Outside Herdr, `hopen --quick-open` opens the file in the editor in the same terminal.
 
 ### Choose where a program opens
 
