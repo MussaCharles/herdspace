@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import core, look, panes, prefix, ui
+from .. import core, look, panes, prefix, system, ui
 from . import then_wait
 
 
@@ -31,6 +31,16 @@ def added_tools(home):
         return []
 
 
+def addable(home):
+    """The tools that herdspace add can add: the missing ones, and an ncdu
+    that is older than the palette needs. Each with its note."""
+    rows = {name: about for name, about in TOOLS.items() if not shutil.which(name)}
+    if "ncdu" not in rows and shutil.which("ncdu") and "ncdu" not in added_tools(home) and system.ncdu_old():
+        floor = ".".join(str(part) for part in system.NCDU_FLOOR)
+        rows["ncdu"] = f"Yours is older than {floor}. Adds a new one for you only, and the old one stays."
+    return rows
+
+
 def role(home):
     try:
         with open(state_file(home, "last-setup"), encoding="utf-8", errors="replace") as handle:
@@ -52,7 +62,7 @@ def items(ctx):
         ctx.add("hs-prefix", "herdspace", "Change the Herdr prefix key", f"now {prefix.now(ctx.home)}")
         ctx.add("hs-theme", "herdspace", "Change the Herdr theme", f"now {look.theme(ctx.home)}")
         ctx.add("hs-color", "herdspace", "Change the Herdr accent color", f"now {look.color_name(look.accent(ctx.home))}")
-        if any(not shutil.which(name) for name in TOOLS):
+        if addable(ctx.home):
             ctx.add("hs-add", "herdspace", "Add a tool: lazydocker, btop, or ncdu", "herdspace add")
         if added_tools(ctx.home):
             ctx.add("hs-remove", "herdspace", "Remove a tool that herdspace added", "herdspace remove")
@@ -154,7 +164,7 @@ def choose_look(prompt, rows):
 
 
 def add_tool(ctx, action):
-    rows = "\n".join(f"{name}\t%-11s {about}" % name for name, about in TOOLS.items() if not shutil.which(name))
+    rows = "\n".join(f"{name}\t%-11s {about}" % name for name, about in addable(ctx.home).items())
     pick = choose("Add", rows)
     if not pick:
         raise SystemExit(0)

@@ -17,16 +17,20 @@ sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d ' 
 
 export HOME="$tmp/home" XDG_CACHE_HOME="$tmp/home/.cache"
 STATE="$HOME/.local/share/herdspace"
-mkdir -p "$STATE" "$tmp/bin" "$tmp/release/lazydocker" "$tmp/release/btop/btop/bin"
+mkdir -p "$STATE" "$tmp/bin" "$tmp/release/lazydocker" "$tmp/release/btop/btop/bin" "$tmp/release/ncdu"
 
 # The release files: a tar.gz with the program, as the real releases have.
 printf '#!/bin/sh\necho lazydocker one\n' >"$tmp/release/lazydocker/lazydocker"
 printf '#!/bin/sh\necho btop one\n' >"$tmp/release/btop/btop/bin/btop"
 tar -czf "$tmp/release/lazydocker.tar.gz" -C "$tmp/release/lazydocker" lazydocker
 tar -czf "$tmp/release/btop.tar.gz" -C "$tmp/release/btop" btop
+printf '#!/bin/sh\necho ncdu 2.9.1\n' >"$tmp/release/ncdu/ncdu"
+chmod 755 "$tmp/release/ncdu/ncdu"
+tar -czf "$tmp/release/ncdu.tar.gz" -C "$tmp/release/ncdu" ncdu
 pins() {
   printf 'lazydocker\t%s\tx86_64\thttps://example.invalid/lazydocker.tar.gz\t%s\n' "$1" "$(sha "$tmp/release/lazydocker.tar.gz")"
   printf 'btop\t1.0\tx86_64\thttps://example.invalid/btop.tar.gz\t%s\n' "$(sha "$tmp/release/btop.tar.gz")"
+  printf 'ncdu\t2.9.1\tx86_64\thttps://example.invalid/ncdu.tar.gz\t%s\n' "$(sha "$tmp/release/ncdu.tar.gz")"
 }
 pins 1.0 >"$STATE/versions.tsv"
 
@@ -101,6 +105,41 @@ lacks "$out" 'btop' 'the setup does not add a tool that is not on the list'
 out="$(STATE="$STATE" bash -c 'source "$1/lib/herdspace/tools.sh"; tools_offer' _ "$ROOT" </dev/null 2>&1)"
 contains "$out" 'Add one later with: herdspace add NAME' 'with no terminal the setup only names the tools'
 [ ! -e "$STATE/tools-asked" ] && [ ! -e "$HOME/.local/bin/btop" ] && pass 'with no terminal the setup adds nothing' || fail 'with no terminal the setup adds nothing'
+
+# Each new version of herdspace asks again about each tool that is missing.
+# A second setup of the same version asks nothing. The empty tools-asked of
+# 0.20.0 and 0.21.0 counts as no version. pty_run.py gives the setup a terminal.
+offer() { python3 "$ROOT/tests/pty_run.py" 6 "$2" env STATE="$STATE" PATH="$PATH" bash -c 'source "$1/lib/herdspace/tools.sh"; tools_offer "$2"' _ "$ROOT" "$1" 2>&1; }
+: >"$STATE/tools-asked"
+out="$(offer 0.22.1 'n\rn\r')"
+contains "$out" 'Add btop? [y/N]' 'an update asks again about a missing tool'
+contains "$out" 'Add ncdu? [y/N]' 'an update asks about a new tool'
+lacks "$out" 'Add lazydocker?' 'an update does not ask about a tool that is added'
+contains "$out" 'The setup asks again after the next update.' 'the setup says when it asks again'
+[ "$(cat "$STATE/tools-asked")" = 0.22.1 ] && pass 'the setup records the version' || fail "the setup records the version: $(cat "$STATE/tools-asked")"
+[ -z "$(offer 0.22.1 'n\r')" ] && pass 'a second setup of the same version asks nothing' || fail 'a second setup of the same version asks nothing'
+contains "$(offer 0.23.0 'n\rn\r')" 'Add ncdu? [y/N]' 'the next version asks again'
+contains "$(offer '@VERSION@' 'n\rn\r')" 'Add ncdu? [y/N]' 'a setup from the repository asks'
+[ -z "$(offer '@VERSION@' 'n\r')" ] && pass 'a setup from the repository asks one time' || fail 'a setup from the repository asks one time'
+
+# An ncdu older than 2.5 is not good enough for the palette: herdspace add puts
+# a new one in ~/.local/bin for this user, and the old one stays.
+mkdir -p "$tmp/sys"
+printf '#!/bin/sh\necho ncdu 1.18\n' >"$tmp/sys/ncdu"
+chmod 755 "$tmp/sys/ncdu"
+contains "$(PATH="$tmp/sys:$PATH" hs add)" '1.18 is installed, older than 2.5. herdspace add ncdu adds a new one for you' 'the list shows an old ncdu'
+out="$(PATH="$tmp/sys:$PATH" offer 0.24.0 'n\rn\r')"
+contains "$out" 'ncdu 1.18 is installed, but the palette needs 2.5 or newer.' 'the setup names the old ncdu'
+contains "$out" 'Add a new ncdu to ~/.local/bin, for you only? The old one stays. [y/N]' 'the setup offers a new ncdu for this user'
+out="$(PATH="$HOME/.local/bin:$tmp/sys:$PATH" hs add ncdu)"
+contains "$out" 'ncdu 1.18' 'add names the old ncdu'
+contains "$out" 'ncdu 2.9.1 is in ~/.local/bin' 'add installs a new ncdu for this user'
+contains "$(PATH="$HOME/.local/bin:$tmp/sys:$PATH" ncdu)" 'ncdu 2.9.1' 'the new ncdu comes first'
+[ -x "$tmp/sys/ncdu" ] && pass 'the old ncdu stays' || fail 'the old ncdu stays'
+contains "$(PATH="$HOME/.local/bin:$tmp/sys:$PATH" hs add ncdu)" 'ncdu is added already' 'add again changes nothing'
+printf '#!/bin/sh\necho ncdu 2.6\n' >"$tmp/sys/ncdu"
+hs remove ncdu >/dev/null
+contains "$(PATH="$tmp/sys:$PATH" hs add ncdu)" 'ncdu is installed already, not by herdspace' 'a new enough ncdu stays yours'
 
 # remove, and the uninstall.
 contains "$(hs remove lazydocker)" 'Removed lazydocker' 'remove removes an added tool'

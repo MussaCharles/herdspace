@@ -450,14 +450,14 @@ optional_tools_ready() {
 }
 
 # setup_optional_tools copies the pins for herdspace add, keeps the added tools
-# current, and offers the tools once. See lib/herdspace/tools.sh.
+# current, and offers the missing tools once for each version. See lib/herdspace/tools.sh.
 setup_optional_tools() {
   if [ "$MODE" != "check" ]; then
     mkdir -p "$STATE_DIR"
     cp "${REPO_ROOT}/tools/versions.tsv" "${STATE_DIR}/versions.tsv"
   fi
   run_part "Optional tools" optional_tools_ready tools_keep_current
-  [ "$MODE" = "check" ] || tools_offer
+  [ "$MODE" = "check" ] || tools_offer "${RELEASE:-}"
 }
 
 setup_server_common() {

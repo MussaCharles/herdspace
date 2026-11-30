@@ -45,7 +45,21 @@ class OptionalToolsPaletteTest(unittest.TestCase):
         rows = herdspace_rows(self.home, {"herdspace"})
         self.assertEqual(rows["hs-add"], "herdspace add")
         self.assertNotIn("hs-remove", rows)
-        self.assertNotIn("hs-add", herdspace_rows(self.home, {"herdspace", "lazydocker", "btop", "ncdu"}))
+        with mock.patch.object(hs_group.system, "ncdu_old", lambda: False):
+            self.assertNotIn("hs-add", herdspace_rows(self.home, {"herdspace", "lazydocker", "btop", "ncdu"}))
+
+    def test_an_old_ncdu_can_be_added(self):
+        every = {"herdspace", "lazydocker", "btop", "ncdu"}
+        with mock.patch.object(hs_group.system, "ncdu_old", lambda: True):
+            self.assertEqual(herdspace_rows(self.home, every)["hs-add"], "herdspace add")
+            with mock.patch.object(hs_group.shutil, "which", lambda name: name in every and "/bin/" + name):
+                self.assertEqual(list(hs_group.addable(self.home)), ["ncdu"])
+                self.assertIn("older than 2.5", hs_group.addable(self.home)["ncdu"])
+            self.write_tools("ncdu\n")
+            self.assertNotIn("hs-add", herdspace_rows(self.home, every))
+        with mock.patch.object(hs_group.system, "ncdu_old", lambda: False):
+            self.write_tools("")
+            self.assertNotIn("hs-add", herdspace_rows(self.home, every))
 
     def test_remove_shows_only_for_a_tool_that_herdspace_added(self):
         self.write_tools("btop\nsomething-else\n")

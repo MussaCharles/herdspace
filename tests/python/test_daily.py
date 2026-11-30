@@ -132,13 +132,27 @@ if __name__ == "__main__":
 class NcduTest(unittest.TestCase):
     def test_explore_is_read_only_on_one_disk(self):
         with mock.patch.object(system, "is_mac", lambda: False), mock.patch.object(system.os, "cpu_count", lambda: 16):
-            self.assertEqual(system.ncdu_command("/home/me"), "ncdu -x -t8 -r --exclude-kernfs /home/me")
-            self.assertEqual(system.ncdu_command("/srv/a b", read_only=False), "ncdu -x -t8 --exclude-kernfs '/srv/a b'")
+            self.assertEqual(system.ncdu_command("/home/me", version=(2, 9, 1)), "ncdu -x -t8 -r --exclude-kernfs /home/me")
+            self.assertEqual(system.ncdu_command("/srv/a b", read_only=False, version=(2, 5)),
+                             "ncdu -x -t8 --exclude-kernfs '/srv/a b'")
+
+    def test_ncdu_1_gets_no_thread_option(self):
+        # ncdu 1.18 stops with: Unknown option '-t'.
+        with mock.patch.object(system, "is_mac", lambda: False):
+            self.assertEqual(system.ncdu_command("/home/me", version=(1, 18)), "ncdu -x -r --exclude-kernfs /home/me")
+            self.assertEqual(system.ncdu_command("/home/me", version=()), "ncdu -x -r --exclude-kernfs /home/me")
+
+    def test_ncdu_version_reads_the_output(self):
+        for text, want, old in (("ncdu 1.18\n", (1, 18), True), ("ncdu 2.9.1\n", (2, 9, 1), False), ("", (), False)):
+            done = mock.Mock(stdout=text)
+            with mock.patch.object(system.core, "run", lambda *a, **k: done):
+                self.assertEqual(system.ncdu_version(), want)
+                self.assertEqual(system.ncdu_old(), old)
 
     def test_mac_explores_the_data_volume(self):
         with mock.patch.object(system, "is_mac", lambda: True), mock.patch.object(system.os, "cpu_count", lambda: 4):
             self.assertEqual(system.whole_disk(), "/System/Volumes/Data")
-            self.assertEqual(system.ncdu_command("/x"), "ncdu -x -t4 -r /x")
+            self.assertEqual(system.ncdu_command("/x", version=(2, 9, 1)), "ncdu -x -t4 -r /x")
 
     def test_ncdu_rows_only_when_installed(self):
         rows = ViewsTest.rows(self, {"ncdu"}, mac=False)

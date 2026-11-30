@@ -31,6 +31,29 @@ tool_known() { case " ${OPTIONAL_TOOLS} " in *" $1 "*) return 0 ;; *) return 1 ;
 tool_present() { command -v "$1" >/dev/null 2>&1; }
 tool_mine() { grep -qx "$1" "$(tools_list_file)" 2>/dev/null; }
 
+# tool_floor NAME prints the oldest version that the palette supports, or
+# nothing. ncdu 1.x has no -t option, which the palette uses.
+tool_floor() { case "$1" in ncdu) printf '2.5' ;; esac; }
+
+# tool_version NAME prints the version of the NAME on the PATH, such as 1.18.
+tool_version() {
+  local flag=--version
+  [ "$1" = ncdu ] && flag=-v
+  "$1" "$flag" 2>/dev/null | grep -Eo '[0-9]+(\.[0-9]+)+' | head -n 1
+}
+
+# tool_old NAME succeeds if a NAME that herdspace did not add is older than
+# its floor. herdspace add then puts a new copy in ~/.local/bin, for this user
+# only, and the old copy stays.
+tool_old() {
+  local floor version
+  floor="$(tool_floor "$1")"
+  [ -n "$floor" ] && tool_present "$1" && ! tool_mine "$1" || return 1
+  version="$(tool_version "$1")"
+  [ -n "$version" ] || return 1
+  [ "$(printf '%s\n%s\n' "$version" "$floor" | sort -t . -k 1,1n -k 2,2n -k 3,3n | head -n 1)" != "$floor" ]
+}
+
 tools_mine() { cat "$(tools_list_file)" 2>/dev/null || true; }
 
 tool_remember() {
@@ -132,6 +155,8 @@ tools_show() {
   for name in $OPTIONAL_TOOLS; do
     if tool_mine "$name"; then
       state="added by herdspace"
+    elif tool_old "$name"; then
+      state="$(tool_version "$name") is installed, older than $(tool_floor "$name"). herdspace add ${name} adds a new one for you"
     elif tool_present "$name"; then
       state="installed, not by herdspace"
     else
@@ -155,6 +180,9 @@ cmd_add() {
     tool_known "$name" || { tools_unknown "$name"; rc=2; continue; }
     if tool_mine "$name" && tool_current "$name"; then
       printf '  %s is added already.\n' "$name"
+    elif tool_old "$name"; then
+      printf '  %s %s (%s) is older than %s. herdspace adds a new one to ~/.local/bin, for you only. The old one stays.\n' "$name" "$(tool_version "$name")" "$(command -v "$name")" "$(tool_floor "$name")"
+      tool_install "$name" || rc=1
     elif ! tool_mine "$name" && tool_present "$name"; then
       printf '  %s is installed already, not by herdspace (%s). herdspace uses it, and does not change it.\n' "$name" "$(command -v "$name")"
     else
@@ -191,25 +219,41 @@ tools_keep_current() {
   return "$rc"
 }
 
-# tools_offer asks once for each tool that is not installed. The default is no.
-# With --yes or with no terminal, it asks nothing and adds nothing. It records
-# that it asked, so a later setup does not ask again.
+# tools_offer VERSION asks about each tool that is not installed, or that is
+# too old, one time for each new version of herdspace. The default is no.
+# tools-asked holds the version of the last questions, so a second setup of
+# the same version asks nothing. A setup from the repository has no version,
+# and asks one time. With no terminal, it asks nothing and adds nothing.
 tools_offer() {
-  local name answer asked
+  local version="${1:-}" name answer asked new=""
+  case "$version" in "" | @*@) version="repository" ;; esac
   asked="$(tools_state)/tools-asked"
-  [ ! -f "$asked" ] || return 0
-  if [ "${ASSUME_YES:-0}" = "1" ] || [ ! -t 0 ]; then
-    printf '  Optional tools: %s. Add one later with: herdspace add NAME\n' "${OPTIONAL_TOOLS// /, }"
+  [ "$(head -n 1 "$asked" 2>/dev/null)" != "$version" ] || return 0
+  for name in $OPTIONAL_TOOLS; do
+    tool_present "$name" && ! tool_old "$name" && continue
+    new="${new:+${new} }${name}"
+  done
+  if [ -z "$new" ]; then
+    mkdir -p "$(tools_state)"
+    printf '%s\n' "$version" >"$asked"
     return 0
   fi
-  for name in $OPTIONAL_TOOLS; do
-    tool_present "$name" && continue
+  if [ "${ASSUME_YES:-0}" = "1" ] || [ ! -t 0 ]; then
+    printf '  Optional tools: %s. Add one later with: herdspace add NAME\n' "${new// /, }"
+    return 0
+  fi
+  for name in $new; do
     printf '  %s: %s\n' "$name" "$(tool_about "$name")"
-    printf '  Add %s? [y/N] ' "$name"
+    if tool_old "$name"; then
+      printf '  %s %s is installed, but the palette needs %s or newer.\n' "$name" "$(tool_version "$name")" "$(tool_floor "$name")"
+      printf '  Add a new %s to ~/.local/bin, for you only? The old one stays. [y/N] ' "$name"
+    else
+      printf '  Add %s? [y/N] ' "$name"
+    fi
     IFS= read -r answer || answer=""
     case "$answer" in y | Y | yes | Yes) tool_install "$name" || true ;; esac
   done
   mkdir -p "$(tools_state)"
-  : >"$asked"
-  printf '  Add or remove a tool later with: herdspace add, herdspace remove\n'
+  printf '%s\n' "$version" >"$asked"
+  printf '  The setup asks again after the next update. Add or remove a tool now with: herdspace add, herdspace remove\n'
 }
