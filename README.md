@@ -35,11 +35,17 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
     <td align="center" width="25%"><a href="docs/media/ports.png"><img src="docs/media/ports.png" alt="The ports of your programs, by project"></a><br><sub>The ports of your programs, by project</sub></td>
     <td align="center" width="25%"><a href="docs/media/template-agent.png"><img src="docs/media/template-agent.png" alt="The agent template: an agent and a shell"></a><br><sub>The agent template: an agent and a shell</sub></td>
   </tr>
+  <tr>
+    <td align="center" width="25%"><a href="docs/media/reader.png"><img src="docs/media/reader.png" alt="The Markdown reader: the images of a README in a grid"></a><br><sub>The Markdown reader: the images of a README in a grid</sub></td>
+    <td align="center" width="25%"><a href="docs/media/reader-contents.png"><img src="docs/media/reader-contents.png" alt="The Markdown reader: the contents on the left"></a><br><sub>The Markdown reader: the contents on the left</sub></td>
+    <td align="center" width="25%"><a href="docs/media/reader-search.png"><img src="docs/media/reader-search.png" alt="The Markdown reader: search, with each result marked"></a><br><sub>The Markdown reader: search, with each result marked</sub></td>
+    <td width="25%"></td>
+  </tr>
 </table>
 
 - Open: `hopen` opens each project of a list as a Herdr workspace, with named panes for the agents, the tests, and a shell. A list is a `herdspace.toml` file or a VS Code workspace file.
 - Find: the command palette has every action in groups (`Cmd+Shift+P`). Quick open finds a file (`Cmd+P`), and the search finds text in the files.
-- Read: Neovim with a file tree, Markdown shown as it looks, and a reader mode with no warnings.
+- Read: `hopen --read` shows a Markdown file as it looks, with its images, a table of contents, and search. It is fast, because the terminal gets each image only once. Neovim has a file tree and a reader mode with no warnings.
 - Review: lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and Neovim side by side.
 - Watch the machine: the Docker and System groups of the palette show the containers, the disks, the memory, the CPU, and the ports, with colors for the state. Green is good, yellow is a warning, and red is a problem. Safe cleanups free the space of Docker, and keep the volumes and the containers.
 - Add tools: `herdspace add` adds lazydocker, btop, and ncdu, and the palette opens them in a popup.
@@ -154,6 +160,7 @@ Each command runs in a shell on the server. In Herdr, the palette and the keys a
 | `ff` | Find a file in the current folder, and open it. |
 | `fif TEXT` | Search in the files, and open a result at its line. |
 | `hopen --task test` | Run the task `test` of the current project. With no name, choose from a menu. See [Tasks](docs/hopen.md#tasks). |
+| `hopen --read FILE` | Read a Markdown file, rendered, with its images, a table of contents, and search. See [Read a Markdown file](docs/files.md#read-a-markdown-file). |
 | `hopen --ports` | Show the ports that your programs listen on, and their projects. |
 | `hopen --apply grid` | Split the current tab with a template. |
 | `herdspace update` | Update herdspace to the latest release. See [Update](#update). |
