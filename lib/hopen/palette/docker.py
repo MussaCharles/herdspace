@@ -22,6 +22,8 @@ def items(ctx):
     ctx.add("docker-disk", GROUP, "Show the disk use of Docker", "docker system df")
     ctx.add("docker-images", GROUP, "Show the images", "docker image ls")
     ctx.add("docker-volumes", GROUP, "Show the volumes", "docker volume ls")
+    ctx.add("docker-clean-cache", GROUP, "Clean the build cache (asks first)", "docker builder prune")
+    ctx.add("docker-clean-images", GROUP, "Remove the untagged images (asks first)", "docker image prune")
     if shutil.which("lazydocker"):
         ctx.add("docker-lazydocker", GROUP, "Open lazydocker, a terminal UI for Docker", "lazydocker")
 
@@ -60,4 +62,6 @@ ACTIONS = {
     "docker-images": view("Images", docker.IMAGES),
     "docker-volumes": view("Volumes", docker.VOLUMES),
     "docker-lazydocker": lazydocker,
+    "docker-clean-cache": lambda ctx, action: then_wait(docker.cleanup, "cache"),
+    "docker-clean-images": lambda ctx, action: then_wait(docker.cleanup, "images"),
 }

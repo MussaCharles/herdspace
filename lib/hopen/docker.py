@@ -103,5 +103,34 @@ def containers(folder):
     return found, ""
 
 
+# The cleanups. Each one removes only what no container uses, and never a
+# volume or a container. "docker system prune" is not here: it also removes
+# stopped containers, which can hold data.
+CLEANUPS = {
+    "cache": ("the build cache", ["builder", "prune", "--force"]),
+    "images": ("the untagged images (no running or stopped container uses them)", ["image", "prune", "--force"]),
+}
+
+
+def cleanup(kind, out=print, confirm=None):
+    """Show the disk use, ask, remove what KIND names, and show the disk use
+    again. With no yes, remove nothing."""
+    what, args = CLEANUPS[kind]
+    status = show("Disk use of Docker", DISK, out=out)
+    if status != 0:
+        return status
+    if not (confirm or ui.confirm)(f"Remove {what}?"):
+        out("  Nothing removed.")
+        return 0
+    status, text, errors = docker(args)
+    if status != 0:
+        out(explain(errors))
+        return status
+    freed = [line for line in text.split("\n") if line.startswith("Total reclaimed space")]
+    out("\n  " + (freed[-1] if freed else "Done."))
+    out("")
+    return show("Disk use of Docker now", DISK, out=out)
+
+
 def logs_args(name):
     return ["logs", "--tail", str(LOG_LINES), "--timestamps", name]
