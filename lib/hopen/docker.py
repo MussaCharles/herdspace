@@ -5,7 +5,7 @@ import os
 import shutil
 import subprocess
 
-from . import core
+from . import core, ui
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 LOG_LINES = 200
@@ -38,8 +38,9 @@ def compose_file(folder):
 
 def docker(args, cwd=None):
     """Run docker with ARGS, and return (status, output, errors)."""
-    done = core.run(["docker", *args], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                    errors="replace")
+    with ui.Spinner("Asking Docker"):
+        done = core.run(["docker", *args], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        errors="replace")
     return done.returncode, done.stdout or "", done.stderr or ""
 
 

@@ -206,3 +206,96 @@ def run_fzf_from(label, command, cwd, transform, *args):
     source.kill()
     source.wait()
     return out
+
+
+def read_key(fd):
+    """Read one key from the terminal FD, and return "enter", "esc", or "".
+    An arrow key also starts with Esc, so Esc counts only when no other byte
+    follows it at once."""
+    import select
+    import termios
+    import tty
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        while True:
+            byte = os.read(fd, 1)
+            if not byte:
+                return ""
+            if byte in (b"\r", b"\n"):
+                return "enter"
+            if byte == b"\x1b":
+                if not select.select([fd], [], [], 0.05)[0]:
+                    return "esc"
+                while select.select([fd], [], [], 0.05)[0]:
+                    os.read(fd, 16)
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+def wait_close_or_back():
+    """In a popup, wait for Enter (close) or Esc (back to the palette), and
+    return "close" or "back". With no terminal, read a line and close."""
+    print("\n  Enter closes. Esc goes back to the palette.", end="", flush=True)
+    try:
+        fd = os.open("/dev/tty", os.O_RDONLY)
+    except OSError:
+        try:
+            sys.stdin.readline()
+        except OSError:
+            pass
+        return "close"
+    try:
+        return "back" if read_key(fd) == "esc" else "close"
+    except Exception:
+        return "close"
+    finally:
+        os.close(fd)
+
+
+SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+
+
+class Spinner:
+    """Show a spinner on standard error while a slow step runs. It starts only
+    after DELAY seconds, so a fast step shows nothing, and it clears its line
+    before the result prints. With no terminal, it shows nothing."""
+
+    def __init__(self, text="Working", delay=0.3, stream=None):
+        import threading
+        self.text, self.delay = text, delay
+        self.stream = stream or sys.stderr
+        self.done = threading.Event()
+        self.thread = None
+        self.shown = False
+
+    def spin(self):
+        if self.done.wait(self.delay):
+            return
+        count = 0
+        while not self.done.is_set():
+            self.stream.write(f"\r  {SPINNER[count % len(SPINNER)]} {self.text}...")
+            self.stream.flush()
+            self.shown = True
+            count += 1
+            self.done.wait(0.1)
+
+    def __enter__(self):
+        import threading
+        try:
+            live = self.stream.isatty()
+        except (AttributeError, ValueError):
+            live = False
+        if live:
+            self.thread = threading.Thread(target=self.spin, daemon=True)
+            self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.done.set()
+        if self.thread:
+            self.thread.join()
+            if self.shown:
+                self.stream.write("\r\033[2K")
+                self.stream.flush()
+        return False

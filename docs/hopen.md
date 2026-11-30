@@ -175,7 +175,7 @@ The palette is the place to start an action. In Herdr, press `Cmd+Shift+P` on a 
 
 ![The command palette: every action in groups, with its key at the right](media/palette.png)
 
-Each action has a group and a name, as in VS Code, and the key or command for it at the right, with the direct key first, for example `Cmd+T, Alt+Space C`. On Linux, a `Cmd` key is `Ctrl+Shift`, except for quick open, which is `Alt+Space`, then `F`. Type to filter the list, and press Enter to run an action. Esc closes the palette. With no fzf, the palette shows a numbered menu with a heading for each group.
+Each action has a group and a name, as in VS Code, and the key or command for it at the right, with the direct key first, for example `Cmd+T, Alt+Space C`. On Linux, a `Cmd` key is `Ctrl+Shift`, except for quick open, which is `Alt+Space`, then `F`. Type to filter the list, and press Enter to run an action. Esc closes the palette. When an action shows a result in the popup, Enter closes the popup, and Esc goes back to the palette. A slow view shows a spinner until its result is ready. With no fzf, the palette shows a numbered menu with a heading for each group.
 
 The palette, quick open, and the search look like the popups of Herdr: the colors of the herdspace theme, and a rounded frame with a label. A theme of `herdspace theme` changes Herdr only. Each group of the palette has its own color, for example green for Projects and orange for Files. Quick open shows the folder of a file dim and the file name bright. To turn off the colors, set `NO_COLOR=1`. The colors are in one place at the top of the popup part of `bin/hopen`.
 
@@ -255,7 +255,7 @@ When `docker` is installed, the palette has a Docker group. Type `docker` to see
 | Show the volumes | `docker volume ls` |
 | Open lazydocker in a new tab. Only when `lazydocker` is installed. See [optional tools](setup.md#optional-tools). | `lazydocker` |
 
-The output is a table in the popup, and Enter closes it. If Docker does not answer, the action says how to start it.
+The output is a table in the popup. Enter closes it, and Esc goes back to the palette. If Docker does not answer, the action says how to start it.
 
 ### System
 

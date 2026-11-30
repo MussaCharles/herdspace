@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from . import core
+from . import core, ui
 
 TOP = 10
 
@@ -27,7 +27,8 @@ def has(program):
 
 def cmd(args):
     """Run ARGS, and return (status, output)."""
-    done = core.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    with ui.Spinner("Working"):
+        done = core.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     return done.returncode, done.stdout or ""
 
 
