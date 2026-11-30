@@ -14,11 +14,12 @@
 # they never touch a tool that you installed yourself.
 
 # The tools, and what each one does.
-OPTIONAL_TOOLS="lazydocker btop"
+OPTIONAL_TOOLS="lazydocker btop ncdu"
 
 tool_about() {
   case "$1" in
     lazydocker) printf 'A terminal UI for Docker: containers, logs, and stats. The palette opens it from the Docker group.' ;;
+    ncdu) printf 'An interactive view of disk use: folders and files from big to small. The palette opens it from the System group.' ;;
     btop) printf 'A live view of the CPU, memory, disks, network, and processes. The palette opens it from the System group.' ;;
   esac
 }

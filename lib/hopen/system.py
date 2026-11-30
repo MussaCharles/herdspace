@@ -391,6 +391,24 @@ def log_errors(out=print):
     return 0
 
 
+def whole_disk():
+    """The folder for the disk view: / on Linux. On macOS / is the sealed
+    system volume, and the files are on the Data volume."""
+    return "/System/Volumes/Data" if is_mac() else "/"
+
+
+def ncdu_command(folder, read_only=True):
+    """ncdu on FOLDER, on one disk, with more threads to count. READ_ONLY
+    turns off the delete key."""
+    import shlex
+    words = ["ncdu", "-x", f"-t{min(os.cpu_count() or 1, 8)}"]
+    if read_only:
+        words.append("-r")
+    if not is_mac():
+        words.append("--exclude-kernfs")
+    return " ".join(words + [shlex.quote(folder)])
+
+
 def gpu_watch_command():
     """The command that shows the GPU each second."""
     return "watch -n 1 nvidia-smi" if has("watch") else "nvidia-smi -l 1"

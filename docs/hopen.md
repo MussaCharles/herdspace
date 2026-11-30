@@ -254,12 +254,13 @@ When `docker` is installed, the palette has a Docker group. Type `docker` to see
 | Show the images | `docker image ls` |
 | Show the volumes | `docker volume ls` |
 | Clean the build cache. It shows the disk use, asks, and shows the space that it freed. | `docker builder prune` |
+| Clean all of the build cache that no build uses now. It frees more space, and the next builds take longer, because Docker builds their layers again. It asks first. | `docker builder prune --all` |
 | Remove the untagged images: the images with no name that no container uses. It asks first. | `docker image prune` |
 | Open lazydocker. Only when `lazydocker` is installed. See [optional tools](setup.md#optional-tools). | `lazydocker` |
 
 The output is a table in the popup. Enter closes it, and Esc goes back to the palette.
 
-The logs, lazydocker, btop, and the live GPU view run in the popup, so they change only the window where you opened the palette. When the program ends, for example with `q` or `Ctrl+C`, Enter closes the popup, and Esc goes back to the palette. To open one of them in a pane or a tab, press `Ctrl+V` (right), `Ctrl+S` (below), or `Ctrl+T` (new tab) in place of Enter. A new pane or tab can move the other windows of the same session too, because Herdr has one focus for all windows of a session. If Docker does not answer, the action says how to start it.
+The logs, lazydocker, btop, ncdu, and the live GPU view run in the popup, so they change only the window where you opened the palette. When the program ends, for example with `q` or `Ctrl+C`, Enter closes the popup, and Esc goes back to the palette. To open one of them in a pane or a tab, press `Ctrl+V` (right), `Ctrl+S` (below), or `Ctrl+T` (new tab) in place of Enter. A new pane or tab can move the other windows of the same session too, because Herdr has one focus for all windows of a session. If Docker does not answer, the action says how to start it.
 
 ### System
 
@@ -281,6 +282,8 @@ The System group shows the state of the machine. Type `system`, `disk`, `memory`
 | Show the system and kernel version | `/etc/os-release`, `uname` | `sw_vers`, `uname` |
 | Show the failed services. Only with systemd. | `systemctl --failed` | - |
 | Show the recent errors of the system log, since the last start. Only with systemd. | `journalctl -p err -b` | - |
+| Explore the disk use with ncdu, read-only: here, your home folder, or the whole disk. Only when `ncdu` is installed. See [optional tools](setup.md#optional-tools). | `ncdu -x -r` | `ncdu -x -r`, with the Data volume for the whole disk |
+| Free space here with ncdu. In ncdu, `d` deletes the chosen file or folder after a question. | `ncdu -x` | `ncdu -x` |
 | Open btop, a live view of the machine. Only when `btop` is installed. See [optional tools](setup.md#optional-tools). | `btop` | `btop` |
 
 The memory view is one summary on both systems: the total, the used memory, the cached files, the used swap, and the free part.

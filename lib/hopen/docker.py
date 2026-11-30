@@ -108,6 +108,8 @@ def containers(folder):
 # stopped containers, which can hold data.
 CLEANUPS = {
     "cache": ("the build cache", ["builder", "prune", "--force"]),
+    "cache-all": ("all of the build cache that no build uses now (the next builds take longer)",
+                  ["builder", "prune", "--all", "--force"]),
     "images": ("the untagged images (no running or stopped container uses them)", ["image", "prune", "--force"]),
 }
 

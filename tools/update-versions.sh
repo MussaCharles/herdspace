@@ -93,6 +93,31 @@ for name, repo, patterns in TOOLS:
         lines.append("\t".join([name, release["tag_name"].lstrip("v"), arch,
                                 match[0]["browser_download_url"], match[0]["digest"][7:]]))
 
+# ncdu is not on GitHub. Its static Linux files are on the download page of
+# its author, each with a PGP signature. When a newer version shows, this takes
+# its checksums. Before the commit, check each file with its .asc signature and
+# the key of the author (fingerprint 7446 0D32 B808 10EB A9AF A2E9 6239 4C69
+# 8C27 39FA): gpg --verify ncdu-<version>-linux-<arch>.tar.gz.asc
+import hashlib
+NCDU = "https://dev.yorhel.nl/download"
+NCDU_ARCH = {"x86_64": "x86_64", "aarch64": "aarch64"}
+
+def version_key(text):
+    return tuple(int(part) for part in text.split("."))
+
+page = urllib.request.urlopen(NCDU, timeout=30).read().decode("utf-8", "replace")
+found = sorted(set(re.findall(r"ncdu-(2\.\d+(?:\.\d+)?)-linux-x86_64\.tar\.gz", page)), key=version_key)
+old = pinned_lines.get("ncdu")
+if not found:
+    raise SystemExit("No static ncdu 2 file on the download page.")
+if old and version_key(old[0].split("\t")[1]) >= version_key(found[-1]):
+    lines.extend(old)
+else:
+    for arch, name in NCDU_ARCH.items():
+        url = f"{NCDU}/ncdu-{found[-1]}-linux-{name}.tar.gz"
+        digest = hashlib.sha256(urllib.request.urlopen(url, timeout=60).read()).hexdigest()
+        lines.append("\t".join(["ncdu", found[-1], arch, url, digest]))
+
 with open("versions.tsv", "w", encoding="utf-8") as handle:
     handle.write("\n".join(lines) + "\n")
 

@@ -42,10 +42,15 @@ class CleanupTest(unittest.TestCase):
         _, calls = self.run_cleanup("images", True)
         self.assertEqual(calls[1], ["image", "prune", "--force"])
 
+    def test_all_of_the_build_cache(self):
+        _, calls = self.run_cleanup("cache-all", True)
+        self.assertEqual(calls[1], ["builder", "prune", "--all", "--force"])
+
     def test_no_cleanup_touches_volumes_or_containers(self):
-        for _, args in docker.CLEANUPS.values():
-            self.assertNotIn("--all", args)
-            self.assertNotIn("-a", args)
+        for kind, (_, args) in docker.CLEANUPS.items():
+            if args[0] != "builder":
+                self.assertNotIn("--all", args)
+                self.assertNotIn("-a", args)
             self.assertNotIn("--volumes", args)
             self.assertNotIn(args[0], ("system", "volume", "container"))
 
@@ -122,3 +127,22 @@ class ViewsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NcduTest(unittest.TestCase):
+    def test_explore_is_read_only_on_one_disk(self):
+        with mock.patch.object(system, "is_mac", lambda: False), mock.patch.object(system.os, "cpu_count", lambda: 16):
+            self.assertEqual(system.ncdu_command("/home/me"), "ncdu -x -t8 -r --exclude-kernfs /home/me")
+            self.assertEqual(system.ncdu_command("/srv/a b", read_only=False), "ncdu -x -t8 --exclude-kernfs '/srv/a b'")
+
+    def test_mac_explores_the_data_volume(self):
+        with mock.patch.object(system, "is_mac", lambda: True), mock.patch.object(system.os, "cpu_count", lambda: 4):
+            self.assertEqual(system.whole_disk(), "/System/Volumes/Data")
+            self.assertEqual(system.ncdu_command("/x"), "ncdu -x -t4 -r /x")
+
+    def test_ncdu_rows_only_when_installed(self):
+        rows = ViewsTest.rows(self, {"ncdu"}, mac=False)
+        self.assertEqual(rows["system-ncdu-here"], "ncdu -x -r .")
+        self.assertIn("system-ncdu-free", rows)
+        self.assertNotIn("system-ncdu-here", ViewsTest.rows(self, set(), mac=False))
+        self.assertTrue(set(rows) <= set(system_group.ACTIONS))
