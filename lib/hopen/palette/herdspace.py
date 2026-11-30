@@ -13,6 +13,7 @@ from . import then_wait
 TOOLS = {
     "lazydocker": "A terminal UI for Docker: containers, logs, and stats.",
     "btop": "A live view of the CPU, memory, disks, network, and processes.",
+    "ncdu": "An interactive view of disk use: folders and files from big to small.",
 }
 
 
@@ -52,7 +53,7 @@ def items(ctx):
         ctx.add("hs-theme", "herdspace", "Change the Herdr theme", f"now {look.theme(ctx.home)}")
         ctx.add("hs-color", "herdspace", "Change the Herdr accent color", f"now {look.color_name(look.accent(ctx.home))}")
         if any(not shutil.which(name) for name in TOOLS):
-            ctx.add("hs-add", "herdspace", "Add a tool: lazydocker or btop", "herdspace add")
+            ctx.add("hs-add", "herdspace", "Add a tool: lazydocker, btop, or ncdu", "herdspace add")
         if added_tools(ctx.home):
             ctx.add("hs-remove", "herdspace", "Remove a tool that herdspace added", "herdspace remove")
 

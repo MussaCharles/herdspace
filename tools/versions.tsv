@@ -16,6 +16,8 @@ lazydocker	0.25.2	x86_64	https://github.com/jesseduffield/lazydocker/releases/do
 lazydocker	0.25.2	aarch64	https://github.com/jesseduffield/lazydocker/releases/download/v0.25.2/lazydocker_0.25.2_Linux_arm64.tar.gz	005c38b685aaa557e7d646d83a3dadb5024340eeed8c6a2e1949eee6f530de23
 btop	1.4.8	x86_64	https://github.com/aristocratos/btop/releases/download/v1.4.8/btop-x86_64-unknown-linux-musl.tar.gz	af589cf82cc9ea9c29ce050b9239a13bef2d1492256d476156e1054a42ce89ad
 btop	1.4.8	aarch64	https://github.com/aristocratos/btop/releases/download/v1.4.8/btop-aarch64-unknown-linux-musl.tar.gz	95328e26ab08f42033af26628e2d169206a5a420f35669ce17459ef85114c14c
+ncdu	2.9.1	x86_64	https://dev.yorhel.nl/download/ncdu-2.9.1-linux-x86_64.tar.gz	0c6c84b3f763c33baa051c8327f0e736f46f33a8cc061bb951d24517a8c5d73e
+ncdu	2.9.1	aarch64	https://dev.yorhel.nl/download/ncdu-2.9.1-linux-aarch64.tar.gz	5bf4a37e8b5e1ecc6863475dc800c6a0d73b9cd1452e37d744edd3df0b58dac0
 ghostty-trixie	1.4.0-0-ppa2	x86_64	https://github.com/mkasberg/ghostty-ubuntu/releases/download/1.4.0-0-ppa2/ghostty_1.4.0-0.ppa2_amd64_trixie.deb	82cae2f554a6a666ac9a79095f32d1e9f100a000aa4ba5d45cfea22e1e16c2b6
 ghostty-trixie	1.4.0-0-ppa2	aarch64	https://github.com/mkasberg/ghostty-ubuntu/releases/download/1.4.0-0-ppa2/ghostty_1.4.0-0.ppa2_arm64_trixie.deb	ceaf126fb1714427e910dddb2a5bc4062128415092da7b0a50cd7610d04e8ec3
 ghostty-forky	1.4.0-0-ppa2	x86_64	https://github.com/mkasberg/ghostty-ubuntu/releases/download/1.4.0-0-ppa2/ghostty_1.4.0-0.ppa2_amd64_forky.deb	9c6bc8ec8e18ffe599538d08e41e9e1eb8227bc2044ea0cb1dfb238a7f375450

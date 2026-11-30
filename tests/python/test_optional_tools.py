@@ -45,7 +45,7 @@ class OptionalToolsPaletteTest(unittest.TestCase):
         rows = herdspace_rows(self.home, {"herdspace"})
         self.assertEqual(rows["hs-add"], "herdspace add")
         self.assertNotIn("hs-remove", rows)
-        self.assertNotIn("hs-add", herdspace_rows(self.home, {"herdspace", "lazydocker", "btop"}))
+        self.assertNotIn("hs-add", herdspace_rows(self.home, {"herdspace", "lazydocker", "btop", "ncdu"}))
 
     def test_remove_shows_only_for_a_tool_that_herdspace_added(self):
         self.write_tools("btop\nsomething-else\n")

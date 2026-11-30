@@ -97,7 +97,7 @@ On a server, `herdspace prefix KEY` changes the prefix key of Herdr, for example
 
 ## Optional tools
 
-On a server, `herdspace add` lists the optional tools: lazydocker, a terminal UI for Docker, and btop, a live view of the machine. `herdspace add NAME` adds one, and `herdspace remove NAME` removes one that herdspace added. Add a tool only when the person asks for it. A tool that the person installed is theirs: herdspace does not change it. `herdspace update` keeps the added tools current.
+On a server, `herdspace add` lists the optional tools: lazydocker, a terminal UI for Docker, btop, a live view of the machine, and ncdu, an interactive view of disk use. `herdspace add NAME` adds one, and `herdspace remove NAME` removes one that herdspace added. Add a tool only when the person asks for it. A tool that the person installed is theirs: herdspace does not change it. `herdspace update` keeps the added tools current.
 
 ## Rules
 

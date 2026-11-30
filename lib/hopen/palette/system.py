@@ -28,6 +28,12 @@ def items(ctx):
         ctx.add("system-failed", GROUP, "Show the failed services", "systemctl --failed")
     if not mac and system.has("journalctl"):
         ctx.add("system-errors", GROUP, "Show the recent errors of the system log", "journalctl -p err -b")
+    if system.has("ncdu"):
+        ctx.add("system-ncdu-here", GROUP, "Explore the disk use here, with ncdu (read-only)", "ncdu -x -r .")
+        ctx.add("system-ncdu-home", GROUP, "Explore the disk use of your home folder, with ncdu (read-only)", "ncdu -x -r ~")
+        ctx.add("system-ncdu-disk", GROUP, "Explore the disk use of the whole disk, with ncdu (read-only)",
+                f"ncdu -x -r {system.whole_disk()}")
+        ctx.add("system-ncdu-free", GROUP, "Free space here with ncdu: d deletes, after a question", "ncdu -x .")
     if system.has("btop"):
         ctx.add("system-btop", GROUP, "Open btop, a live view of the machine", "btop")
 
@@ -48,6 +54,10 @@ ACTIONS = {
     "system-uptime": lambda ctx, action: then_wait(system.uptime),
     "system-gpu": lambda ctx, action: then_wait(system.gpu),
     "system-btop": btop,
+    "system-ncdu-here": lambda ctx, action: run_tool(ctx, "ncdu", system.ncdu_command(ctx.dir)),
+    "system-ncdu-home": lambda ctx, action: run_tool(ctx, "ncdu", system.ncdu_command(ctx.home)),
+    "system-ncdu-disk": lambda ctx, action: run_tool(ctx, "ncdu", system.ncdu_command(system.whole_disk())),
+    "system-ncdu-free": lambda ctx, action: run_tool(ctx, "ncdu", system.ncdu_command(ctx.dir, read_only=False)),
     "system-gpu-watch": gpu_watch,
     "system-folders": lambda ctx, action: then_wait(system.largest_folders, ctx.dir),
     "system-files": lambda ctx, action: then_wait(system.largest_files, ctx.dir),

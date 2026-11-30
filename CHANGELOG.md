@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- ncdu is a third optional tool: `herdspace add ncdu`. The System group of the palette explores the disk use with it, read-only, in the current folder, your home folder, or the whole disk, from big to small. "Free space here" opens ncdu with its delete key, which asks before each delete. On Linux, ncdu 2.9.1 is pinned with a checksum.
+
 ### Fixed
 
 - The palette runs the logs of a container, lazydocker, btop, and the live GPU view in its popup, so that they change only the window where the palette opened. Before, a new tab moved each window of the same session, because Herdr has one focus for all of them. `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` still open them in a pane or a tab.

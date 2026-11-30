@@ -245,12 +245,13 @@ The scripts do not install the agent programs. Install them first, or run the se
 
 ## Optional tools
 
-The server setup can add two tools that help you follow what changes on the machine:
+The server setup can add three tools that help you follow what changes on the machine:
 
 | Tool | What it shows | In the command palette |
 |------|---------------|------------------------|
 | [lazydocker](https://github.com/jesseduffield/lazydocker) | A terminal UI for Docker: containers, logs, and stats | "Open lazydocker", in the Docker group |
 | [btop](https://github.com/aristocratos/btop) | A live view of the CPU, memory, disks, network, and processes | "Open btop", in the System group |
+| [ncdu](https://dev.yorhel.nl/ncdu) | An interactive view of disk use: folders and files from big to small | "Explore the disk use" (here, your home folder, or the whole disk) and "Free space here", in the System group |
 
 The first server setup at a terminal asks about each tool that is not installed. The default answer is no. With `--yes`, or with no terminal, the setup asks nothing and adds nothing. It asks only one time.
 
@@ -264,7 +265,7 @@ herdspace remove lazydocker
 
 The palette has the same actions in the herdspace group: "Add a tool" and "Remove a tool that herdspace added".
 
-On a Mac, the tools come from Homebrew. On Linux, they come from their release pages to `~/.local/bin`, with a pinned version and a checksum, as the other tools do. `herdspace update` keeps each added tool at the pinned version.
+On a Mac, the tools come from Homebrew. On Linux, they come from their release pages to `~/.local/bin`, with a pinned version and a checksum, as the other tools do. ncdu comes from the download page of its author, and its pin was made from files with a good PGP signature of the author. `herdspace update` keeps each added tool at the pinned version.
 
 herdspace changes only the tools that it added. If you installed a tool yourself, `herdspace add` and `herdspace remove` leave it, and the palette uses it. `herdspace uninstall` removes the tools that herdspace added.
 
