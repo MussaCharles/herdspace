@@ -78,6 +78,13 @@ class RenderTest(unittest.TestCase):
     def test_html_is_text(self):
         self.assertEqual(plain("<p>Press <kbd>q</kbd> to quit.<br>Then go.</p>\n"), ["Press q to quit.", "Then go."])
 
+    def test_a_file_cannot_send_terminal_codes(self):
+        page = markdown.render("Text \x1b]52;c;eA==\x07 and &#27;[2J &#x9b;31m ![a&#27;b](x.png)\n", 60)
+        for line in page.lines:
+            self.assertNotIn("\x07", line)
+            self.assertNotIn("\x9b", line)
+            self.assertEqual(markdown.CODES.sub("", line).count("\x1b"), 0)
+
     def test_wide_characters_count_two_cells(self):
         self.assertEqual(markdown.width_of("日本"), 4)
         self.assertEqual(markdown.width_of("é"), 1)

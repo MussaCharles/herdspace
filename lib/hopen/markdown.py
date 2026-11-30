@@ -20,6 +20,14 @@ from . import ui
 RESET = "\033[0m"
 BOLD, ITALIC, UNDERLINE, STRIKE = "\033[1m", "\033[3m", "\033[4m", "\033[9m"
 CODES = re.compile(r"\033\[[0-9;:]*m")
+# The control characters of a file, also as an entity such as &#27;. The
+# renderer removes them, so that a file cannot send its own terminal codes.
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def unescape(text):
+    """TEXT with its HTML entities decoded and no control characters."""
+    return CONTROL.sub("", html.unescape(text))
 
 PURPLE, PINK, CYAN, GREEN = "#bd93f9", "#ff79c6", "#8be9fd", "#50fa7b"
 YELLOW, ORANGE, FG, DIM = "#f1fa8c", "#ffb86c", "#f8f8f2", "#6272a4"
@@ -98,7 +106,7 @@ ATTR = re.compile(r'(\w+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|(\S+))')
 
 
 def attrs(tag):
-    return {m.group(1).lower(): html.unescape(m.group(2) or m.group(3) or m.group(4) or "") for m in ATTR.finditer(tag)}
+    return {m.group(1).lower(): unescape(m.group(2) or m.group(3) or m.group(4) or "") for m in ATTR.finditer(tag)}
 
 
 def inline(text, style=""):
@@ -109,7 +117,7 @@ def inline(text, style=""):
     tag_style = []
     for m in INLINE.finditer(text):
         if m.start() > pos:
-            pieces.append((html.unescape(text[pos:m.start()]), style + "".join(tag_style)))
+            pieces.append((unescape(text[pos:m.start()]), style + "".join(tag_style)))
         pos = m.end()
         here = style + "".join(tag_style)
         if m.group("code"):
@@ -158,7 +166,7 @@ def inline(text, style=""):
         elif m.group("escaped"):
             pieces.append((m.group("escaped"), here))
     if pos < len(text):
-        pieces.append((html.unescape(text[pos:]), style + "".join(tag_style)))
+        pieces.append((unescape(text[pos:]), style + "".join(tag_style)))
     return pieces
 
 
@@ -278,7 +286,7 @@ class Renderer:
         return text.replace("\r\n", "\n").replace("\t", "    ").split("\n")
 
     def render(self, text):
-        lines = self.lines_of(text)
+        lines = self.lines_of(CONTROL.sub("", text.replace("\r\n", "\n").replace("\t", "    ")))
         if lines and lines[0].strip() == "---":
             end = next((i for i in range(1, len(lines)) if lines[i].strip() in ("---", "...")), None)
             if end:
@@ -650,7 +658,7 @@ class Renderer:
         _, src, alt, px_width = info
         path = ""
         if src and not re.match(r"^[a-z]+:", src, re.I):
-            path = os.path.normpath(os.path.join(self.folder, html.unescape(src).split("#")[0].split("?")[0]))
+            path = os.path.normpath(os.path.join(self.folder, unescape(src).split("#")[0].split("?")[0]))
         box = self.image_box(path, width, px_width) if path and os.path.isfile(path) else None
         indent = width_of(pad)
         if box:

@@ -153,7 +153,7 @@ class Reader:
     def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1):
         self.path, self.home = path, home
         self.folder = os.path.dirname(os.path.abspath(path))
-        self.name = os.path.basename(path)
+        self.name = markdown.CONTROL.sub("", os.path.basename(path))
         self.fd_in, self.fd_out = fd_in, fd_out
         self.image_mode = image_mode
         self.show_images = False
