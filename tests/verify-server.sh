@@ -363,6 +363,14 @@ contains "$(cd "$work/hb-pal" && HERDR_ACTIVE_PANE_ID="$pal_pane" hopen --palett
 in_pal 'read-md\r1\r' >/dev/null
 for _ in $(seq 1 20); do case "$(tabs_in "$pal_ws")" in *NOTES.md*) break ;; esac; sleep 0.25; done
 contains "$(tabs_in "$pal_ws")" 'NOTES.md' 'read-md opens the Markdown file in a new tab'
+# The tab runs the reader of hopen: the heading, rendered, and the status line.
+notes_tab="$(herdr tab list --workspace "$pal_ws" | python3 -c 'import json,sys; print(next((t["tab_id"] for t in json.load(sys.stdin)["result"]["tabs"] if t["label"] == "NOTES.md"), ""))')"
+notes_pane="$(herdr pane list | python3 -c 'import json,sys; print(next((p["pane_id"] for p in json.load(sys.stdin)["result"]["panes"] if p["tab_id"] == sys.argv[1]), ""))' "$notes_tab")"
+for _ in $(seq 1 40); do herdr pane read "$notes_pane" 2>/dev/null | grep -q 'q: quit' && break; sleep 0.25; done
+notes_screen="$(herdr pane read "$notes_pane" 2>/dev/null)"
+contains "$notes_screen" 'Notes' 'the reader shows the Markdown file'
+lacks "$notes_screen" '# Notes' 'the reader renders the heading'
+contains "$notes_screen" 'q: quit' 'the reader shows its keys'
 # Quick open, like Cmd+P in VS Code. From a shell at its prompt, the file opens
 # in that pane, and Ctrl+Q gives the shell back. From a busy pane, Neovim opens
 # in a split with the focus, the next file opens in the same Neovim, and Ctrl+Q

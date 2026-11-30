@@ -276,6 +276,8 @@ tests/capture-media.sh
 
 The GIF files play 3 times faster than the recording. To change the speed, set `SPEED`, for example `SPEED=2`.
 
+`tests/shot-reader.sh` takes screenshots of `hopen --read` in a Herdr pane in real Ghostty: the README with its grid of images, a guide with the contents, and a search. They show whether the images pass through Herdr. The files go to `tests/.work/shots`.
+
 ## Before a release
 
 Run every test above. All tests must pass. `tests/run-upgrade.sh` proves that an update from an older release asks about no file that the person did not change.
