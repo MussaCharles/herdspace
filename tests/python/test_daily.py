@@ -42,10 +42,15 @@ class CleanupTest(unittest.TestCase):
         _, calls = self.run_cleanup("images", True)
         self.assertEqual(calls[1], ["image", "prune", "--force"])
 
+    def test_all_of_the_build_cache(self):
+        _, calls = self.run_cleanup("cache-all", True)
+        self.assertEqual(calls[1], ["builder", "prune", "--all", "--force"])
+
     def test_no_cleanup_touches_volumes_or_containers(self):
-        for _, args in docker.CLEANUPS.values():
-            self.assertNotIn("--all", args)
-            self.assertNotIn("-a", args)
+        for kind, (_, args) in docker.CLEANUPS.items():
+            if args[0] != "builder":
+                self.assertNotIn("--all", args)
+                self.assertNotIn("-a", args)
             self.assertNotIn("--volumes", args)
             self.assertNotIn(args[0], ("system", "volume", "container"))
 

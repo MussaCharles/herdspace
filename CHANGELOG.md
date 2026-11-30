@@ -7,6 +7,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 ### Added
 
 - ncdu is a third optional tool: `herdspace add ncdu`. The System group of the palette explores the disk use with it, read-only, in the current folder, your home folder, or the whole disk, from big to small. "Free space here" opens ncdu with its delete key, which asks before each delete. On Linux, ncdu 2.9.1 is pinned with a checksum.
+- Docker: "Clean all of the build cache" runs `docker builder prune --all`, after a question. It frees more space than the build cache cleanup, and the next builds take longer. It removes no image, container, or volume.
 
 ### Fixed
 

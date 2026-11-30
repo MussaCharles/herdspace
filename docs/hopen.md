@@ -254,6 +254,7 @@ When `docker` is installed, the palette has a Docker group. Type `docker` to see
 | Show the images | `docker image ls` |
 | Show the volumes | `docker volume ls` |
 | Clean the build cache. It shows the disk use, asks, and shows the space that it freed. | `docker builder prune` |
+| Clean all of the build cache that no build uses now. It frees more space, and the next builds take longer, because Docker builds their layers again. It asks first. | `docker builder prune --all` |
 | Remove the untagged images: the images with no name that no container uses. It asks first. | `docker image prune` |
 | Open lazydocker. Only when `lazydocker` is installed. See [optional tools](setup.md#optional-tools). | `lazydocker` |
 
