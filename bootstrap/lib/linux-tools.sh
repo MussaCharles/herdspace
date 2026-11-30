@@ -167,7 +167,15 @@ install_release_tool() {
   tmp="$(mktemp -d)"
   file="${tmp}/$(basename "$url")"
   info "Downloading ${name} ${version}."
-  curl -fsSL --retry 2 --connect-timeout 15 -o "$file" "$url"
+  # GitHub can answer a download with an odd error code for a short time, for
+  # example 618, and curl --retry does not retry such a code. Try 4 times.
+  local attempt
+  for attempt in 1 2 3 4; do
+    curl -fsSL --connect-timeout 15 -o "$file" "$url" && break
+    [ "$attempt" -lt 4 ] || die "Could not download ${url}."
+    warn "The download of ${name} failed. Trying again in $((attempt * 5)) seconds."
+    sleep $((attempt * 5))
+  done
   printf '%s  %s\n' "$sha" "$file" | sha256sum -c --status - || die "The checksum of ${name} does not match."
   mkdir -p "${HOME}/.local/bin"
   case "$name" in

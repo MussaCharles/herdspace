@@ -14,6 +14,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
+- The setup and `herdspace add` try a download 4 times. Before, a short error of GitHub, such as the code 618, stopped the setup, because `curl --retry` does not retry such a code.
 - The layout guide says how the swap keys of the panes work: the focus moves with the pane, each swap needs the prefix again, and a swap at the edge does nothing. A new test presses the swap keys in a real Herdr client, in the legacy keys and in the kitty keyboard protocol.
 
 ## [0.23.1] - 2026-11-30
