@@ -9,10 +9,20 @@ cd "$(dirname "$0")/.."
 TAG="0.0.0-verify-test"
 REPO="example/herdspace"
 work="$(mktemp -d)"
-trap 'rm -rf "$work" "dist/${TAG}" "dist/${TAG}.notes.md"' EXIT
+trap 'rm -rf "$work" "dist/${TAG}" "dist/${TAG}.notes.md" lib/hopen/__pycache__/stray-verify-test.pyc; rmdir lib/hopen/__pycache__ 2>/dev/null || true' EXIT
 pass=0
 
+# A local run of Python leaves __pycache__ in lib/hopen. The release must
+# hold only the files that git tracks.
+mkdir -p lib/hopen/__pycache__
+: >lib/hopen/__pycache__/stray-verify-test.pyc
 tools/release.sh "$TAG" --repo "$REPO" >/dev/null 2>&1
+if tar -tzf "dist/${TAG}/hopen-${TAG}.tar.gz" | grep -q __pycache__; then
+  echo "FAIL the hopen archive holds __pycache__"
+  exit 1
+fi
+echo "PASS the hopen archive has no untracked file"
+pass=$((pass + 1))
 
 fresh() {
   rm -rf "${work}/release"

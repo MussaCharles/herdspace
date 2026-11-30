@@ -105,7 +105,12 @@ out="dist/${TAG}"
 stage="${out}/hopen-${TAG}"
 rm -rf "$out"
 mkdir -p "${stage}/templates" "${stage}/lib"
-cp -R lib/hopen "${stage}/lib/"
+# Only the files that git tracks: a local run of Python can leave __pycache__
+# folders in lib/hopen, and they must not go into the release.
+git ls-files lib/hopen | while IFS= read -r file; do
+  mkdir -p "${stage}/$(dirname "$file")"
+  cp -p "$file" "${stage}/${file}"
+done
 sed "s|^HOPEN_VERSION=.*|HOPEN_VERSION=\"${TAG}\"|" bin/hopen >"${stage}/hopen"
 chmod 755 "${stage}/hopen"
 cp config/templates/*.layout "${stage}/templates/"
