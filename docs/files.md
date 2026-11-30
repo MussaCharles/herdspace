@@ -58,14 +58,35 @@ In a Python project, Neovim uses the `.venv` or `venv` folder of the project, so
 
 ### Markdown
 
-Neovim renders a Markdown file in the editor: headings with an icon in place of `###`, tables, code blocks, and checkboxes. The line with the cursor shows the raw text, so that you can edit it. To read a Markdown file, open the palette and choose "Files: Read a Markdown file, rendered". Press `Ctrl+V` instead of Enter to open it on the right of an agent.
+Neovim renders a Markdown file in the editor: headings with an icon in place of `###`, tables, code blocks, and checkboxes. The line with the cursor shows the raw text, so that you can edit it. Neovim does not show images, because images made Neovim slow to open and to scroll a Markdown file.
 
 | Action | Keys |
 |--------|------|
 | Show the raw text, or render again | `Space`, `u`, `m` |
 | Preview in a browser (on the machine that runs Neovim) | `Space`, `c`, `p` |
 
-Neovim does not show images. Images in a terminal made Neovim slow to open and to scroll a Markdown file.
+### Read a Markdown file
+
+`hopen --read FILE` shows a Markdown file, rendered, in the terminal. It shows the images of the file, and a table of contents on the left when the terminal is wide. It is a viewer and never changes the file. When the file changes, for example while an agent writes it, the reader shows the new text. The palette action "Files: Read a Markdown file, rendered" opens it in a new tab. Press `Ctrl+V` instead of Enter to open it on the right of an agent.
+
+| Action | Keys |
+|--------|------|
+| Scroll a line | `j`, `k`, the arrow keys, or the mouse wheel |
+| Scroll a page, or half a page | `Space` and `b`, or `d` and `u` |
+| Go to the top, or the end | `g`, `G` |
+| Go to the next, or the previous heading | `]`, `[` |
+| Search, and go to the next or the previous result | `/`, then `n` or `N`. `Esc` clears the search. |
+| Show or hide the contents | `t` |
+| Go to the contents, choose a heading, and go there | `Tab`, then `j` and `k`, then `Enter` |
+| Open the file in the editor | `e` |
+| Show the keys | `?` |
+| Quit | `q` |
+
+The images use the Kitty graphics protocol. Ghostty and Kitty support it, and Herdr passes it on to Ghostty. The reader sends each image to the terminal once. After that, the image moves like text when you scroll, so the scroll stays fast. PNG files go as they are. For a JPEG, GIF, or WebP file, the reader makes a PNG copy with `sips` on macOS, or ImageMagick (`magick`) on Linux. Without them, and for an image on the web, the reader shows the name of the image. To read with no images, run `hopen --read FILE --no-images`.
+
+![The reader: the README of herdspace with its contents on the left and its images in a grid](media/reader.png)
+
+When the output is a pipe or a file, `hopen --read FILE` prints the rendered text with no pager.
 
 ## References
 

@@ -104,6 +104,7 @@ hopen .
 | `hopen --find` | Choose a file of the current folder with fzf, and open it in the editor. The shell command `ff` does the same. |
 | `hopen --grep TEXT` | Search the files of the current folder for TEXT, choose a result, and open the file at that line. The shell command `fif TEXT` does the same. |
 | `--with-ignored FOLDER` | With `--find`, `--quick-open`, or `--grep`: search only FOLDER, with the files that `.gitignore` names. Repeat it for more folders. See [Search the ignored files](files.md#search-the-ignored-files). |
+| `hopen --read FILE` | Read a Markdown file, rendered, with its images and a table of contents. See [Read a Markdown file](files.md#read-a-markdown-file). |
 | `hopen --ports` | Show each TCP port that your programs listen on, with the program and its project, like the Ports view of VS Code. |
 | `hopen --palette` | Choose an action from a menu, like the command palette of VS Code. In Herdr, `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Linux) opens it. See [The command palette](#the-command-palette). |
 | `hopen --version` | Show the installed release. |

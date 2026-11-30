@@ -22,7 +22,7 @@ def items(ctx):
         ctx.add("ignored", "Files", "Choose folders, and search them with the ignored files", "hopen --with-ignored")
     if shutil.which("nvim") or os.environ.get("EDITOR"):
         ctx.add("edit", "Files", "Open this folder in the editor", "nvim .")
-        ctx.add("read-md", "Files", "Read a Markdown file, rendered", "nvim -R FILE.md")
+        ctx.add("read-md", "Files", "Read a Markdown file, rendered", "hopen --read FILE.md")
 
 
 def stop(status):
@@ -100,7 +100,7 @@ def read_md(ctx, action):
     if not pick:
         stop(0)
     panes.run_at(ctx.place, "tab", os.path.basename(pick), ctx.dir,
-                 f"{editor.editor_command(ctx.home)} -R {shlex.quote(pick)}")
+                 f"{shlex.quote(ctx.self_path)} --read {shlex.quote(pick)}")
 
 
 ACTIONS = {

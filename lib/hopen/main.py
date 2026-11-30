@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-from . import completion, convert, core, lists, palette, ports, prefix, quickopen, search, sessions, tasks, templates, ui
+from . import completion, convert, core, lists, palette, ports, prefix, quickopen, reader, search, sessions, tasks, templates, ui
 
 USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] [--trust]
        hopen            (in a terminal: choose a list from a menu)
@@ -28,6 +28,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --grep TEXT
        hopen --find | --quick-open | --grep TEXT --with-ignored FOLDER...
        hopen --ports
+       hopen --read FILE [--no-images]
        hopen --palette
        hopen --version"""
 
@@ -42,7 +43,8 @@ class Options:
     def __init__(self):
         self.session = self.list_file = self.template = self.apply = self.shell = self.complete = ""
         self.action, self.attach, self.trust, self.print_only = "one", True, False, False
-        self.task = self.grep = ""
+        self.task = self.grep = self.read = ""
+        self.images = "auto"
         self.search_in = []
 
 
@@ -86,6 +88,14 @@ def parse(argv, version):
             if not args:
                 usage_error()
             o.action, o.grep = "grep", args.pop(0)
+        elif arg == "--read":
+            if not args:
+                usage_error()
+            o.action, o.read = "read", args.pop(0)
+        elif arg == "--no-images":
+            o.images = "off"
+        elif arg == "--images":
+            o.images = "on"
         elif arg == "--with-ignored":
             if not args:
                 usage_error()
@@ -215,6 +225,8 @@ def main(version, self_path, argv):
         return tasks.run_task(o.task, home, run.state_dir, o.trust)
     if action == "ports":
         return ports.print_ports(home)
+    if action == "read":
+        return reader.read(o.read, home, o.images)
     if action == "palette":
         return palette.palette(self_path, home, o.print_only)
     if action == "find":
