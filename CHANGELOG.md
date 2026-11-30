@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-11-30
+
 ### Changed
 
 - The README shows a grid of 16 screenshots, with the Docker and System groups, lazydocker, btop, and ncdu. The guides show the new screenshots, and the cheat sheet names the views of Docker and of the machine.
@@ -438,7 +440,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.23.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.23.1...HEAD
+[0.23.1]: https://github.com/MussaCharles/herdspace/compare/0.23.0...0.23.1
 [0.23.0]: https://github.com/MussaCharles/herdspace/compare/0.22.1...0.23.0
 [0.22.1]: https://github.com/MussaCharles/herdspace/compare/0.22.0...0.22.1
 [0.22.0]: https://github.com/MussaCharles/herdspace/compare/0.21.0...0.22.0
