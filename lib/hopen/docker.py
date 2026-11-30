@@ -5,7 +5,7 @@ import os
 import shutil
 import subprocess
 
-from . import core, ui
+from . import core, paint, ui
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 LOG_LINES = 200
@@ -19,6 +19,40 @@ VOLUMES = ["volume", "ls", "--format", "table {{.Name}}\t{{.Driver}}"]
 
 NO_DAEMON = ("  Docker does not answer. Start Docker (on a Mac, Docker Desktop or OrbStack;"
              " on Linux, sudo systemctl start docker), and try again.")
+
+
+def status_look(text):
+    """The color of the state of a container: green when it runs, yellow when
+    it restarts, pauses, or starts, red when it is unhealthy or exited with an
+    error, and dim when it stopped with no error or was only created."""
+    low = text.lower()
+    if "unhealthy" in low or low.startswith("dead") or (low.startswith("exited") and not low.startswith("exited (0)")):
+        return paint.bad(text)
+    if low.startswith(("restarting", "paused")) or "health: starting" in low:
+        return paint.warn(text)
+    if low.startswith("up") or low.startswith("running"):
+        return paint.good(text)
+    return paint.dim(text)
+
+
+def image_look(text):
+    """An image with no name, such as <none>:<none>, is dim."""
+    return paint.dim(text) if text.startswith("<none>") else paint.name(text)
+
+
+def reclaim_look(text):
+    """Space that a cleanup can free is yellow, and none is dim."""
+    return paint.dim(text) if text.startswith("0B") or text.endswith("(0%)") else paint.warn(text)
+
+
+# The colors of each column of the docker tables.
+LOOKS = {
+    tuple(PS): {"NAMES": paint.name, "IMAGE": paint.dim, "STATUS": status_look},
+    tuple(COMPOSE_PS): {"SERVICE": paint.name, "NAME": paint.dim, "STATUS": status_look},
+    tuple(DISK): {"TYPE": paint.name, "RECLAIMABLE": reclaim_look},
+    tuple(IMAGES): {"REPOSITORY:TAG": image_look, "CREATED": paint.dim},
+    tuple(VOLUMES): {"VOLUME NAME": paint.name, "DRIVER": paint.dim},
+}
 
 
 def available():
@@ -47,22 +81,23 @@ def docker(args, cwd=None):
 def explain(errors):
     """The message for a failed docker command."""
     if "daemon" in errors.lower() or "connect" in errors.lower():
-        return NO_DAEMON
-    return "  " + (errors.strip() or "docker failed.")
+        return paint.warn(NO_DAEMON)
+    return "  " + paint.bad(errors.strip() or "docker failed.")
 
 
 def show(title, args, cwd=None, out=print):
     """Print TITLE, then the output of docker ARGS, or a clear message."""
     status, text, errors = docker(args, cwd)
-    out(f"  {title}\n")
+    out(f"  {paint.title(title)}\n")
     if status != 0:
         out(explain(errors))
         return status
     body = text.rstrip("\n")
     lines = body.split("\n")
     if len(lines) <= 1:
-        out("  None.")
+        out(paint.none())
         return 0
+    lines = paint.table(lines, LOOKS.get(tuple(args), {}))
     out("\n".join("  " + line for line in lines))
     return 0
 
@@ -70,7 +105,7 @@ def show(title, args, cwd=None, out=print):
 def networks_table(out=print):
     """Each network with its driver and the containers in it."""
     status, text, errors = docker(["network", "ls", "--format", "{{.Name}}\t{{.Driver}}"])
-    out("  Networks and their containers\n")
+    out(f"  {paint.title('Networks and their containers')}\n")
     if status != 0:
         out(explain(errors))
         return status
@@ -83,9 +118,10 @@ def networks_table(out=print):
         rows.append((name, driver, ", ".join(sorted(members.split())) or "-"))
     width = max([len("NETWORK")] + [len(r[0]) for r in rows])
     driver_width = max([len("DRIVER")] + [len(r[1]) for r in rows])
-    out(f"  {'NETWORK':<{width}}  {'DRIVER':<{driver_width}}  CONTAINERS")
+    out("  " + paint.head(f"{'NETWORK':<{width}}  {'DRIVER':<{driver_width}}  CONTAINERS"))
     for name, driver, members in rows:
-        out(f"  {name:<{width}}  {driver:<{driver_width}}  {members}")
+        shown = paint.dim(members) if members == "-" else members
+        out(f"  {paint.name(f'{name:<{width}}')}  {paint.dim(f'{driver:<{driver_width}}')}  {shown}")
     return 0
 
 
@@ -122,14 +158,14 @@ def cleanup(kind, out=print, confirm=None):
     if status != 0:
         return status
     if not (confirm or ui.confirm)(f"Remove {what}?"):
-        out("  Nothing removed.")
+        out("  " + paint.dim("Nothing removed."))
         return 0
     status, text, errors = docker(args)
     if status != 0:
         out(explain(errors))
         return status
     freed = [line for line in text.split("\n") if line.startswith("Total reclaimed space")]
-    out("\n  " + (freed[-1] if freed else "Done."))
+    out("\n  " + paint.good(freed[-1] if freed else "Done."))
     out("")
     return show("Disk use of Docker now", DISK, out=out)
 

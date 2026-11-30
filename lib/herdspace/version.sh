@@ -5,14 +5,14 @@
 cmd_version() {
   local have latest
   have="$(installed)"
-  printf 'herdspace %s\n' "$have"
+  printf '%s %s\n' "$(hs_paint title herdspace)" "$(hs_paint name "$have")"
   latest="$(latest_now)"
   if [ -z "$latest" ]; then
-    printf 'The latest release: unknown. GitHub did not answer.\n'
+    printf 'The latest release: %s\n' "$(hs_paint dim 'unknown. GitHub did not answer.')"
   elif newer "$latest" "$have"; then
-    printf 'The latest release: %s. Run: herdspace update\n' "$latest"
+    printf 'The latest release: %s. Run: %s\n' "$(hs_paint warn "$latest")" "$(hs_paint name 'herdspace update')"
   else
-    printf 'The latest release: %s. This is the latest version.\n' "$latest"
+    printf 'The latest release: %s. %s\n' "$(hs_paint name "$latest")" "$(hs_paint good 'This is the latest version.')"
   fi
 }
 

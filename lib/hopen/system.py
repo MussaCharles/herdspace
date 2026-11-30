@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from . import core, ui
+from . import core, paint, ui
 
 TOP = 10
 
@@ -67,12 +67,29 @@ def mac_disk_rows(text):
     return "\n".join(keep)
 
 
+def disk_look(text):
+    """The header bold, the use in green, yellow (80%), or red (90%), and the
+    mount point in cyan."""
+    lines = text.rstrip("\n").split("\n")
+    if not lines or not paint.on():
+        return text
+
+    def row(line):
+        found = re.match(r"^(.*?\s)(\d+)%(\s+)(\S.*)$", line)
+        if not found:
+            return line
+        lead, use, gap, mount = found.groups()
+        return lead + paint.level(use + "%", int(use), 80, 90) + gap + paint.name(mount)
+
+    return "\n".join([paint.head(lines[0])] + [row(line) for line in lines[1:]])
+
+
 def disk(out=print):
     status, text = cmd(disk_args())
-    out("  Disks\n")
+    out(f"  {paint.title('Disks')}\n")
     if is_mac():
         text = mac_disk_rows(text)
-    out(indent(text))
+    out(indent(disk_look(text)))
     return status
 
 
@@ -100,10 +117,15 @@ def mac_memory(vm_stat, memsize, swap, pressure):
         ("Used", f"{human(used)}  (apps {human(app)}, wired {human(wired)}, compressed {human(compressed)})"),
         ("Cached files", human(cached)),
         ("Swap used", human(float(swap_used[1]) * 1024 * 1024) if swap_used else "-"),
-        ("Free (pressure)", f"{free_pct[1]}%" if free_pct else "-"),
+        ("Free (pressure)", paint.free_level(f"{free_pct[1]}%", int(free_pct[1])) if free_pct else "-"),
     ]
+    return label_rows(rows)
+
+
+def label_rows(rows):
+    """Rows of a label and a value, with the labels dim and in one column."""
     width = max(len(name) for name, _ in rows)
-    return "\n".join(f"{name:<{width}}  {value}" for name, value in rows)
+    return "\n".join(f"{paint.dim(f'{name:<{width}}')}  {value}" for name, value in rows)
 
 
 def read_meminfo():
@@ -131,14 +153,13 @@ def linux_memory(meminfo):
         ("Used", human(total - available)),
         ("Cached files", human(cached)),
         ("Swap used", human(swap)),
-        ("Available", f"{human(available)}  ({available * 100 // total}%)"),
+        ("Available", paint.free_level(f"{human(available)}  ({available * 100 // total}%)", available * 100 // total)),
     ]
-    width = max(len(name) for name, _ in rows)
-    return "\n".join(f"{name:<{width}}  {value}" for name, value in rows)
+    return label_rows(rows)
 
 
 def memory(out=print):
-    out("  Memory\n")
+    out(f"  {paint.title('Memory')}\n")
     if is_mac():
         text = mac_memory(cmd(["vm_stat"])[1], cmd(["sysctl", "-n", "hw.memsize"])[1],
                           cmd(["sysctl", "-n", "vm.swapusage"])[1], cmd(["memory_pressure", "-Q"])[1])
@@ -146,7 +167,7 @@ def memory(out=print):
     else:
         text, status = linux_memory(read_meminfo()), 0
     out(indent(text))
-    out("\n  Top processes by memory\n")
+    out(f"\n  {paint.title('Top processes by memory')}\n")
     out(indent(top_processes("mem")))
     return status
 
@@ -171,24 +192,27 @@ def top_processes(by):
     for line in lines[1:TOP + 1]:
         parts = line.split(None, 3)
         if len(parts) == 4:
-            parts[3] = os.path.basename(parts[3])
-            line = f"{parts[0]:>6} {parts[1]:>5} {parts[2]:>5} {parts[3]}"
+            pid, cpu_use, mem_use, program = parts[0], parts[1], parts[2], os.path.basename(parts[3])
+            line = (f"{paint.dim(f'{pid:>6}')} {paint.level(f'{cpu_use:>5}', paint.number(cpu_use), 50, 90, calm=True)} "
+                    f"{paint.level(f'{mem_use:>5}', paint.number(mem_use), 20, 50, calm=True)} {paint.name(program)}")
         rows.append(line)
     if rows:
-        rows[0] = f"{'PID':>6} {'%CPU':>5} {'%MEM':>5} COMMAND"
+        rows[0] = paint.head(f"{'PID':>6} {'%CPU':>5} {'%MEM':>5} COMMAND")
     return "\n".join(rows)
 
 
 def load():
     """The load of the last 1, 5, and 15 minutes, and the number of CPUs."""
     one, five, fifteen = os.getloadavg()
-    return f"Load  {one:.2f} {five:.2f} {fifteen:.2f}  (1, 5, 15 minutes) on {os.cpu_count()} CPUs"
+    cpus = os.cpu_count() or 1
+    shown = " ".join(paint.level(f"{value:.2f}", value / cpus, 0.7, 1.0) for value in (one, five, fifteen))
+    return f"{paint.dim('Load')}  {shown}  {paint.dim('(1, 5, 15 minutes)')} on {cpus} CPUs"
 
 
 def cpu(out=print):
-    out("  CPU\n")
+    out(f"  {paint.title('CPU')}\n")
     out("  " + load())
-    out("\n  Top processes by CPU\n")
+    out(f"\n  {paint.title('Top processes by CPU')}\n")
     out(indent(top_processes("cpu")))
     return 0
 
@@ -197,9 +221,14 @@ def cpu(out=print):
 
 def users(out=print):
     status, text = cmd(["who"])
-    out("  Logged-in users\n")
-    out(indent(text) if text.strip() else "  None.")
+    out(f"  {paint.title('Logged-in users')}\n")
+    out(indent(first_word(text, paint.name)) if text.strip() else paint.none())
     return status
+
+
+def first_word(text, look):
+    """TEXT with the first word of each line colored by LOOK."""
+    return "\n".join(re.sub(r"^(\S+)", lambda m: look(m.group(1)), line) for line in text.rstrip("\n").split("\n"))
 
 
 def boot_time():
@@ -223,14 +252,14 @@ def duration(seconds):
 
 
 def uptime(out=print, now=None):
-    out("  Uptime\n")
+    out(f"  {paint.title('Uptime')}\n")
     start = boot_time()
     if start is None:
-        out("  Unknown.")
+        out("  " + paint.dim("Unknown."))
         return 1
     now = time.time() if now is None else now
-    out(f"  Up for {duration(now - start)}.")
-    out(f"  Started on {time.strftime('%Y-%m-%d %H:%M', time.localtime(start))}.")
+    out(f"  Up for {paint.strong(duration(now - start))}.")
+    out(f"  Started on {paint.dim(time.strftime('%Y-%m-%d %H:%M', time.localtime(start)))}.")
     out("  " + load())
     return 0
 
@@ -239,7 +268,7 @@ def uptime(out=print, now=None):
 
 def gpu(out=print):
     status, text = cmd(["nvidia-smi"])
-    out("  GPU\n")
+    out(f"  {paint.title('GPU')}\n")
     out(indent(text))
     return status
 
@@ -257,18 +286,26 @@ def quiet(args):
     return done.returncode, done.stdout or ""
 
 
+def size_look(text, size):
+    """A size of 1G or more in orange, of 100M or more in yellow."""
+    if size >= 1024 ** 3:
+        return paint.color(text, paint.ORANGE)
+    return paint.warn(text) if size >= 100 * 1024 ** 2 else text
+
+
 def size_rows(pairs, folder):
     """The rows of a size table: the size, then the path inside FOLDER."""
     rows = []
     for size, path in pairs:
         name = os.path.relpath(path, folder)
-        rows.append(f"{human(size):>8}  {name if name != '.' else '(all of it)'}")
+        shown = paint.dim("(all of it)") if name == "." else paint.path(name)
+        rows.append(f"{size_look(f'{human(size):>8}', size)}  {shown}")
     return "\n".join(rows)
 
 
 def largest_folders(folder, out=print):
     """The folders of FOLDER, from big to small, on the same disk."""
-    out(f"  The largest folders of {folder}\n")
+    out(f"  {paint.title(f'The largest folders of {folder}')}\n")
     _, text = quiet(["du", "-k", "-x", "-d", "1", folder])
     pairs = []
     for line in text.split("\n"):
@@ -276,7 +313,7 @@ def largest_folders(folder, out=print):
         if size.isdigit() and path:
             pairs.append((int(size) * 1024, path))
     pairs.sort(reverse=True)
-    out(indent(size_rows(pairs[:TOP_SIZES + 1], folder)) if pairs else "  None.")
+    out(indent(size_rows(pairs[:TOP_SIZES + 1], folder)) if pairs else paint.none())
     return 0
 
 
@@ -312,10 +349,10 @@ def _same_device(path, device):
 def largest_files(folder, out=print):
     """The largest files under FOLDER."""
     import heapq
-    out(f"  The largest files under {folder}\n")
+    out(f"  {paint.title(f'The largest files under {folder}')}\n")
     with ui.Spinner("Counting"):
         top = heapq.nlargest(TOP_SIZES, walk_sizes(folder))
-    out(indent(size_rows(top, folder)) if top else "  None.")
+    out(indent(size_rows(top, folder)) if top else paint.none())
     return 0
 
 
@@ -331,25 +368,43 @@ def mac_addresses(ifconfig):
             continue
         words = line.split()
         if len(words) >= 2 and words[0] in ("inet", "inet6") and name != "lo0" and not words[1].startswith("fe80"):
-            rows.append(f"{name:<10} {words[1]}")
+            rows.append(f"{paint.name(f'{name:<10}')} {words[1]}")
     return "\n".join(rows)
 
 
+def link_look(text):
+    """The output of ip -brief address: the interface in cyan, and its state in
+    green (UP), red (DOWN), or dim."""
+    def row(line):
+        found = re.match(r"^(\S+)(\s+)(\S+)(.*)$", line)
+        if not found:
+            return line
+        name, gap, state, rest = found.groups()
+        shown = paint.good(state) if state == "UP" else paint.bad(state) if state == "DOWN" else paint.dim(state)
+        return paint.name(name) + gap + shown + rest
+    return "\n".join(row(line) for line in text.rstrip("\n").split("\n"))
+
+
 def addresses(out=print):
-    out("  IP addresses\n")
+    out(f"  {paint.title('IP addresses')}\n")
     if is_mac():
         text = mac_addresses(cmd(["ifconfig"])[1])
     else:
         _, text = cmd(["ip", "-brief", "address"])
-    out(indent(text) if text.strip() else "  None.")
+        text = link_look(text)
+    out(indent(text) if text.strip() else paint.none())
     return 0
 
 
 def logins(out=print):
-    out("  The recent logins\n")
+    out(f"  {paint.title('The recent logins')}\n")
     _, text = cmd(["last", "-n", "10"])
     text = "\n".join(line for line in text.split("\n") if line.strip() and not line.startswith("wtmp begins"))
-    out(indent(text) if text else "  None.")
+    if text and paint.on():
+        text = first_word(text, paint.name)
+        text = text.replace("still logged in", paint.good("still logged in"))
+        text = re.sub(r"\b(crash|down)\b", lambda m: paint.bad(m.group(1)), text)
+    out(indent(text) if text else paint.none())
     return 0
 
 
@@ -369,25 +424,35 @@ def os_name():
 
 
 def version(out=print):
-    out("  The system\n")
+    out(f"  {paint.title('The system')}\n")
     _, kernel = cmd(["uname", "-srm"])
-    out(f"  System  {os_name()}")
-    out(f"  Kernel  {kernel.strip()}")
-    out(f"  Host    {os.uname().nodename}")
+    out("  " + label_rows([("System", os_name()), ("Kernel", kernel.strip()), ("Host", os.uname().nodename)]).replace("\n", "\n  "))
     return 0
 
 
 def failed_services(out=print):
-    out("  The failed services\n")
+    out(f"  {paint.title('The failed services')}\n")
     _, text = cmd(["systemctl", "--failed", "--no-pager", "--plain", "--no-legend"])
-    out(indent(text) if text.strip() else "  None.")
+    out(indent(first_word(text, paint.bad)) if text.strip() else paint.none(clear=True))
     return 0
 
 
+def journal_look(text):
+    """journalctl lines: the time and the host dim, the unit in cyan, and the
+    message in red."""
+    def row(line):
+        found = re.match(r"^(\S+ +\S+ \S+ \S+ )([^:\s]+:)(.*)$", line)
+        if not found:
+            return line
+        stamp, unit, message = found.groups()
+        return paint.dim(stamp) + paint.name(unit) + paint.bad(message)
+    return "\n".join(row(line) for line in text.rstrip("\n").split("\n"))
+
+
 def log_errors(out=print):
-    out("  The errors of the system log since the last start (the last 50)\n")
+    out(f"  {paint.title('The errors of the system log since the last start (the last 50)')}\n")
     _, text = cmd(["journalctl", "-p", "err", "-b", "-n", "50", "--no-pager", "-q"])
-    out(indent(text) if text.strip() else "  None.")
+    out(indent(journal_look(text)) if text.strip() else paint.none(clear=True))
     return 0
 
 

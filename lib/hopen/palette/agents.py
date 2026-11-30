@@ -4,7 +4,7 @@ import re
 import shutil
 import sys
 
-from .. import core, panes, ui
+from .. import core, paint, panes, ui
 from . import then_wait
 
 ORDER = {"blocked": 0, "done": 1, "working": 2, "idle": 3}
@@ -26,10 +26,18 @@ def integrations():
     return out
 
 
+def state_look(state):
+    """An integration that is current is green, one that is missing is dim,
+    and any other state, such as an old version, is yellow."""
+    if state.startswith(("current", "installed")):
+        return paint.good(state)
+    return paint.dim(state) if state.startswith("not installed") else paint.warn(state)
+
+
 def show_integrations():
-    print("  The Herdr integration of each agent program:\n")
+    print(f"  {paint.title('The Herdr integration of each agent program')}\n")
     for name, state in integrations():
-        print("  %-18s %s" % (name, state))
+        print(f"  {paint.name('%-18s' % name)} {state_look(state)}")
     print("\n  An agent needs its integration only for the state and the resume of\n"
           "  its conversation. See the agents page of the herdspace docs.")
 

@@ -177,7 +177,21 @@ The palette is the place to start an action. In Herdr, press `Cmd+Shift+P` on a 
 
 Each action has a group and a name, as in VS Code, and the key or command for it at the right, with the direct key first, for example `Cmd+T, Alt+Space C`. On Linux, a `Cmd` key is `Ctrl+Shift`, except for quick open, which is `Alt+Space`, then `F`. Type to filter the list, and press Enter to run an action. Esc closes the palette. When an action shows a result in the popup, Enter closes the popup, and Esc goes back to the palette. A slow view shows a spinner until its result is ready. With no fzf, the palette shows a numbered menu with a heading for each group.
 
-The palette, quick open, and the search look like the popups of Herdr: the colors of the herdspace theme, and a rounded frame with a label. A theme of `herdspace theme` changes Herdr only. Each group of the palette has its own color, for example green for Projects and orange for Files. Quick open shows the folder of a file dim and the file name bright. To turn off the colors, set `NO_COLOR=1`. The colors are in one place at the top of the popup part of `bin/hopen`.
+The palette, quick open, and the search look like the popups of Herdr: the colors of the herdspace theme, and a rounded frame with a label. A theme of `herdspace theme` changes Herdr only. Each group of the palette has its own color, for example green for Projects and orange for Files. Quick open shows the folder of a file dim and the file name bright. To turn off the colors, set `NO_COLOR=1`. The colors of the menus are at the top of `lib/hopen/ui.py`.
+
+The results of the palette use color for meaning, so that you see the state at once:
+
+| Color | Meaning | Examples |
+| --- | --- | --- |
+| Purple, bold | The title of a view | Disks, Containers |
+| Dim, bold | The header of a table | `NAMES`, `PID` |
+| Cyan | A name | A container, a mount point, a program, a network |
+| Green | Good | A running or healthy container, a disk under 80%, no failed service |
+| Yellow | A warning | A disk from 80%, a restarting container, space that a cleanup can free |
+| Red | Bad | A disk from 90%, an unhealthy container, an exit with an error, a failed service |
+| Dim | Secondary text | A folder, a time, an image with no name |
+
+In a list of processes, only a high CPU or memory use has a color. The colors are in `lib/hopen/paint.py`. A result has no color with `NO_COLOR=1`, or when its output goes to a file or a pipe. Full-screen tools, such as btop, lazydocker, and ncdu, keep their own colors.
 
 ### Quick open
 

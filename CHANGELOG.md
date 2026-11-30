@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- The results of the palette use color for meaning: titles in purple, names in cyan, good states in green, warnings in yellow, problems in red, and secondary text dim. For example: the use of a disk, the state of a container, the load, the available memory, failed services, the errors of the system log, the ports, and `herdspace add` and `herdspace --version`. The tables keep their widths. With `NO_COLOR=1`, or when the output goes to a file or a pipe, the results have no color.
+
 ## [0.22.1] - 2026-11-30
 
 ### Fixed
