@@ -6,7 +6,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
-- An update asks about a tool that is new since the last setup, such as ncdu. Before, the setup asked about the optional tools only one time, so an update from 0.20.0 or 0.21.0 did not offer ncdu.
+- Each update to a new version asks about the optional tools that are not installed, such as the new ncdu. The default answer is no, and a second setup of the same version asks nothing. Before, the setup asked only one time, so an update from 0.20.0 or 0.21.0 did not offer ncdu.
 - The palette opens an ncdu older than 2.5, such as ncdu 1.18 of Debian 12. Before, it stopped with `Unknown option '-t'`. The setup, `herdspace add`, and "Add a tool" in the palette now offer a new ncdu in `~/.local/bin` for you only, and the old ncdu stays.
 
 ## [0.22.0] - 2026-11-30

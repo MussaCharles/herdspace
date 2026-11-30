@@ -219,41 +219,41 @@ tools_keep_current() {
   return "$rc"
 }
 
-# tools_offer asks once for each tool that is not installed. The default is no.
-# The file tools-asked lists the tools that the setup asked about, so that an
-# update asks about a new tool. An empty file comes from 0.20.0 and 0.21.0,
-# which asked about lazydocker and btop.
-# With no terminal, it adds nothing.
+# tools_offer VERSION asks about each tool that is not installed, or that is
+# too old, one time for each new version of herdspace. The default is no.
+# tools-asked holds the version of the last questions, so a second setup of
+# the same version asks nothing. A setup from the repository has no version,
+# and asks one time. With no terminal, it asks nothing and adds nothing.
 tools_offer() {
-  local name answer asked new=""
+  local version="${1:-}" name answer asked new=""
+  case "$version" in "" | @*@) version="repository" ;; esac
   asked="$(tools_state)/tools-asked"
-  if [ -f "$asked" ] && [ ! -s "$asked" ]; then
-    printf 'lazydocker\nbtop\n' >"$asked"
-  fi
+  [ "$(head -n 1 "$asked" 2>/dev/null)" != "$version" ] || return 0
   for name in $OPTIONAL_TOOLS; do
-    [ -f "$asked" ] && grep -qx "$name" "$asked" && continue
+    tool_present "$name" && ! tool_old "$name" && continue
     new="${new:+${new} }${name}"
   done
-  [ -n "$new" ] || return 0
+  if [ -z "$new" ]; then
+    mkdir -p "$(tools_state)"
+    printf '%s\n' "$version" >"$asked"
+    return 0
+  fi
   if [ "${ASSUME_YES:-0}" = "1" ] || [ ! -t 0 ]; then
     printf '  Optional tools: %s. Add one later with: herdspace add NAME\n' "${new// /, }"
     return 0
   fi
-  mkdir -p "$(tools_state)"
   for name in $new; do
+    printf '  %s: %s\n' "$name" "$(tool_about "$name")"
     if tool_old "$name"; then
-      printf '  %s: %s\n' "$name" "$(tool_about "$name")"
       printf '  %s %s is installed, but the palette needs %s or newer.\n' "$name" "$(tool_version "$name")" "$(tool_floor "$name")"
       printf '  Add a new %s to ~/.local/bin, for you only? The old one stays. [y/N] ' "$name"
-      IFS= read -r answer || answer=""
-      case "$answer" in y | Y | yes | Yes) tool_install "$name" || true ;; esac
-    elif ! tool_present "$name"; then
-      printf '  %s: %s\n' "$name" "$(tool_about "$name")"
+    else
       printf '  Add %s? [y/N] ' "$name"
-      IFS= read -r answer || answer=""
-      case "$answer" in y | Y | yes | Yes) tool_install "$name" || true ;; esac
     fi
-    printf '%s\n' "$name" >>"$asked"
+    IFS= read -r answer || answer=""
+    case "$answer" in y | Y | yes | Yes) tool_install "$name" || true ;; esac
   done
-  printf '  Add or remove a tool later with: herdspace add, herdspace remove\n'
+  mkdir -p "$(tools_state)"
+  printf '%s\n' "$version" >"$asked"
+  printf '  The setup asks again after the next update. Add or remove a tool now with: herdspace add, herdspace remove\n'
 }

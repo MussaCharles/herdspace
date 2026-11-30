@@ -106,16 +106,21 @@ out="$(STATE="$STATE" bash -c 'source "$1/lib/herdspace/tools.sh"; tools_offer' 
 contains "$out" 'Add one later with: herdspace add NAME' 'with no terminal the setup only names the tools'
 [ ! -e "$STATE/tools-asked" ] && [ ! -e "$HOME/.local/bin/btop" ] && pass 'with no terminal the setup adds nothing' || fail 'with no terminal the setup adds nothing'
 
-# An update asks about a tool that is new since the last setup. The empty
-# tools-asked of 0.20.0 and 0.21.0 means that the setup asked about lazydocker
-# and btop. pty_run.py gives the setup a terminal.
-offer() { python3 "$ROOT/tests/pty_run.py" 6 "$1" env STATE="$STATE" PATH="$PATH" bash -c 'source "$1/lib/herdspace/tools.sh"; tools_offer' _ "$ROOT" 2>&1; }
+# Each new version of herdspace asks again about each tool that is missing.
+# A second setup of the same version asks nothing. The empty tools-asked of
+# 0.20.0 and 0.21.0 counts as no version. pty_run.py gives the setup a terminal.
+offer() { python3 "$ROOT/tests/pty_run.py" 6 "$2" env STATE="$STATE" PATH="$PATH" bash -c 'source "$1/lib/herdspace/tools.sh"; tools_offer "$2"' _ "$ROOT" "$1" 2>&1; }
 : >"$STATE/tools-asked"
-out="$(offer 'n\r')"
-contains "$out" 'Add ncdu? [y/N]' 'an update asks about the new tool'
-lacks "$out" 'Add btop?' 'an update does not ask again about a tool that it asked about'
-[ "$(cat "$STATE/tools-asked")" = "$(printf 'lazydocker\nbtop\nncdu')" ] && pass 'the setup records the tools that it asked about' || fail "the setup records the tools that it asked about: $(cat "$STATE/tools-asked")"
-[ -z "$(offer 'n\r')" ] && pass 'the next setup asks nothing' || fail 'the next setup asks nothing'
+out="$(offer 0.22.1 'n\rn\r')"
+contains "$out" 'Add btop? [y/N]' 'an update asks again about a missing tool'
+contains "$out" 'Add ncdu? [y/N]' 'an update asks about a new tool'
+lacks "$out" 'Add lazydocker?' 'an update does not ask about a tool that is added'
+contains "$out" 'The setup asks again after the next update.' 'the setup says when it asks again'
+[ "$(cat "$STATE/tools-asked")" = 0.22.1 ] && pass 'the setup records the version' || fail "the setup records the version: $(cat "$STATE/tools-asked")"
+[ -z "$(offer 0.22.1 'n\r')" ] && pass 'a second setup of the same version asks nothing' || fail 'a second setup of the same version asks nothing'
+contains "$(offer 0.23.0 'n\rn\r')" 'Add ncdu? [y/N]' 'the next version asks again'
+contains "$(offer '@VERSION@' 'n\rn\r')" 'Add ncdu? [y/N]' 'a setup from the repository asks'
+[ -z "$(offer '@VERSION@' 'n\r')" ] && pass 'a setup from the repository asks one time' || fail 'a setup from the repository asks one time'
 
 # An ncdu older than 2.5 is not good enough for the palette: herdspace add puts
 # a new one in ~/.local/bin for this user, and the old one stays.
@@ -123,8 +128,7 @@ mkdir -p "$tmp/sys"
 printf '#!/bin/sh\necho ncdu 1.18\n' >"$tmp/sys/ncdu"
 chmod 755 "$tmp/sys/ncdu"
 contains "$(PATH="$tmp/sys:$PATH" hs add)" '1.18 is installed, older than 2.5. herdspace add ncdu adds a new one for you' 'the list shows an old ncdu'
-grep -v ncdu "$STATE/tools-asked" >"$tmp/asked" && cp "$tmp/asked" "$STATE/tools-asked"
-out="$(PATH="$tmp/sys:$PATH" offer 'n\r')"
+out="$(PATH="$tmp/sys:$PATH" offer 0.24.0 'n\rn\r')"
 contains "$out" 'ncdu 1.18 is installed, but the palette needs 2.5 or newer.' 'the setup names the old ncdu'
 contains "$out" 'Add a new ncdu to ~/.local/bin, for you only? The old one stays. [y/N]' 'the setup offers a new ncdu for this user'
 out="$(PATH="$HOME/.local/bin:$tmp/sys:$PATH" hs add ncdu)"
