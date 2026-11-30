@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-30
+
 ### Fixed
 
 - The palette runs the logs of a container, lazydocker, btop, and the live GPU view in its popup, so that they change only the window where the palette opened. Before, a new tab moved each window of the same session, because Herdr has one focus for all of them. `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` still open them in a pane or a tab.
@@ -404,7 +406,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.20.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.21.0...HEAD
+[0.21.0]: https://github.com/MussaCharles/herdspace/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/MussaCharles/herdspace/compare/0.19.1...0.20.0
 [0.19.1]: https://github.com/MussaCharles/herdspace/compare/0.19.0...0.19.1
 [0.19.0]: https://github.com/MussaCharles/herdspace/compare/0.18.0...0.19.0
