@@ -214,9 +214,7 @@ def main(version, self_path, argv):
     if action == "task":
         return tasks.run_task(o.task, home, run.state_dir, o.trust)
     if action == "ports":
-        for line in ports.show_ports(ports.project_folders(home)):
-            print(line)
-        return 0
+        return ports.print_ports(home)
     if action == "palette":
         return palette.palette(self_path, home, o.print_only)
     if action == "find":

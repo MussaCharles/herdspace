@@ -255,6 +255,10 @@ The server setup can add three tools that help you follow what changes on the ma
 
 A server setup at a terminal asks about each tool that is not installed. The default answer is no. With `--yes`, or with no terminal, the setup asks nothing and adds nothing. It asks again after each update to a new version, so you learn about a new tool. A second setup of the same version asks nothing.
 
+| lazydocker | btop | ncdu |
+|:----:|:----:|:----:|
+| ![lazydocker in the popup of the palette](media/lazydocker.png) | ![btop in the popup of the palette](media/btop.png) | ![ncdu in the popup of the palette, read-only](media/ncdu.png) |
+
 To see the tools, and to add or remove one later, run:
 
 ```bash

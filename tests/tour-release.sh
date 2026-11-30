@@ -87,7 +87,7 @@ port=$((20000 + RANDOM % 20000))
 (cd ~/code/web && exec python3 -m http.server "$port" --bind 127.0.0.1 >/dev/null 2>&1) & sp=$!
 sleep 2
 p="$(hopen --ports 2>&1)"
-has "$(grep "^$port " <<<"$p")" 'work/web' 'hopen --ports shows the port and its project'
+has "$(grep -E "^ *$port " <<<"$p")" 'work/web' 'hopen --ports shows the port and its project'
 
 # Palette
 pal="$(cd ~/code/api && $PTY 6 'ports\r' env TERM=dumb hopen --palette 2>&1)"

@@ -36,4 +36,4 @@ The colors of the list are red, orange, yellow, green, teal, cyan, blue, purple,
 
 Each choice is in a file of `~/.config/herdspace/`: `theme` and `accent`. The setup writes the saved choices into `~/.config/herdr/config.toml`, so an update of herdspace keeps them and asks no question about the file. The [prefix key](keyboard-shortcuts.md#the-prefix-key) works the same way. `herdspace uninstall` removes the files.
 
-The popups of `hopen`, such as the palette and quick open, keep the herdspace colors with each theme.
+The popups of `hopen`, such as the palette and quick open, keep the herdspace colors with each theme. The results of the palette, such as the disk use or the state of a container, use color for meaning: green is good, yellow is a warning, and red is a problem. See [Colors of the results](hopen.md#colors-of-the-results).

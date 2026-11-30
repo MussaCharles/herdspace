@@ -10,13 +10,39 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
 
 ## What you get
 
-| Open | Find |
-|:----:|:----:|
-| ![The grid template: two agents, tests, and a shell](docs/media/template-grid.png) | ![The command palette: every action in groups, with its key](docs/media/palette.png) |
-| `hopen` opens each project of a list as a Herdr workspace, with named panes for the agents, the tests, and a shell. A list is a `herdspace.toml` file or a VS Code workspace file. | The command palette has every action in groups (`Cmd+Shift+P`). Quick open finds a file (`Cmd+P`), and the search finds text in the files. |
-| Read | Review |
-| ![Neovim with a file tree and a file preview](docs/media/neovim.png) | ![The review template: lazygit and Neovim](docs/media/template-review.png) |
-| Neovim with a file tree, Markdown and images shown as they look, and a reader mode with no warnings. | lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and Neovim side by side. |
+<table>
+  <tr>
+    <td align="center" width="25%"><a href="docs/media/template-code.png"><img src="docs/media/template-code.png" alt="The code template: Neovim, an agent, and lazygit"></a><br><sub>The code template: Neovim, an agent, and lazygit</sub></td>
+    <td align="center" width="25%"><a href="docs/media/palette.png"><img src="docs/media/palette.png" alt="The command palette: every action in groups"></a><br><sub>The command palette: every action in groups</sub></td>
+    <td align="center" width="25%"><a href="docs/media/quick-open.png"><img src="docs/media/quick-open.png" alt="Quick open: find a file, with a preview"></a><br><sub>Quick open: find a file, with a preview</sub></td>
+    <td align="center" width="25%"><a href="docs/media/search.png"><img src="docs/media/search.png" alt="Search the text of the files"></a><br><sub>Search the text of the files</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="docs/media/neovim.png"><img src="docs/media/neovim.png" alt="Neovim with a file tree and a preview"></a><br><sub>Neovim with a file tree and a preview</sub></td>
+    <td align="center" width="25%"><a href="docs/media/lazygit.png"><img src="docs/media/lazygit.png" alt="lazygit with delta: what an agent changed"></a><br><sub>lazygit with delta: what an agent changed</sub></td>
+    <td align="center" width="25%"><a href="docs/media/template-review.png"><img src="docs/media/template-review.png" alt="The review template: lazygit and Neovim"></a><br><sub>The review template: lazygit and Neovim</sub></td>
+    <td align="center" width="25%"><a href="docs/media/template-grid.png"><img src="docs/media/template-grid.png" alt="The grid template: two agents, tests, and a shell"></a><br><sub>The grid template: two agents, tests, and a shell</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="docs/media/docker-containers.png"><img src="docs/media/docker-containers.png" alt="Docker: the containers, colored by state"></a><br><sub>Docker: the containers, colored by state</sub></td>
+    <td align="center" width="25%"><a href="docs/media/docker-disk.png"><img src="docs/media/docker-disk.png" alt="Docker: the disk use, and what a cleanup frees"></a><br><sub>Docker: the disk use, and what a cleanup frees</sub></td>
+    <td align="center" width="25%"><a href="docs/media/lazydocker.png"><img src="docs/media/lazydocker.png" alt="lazydocker in the popup"></a><br><sub>lazydocker in the popup</sub></td>
+    <td align="center" width="25%"><a href="docs/media/btop.png"><img src="docs/media/btop.png" alt="btop: a live view of the machine"></a><br><sub>btop: a live view of the machine</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="docs/media/ncdu.png"><img src="docs/media/ncdu.png" alt="ncdu: the disk use, from big to small"></a><br><sub>ncdu: the disk use, from big to small</sub></td>
+    <td align="center" width="25%"><a href="docs/media/system-memory.png"><img src="docs/media/system-memory.png" alt="The memory use and the top processes"></a><br><sub>The memory use and the top processes</sub></td>
+    <td align="center" width="25%"><a href="docs/media/ports.png"><img src="docs/media/ports.png" alt="The ports of your programs, by project"></a><br><sub>The ports of your programs, by project</sub></td>
+    <td align="center" width="25%"><a href="docs/media/template-agent.png"><img src="docs/media/template-agent.png" alt="The agent template: an agent and a shell"></a><br><sub>The agent template: an agent and a shell</sub></td>
+  </tr>
+</table>
+
+- Open: `hopen` opens each project of a list as a Herdr workspace, with named panes for the agents, the tests, and a shell. A list is a `herdspace.toml` file or a VS Code workspace file.
+- Find: the command palette has every action in groups (`Cmd+Shift+P`). Quick open finds a file (`Cmd+P`), and the search finds text in the files.
+- Read: Neovim with a file tree, Markdown and images shown as they look, and a reader mode with no warnings.
+- Review: lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and Neovim side by side.
+- Watch the machine: the Docker and System groups of the palette show the containers, the disks, the memory, the CPU, and the ports, with colors for the state. Green is good, yellow is a warning, and red is a problem. Safe cleanups free the space of Docker, and keep the volumes and the containers.
+- Add tools: `herdspace add` adds lazydocker, btop, and ncdu, and the palette opens them in a popup.
 
 Make it yours: one setup command for macOS, Linux, and Windows with WSL, `herdspace update` and `herdspace uninstall`, the keys of VS Code in Ghostty, and the prefix key, theme, and accent color from the palette.
 
@@ -132,6 +158,7 @@ Each command runs in a shell on the server. In Herdr, the palette and the keys a
 | `hopen --apply grid` | Split the current tab with a template. |
 | `herdspace update` | Update herdspace to the latest release. See [Update](#update). |
 | `herdspace --version` | Show the installed and the latest version. |
+| `herdspace add` | On a server: list the optional tools (lazydocker, btop, and ncdu), or add one with `herdspace add NAME`. See [Optional tools](docs/setup.md#optional-tools). |
 | `herdspace editor normal` | On a server: Neovim shows the warnings and the spell marks, as LazyVim does. `herdspace editor reader` hides them again. |
 | `herdspace keys normal` | On a client: give `Cmd+T`, `Cmd+W`, and `Cmd+K` back to Ghostty. `herdspace keys herdr` sends them to Herdr again. |
 | `herdspace uninstall --check` | List what an uninstall changes, and change nothing. See [Uninstall](#uninstall). |

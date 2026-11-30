@@ -94,7 +94,7 @@ The prefix key is `alt+space`. A row such as `alt+space`, `c` means: press `alt+
 
 ## Command palette
 
-The palette is the place to start. Press `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Linux) in Herdr, type a few letters, and press Enter. For example, type `split` to split the pane, `worktree` for a new worktree for an agent, `lazygit` to open lazygit in a new tab, or `keys` to show the keys. To show one session in two windows, type `window`. To open a program beside the current pane, press `Ctrl+V` (right), `Ctrl+S` (below), or `Ctrl+T` (new tab) instead of Enter. See [The command palette](hopen.md#the-command-palette).
+The palette is the place to start. Press `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Linux) in Herdr, type a few letters, and press Enter. For example, type `split` to split the pane, `worktree` for a new worktree for an agent, `lazygit` to open lazygit in a new tab, or `keys` to show the keys. Type `containers`, `docker`, `disk`, `memory`, or `largest` for the views of Docker and of the machine, and `btop`, `lazydocker`, or `ncdu` for those tools. Colors show the state: green is good, yellow is a warning, and red is a problem. Esc goes back from a result to the palette. To show one session in two windows, type `window`. To open a program beside the current pane, press `Ctrl+V` (right), `Ctrl+S` (below), or `Ctrl+T` (new tab) instead of Enter. See [The command palette](hopen.md#the-command-palette).
 
 ## Direct keys
 
@@ -129,7 +129,7 @@ herdr server reload-config
 | Start the Auto Title plugin | `herdr plugin action invoke restart --plugin herdr.auto-title` |
 | Show the state of the integrations | `herdr integration status` |
 
-To add lazydocker or btop, run `herdspace add NAME`, and to remove one, run `herdspace remove NAME` (see [optional tools](setup.md#optional-tools)). To update herdspace, run `herdspace update`. To remove herdspace, run `herdspace uninstall --check` and then `herdspace uninstall` (see [uninstall](setup.md#uninstall-herdspace)). To see the installed and the latest version, run `herdspace --version`. To update the tools, follow the [updating guide](updating.md). To see what a machine still needs, run its setup command again with `--check` after the role, for example `bash -s -- server --check`.
+To add lazydocker, btop, or ncdu, run `herdspace add NAME`, and to remove one, run `herdspace remove NAME` (see [optional tools](setup.md#optional-tools)). To update herdspace, run `herdspace update`. To remove herdspace, run `herdspace uninstall --check` and then `herdspace uninstall` (see [uninstall](setup.md#uninstall-herdspace)). To see the installed and the latest version, run `herdspace --version`. To update the tools, follow the [updating guide](updating.md). To see what a machine still needs, run its setup command again with `--check` after the role, for example `bash -s -- server --check`.
 
 ## Problems
 
