@@ -177,6 +177,10 @@ case "$RELEASE" in
   @*@) script_version="from the repository" ;;
   *) script_version="$RELEASE" ;;
 esac
+# The platform scripts run as their own processes. They need the release, for
+# example to ask about the optional tools once for each release.
+HS_RELEASE="$RELEASE"
+export HS_RELEASE
 # The links at the end of a run point at the docs of this release.
 case "${RELEASE}${REPO}" in
   *@*) HS_DOC_BASE="https://github.com/MussaCharles/herdspace/blob/main" ;;

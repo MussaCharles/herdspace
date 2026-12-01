@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- `herdspace update` asks about the optional tools again for each new release. Before, the setup saved the answers with no release, so after the first questions it never asked again, and an update did not offer mermaid-cli.
+
 ## [0.25.0] - 2026-12-01
 
 ### Added
