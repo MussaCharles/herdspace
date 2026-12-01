@@ -9,12 +9,27 @@
 # in tools/versions.tsv. The setup copies that file to the state folder, so
 # that herdspace add can use it later.
 #
+# mermaid-cli is an npm package, on Linux and on macOS: the file must match
+# its checksum, npm installs it in the state folder, and ~/.local/bin/mmdc
+# links to it. At its install, npm downloads a copy of Chromium (the headless
+# shell) for Puppeteer to ~/.cache/puppeteer. On Linux, Chromium needs some
+# system libraries. herdspace add asks before it installs them with apt-get.
+#
 # ${STATE}/tools lists the tools that herdspace installed, one name a line.
 # herdspace update, herdspace remove, and herdspace uninstall use that list, so
 # they never touch a tool that you installed yourself.
 
 # The tools, and what each one does.
-OPTIONAL_TOOLS="lazydocker btop ncdu"
+OPTIONAL_TOOLS="lazydocker btop ncdu mermaid-cli"
+
+# tool_command NAME prints the command of the tool.
+tool_command() { case "$1" in mermaid-cli) printf 'mmdc' ;; *) printf '%s' "$1" ;; esac; }
+
+# tool_npm NAME succeeds if NAME is an npm package.
+tool_npm() { [ "$1" = mermaid-cli ]; }
+
+# The system libraries of Chromium on Debian and Ubuntu, for mermaid-cli.
+CHROMIUM_LIBS="libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2 fonts-liberation"
 
 # The setup loads this file with no lib/herdspace/common.sh, so it gets no color.
 declare -F hs_paint >/dev/null || hs_paint() { printf '%s' "$2"; }
@@ -24,6 +39,7 @@ tool_about() {
     lazydocker) printf 'A terminal UI for Docker: containers, logs, and stats. The palette opens it from the Docker group.' ;;
     ncdu) printf 'An interactive view of disk use: folders and files from big to small. The palette opens it from the System group.' ;;
     btop) printf 'A live view of the CPU, memory, disks, network, and processes. The palette opens it from the System group.' ;;
+    mermaid-cli) printf 'Draws the Mermaid diagrams of a Markdown file in hopen --read. It needs Node.js, and downloads a copy of Chromium (about 200 MB).' ;;
   esac
 }
 
@@ -31,7 +47,7 @@ tools_state() { printf '%s' "${STATE:-${STATE_DIR:-${HOME}/.local/share/herdspac
 tools_list_file() { printf '%s/tools' "$(tools_state)"; }
 
 tool_known() { case " ${OPTIONAL_TOOLS} " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
-tool_present() { command -v "$1" >/dev/null 2>&1; }
+tool_present() { command -v "$(tool_command "$1")" >/dev/null 2>&1; }
 tool_mine() { grep -qx "$1" "$(tools_list_file)" 2>/dev/null; }
 
 # tool_floor NAME prints the oldest version that the palette supports, or
@@ -42,7 +58,7 @@ tool_floor() { case "$1" in ncdu) printf '2.5' ;; esac; }
 tool_version() {
   local flag=--version
   [ "$1" = ncdu ] && flag=-v
-  "$1" "$flag" 2>/dev/null | grep -Eo '[0-9]+(\.[0-9]+)+' | head -n 1
+  "$(tool_command "$1")" "$flag" 2>/dev/null | grep -Eo '[0-9]+(\.[0-9]+)+' | head -n 1
 }
 
 # tool_old NAME succeeds if a NAME that herdspace did not add is older than
@@ -84,13 +100,17 @@ tools_arch() {
 # tool_pin NAME prints the line of tools/versions.tsv for NAME and this
 # processor type: name, version, processor, address, checksum.
 tool_pin() {
-  awk -F '\t' -v n="$1" -v a="$(tools_arch)" '$1 == n && $3 == a' "$(tools_state)/versions.tsv" 2>/dev/null | head -n 1
+  awk -F '\t' -v n="$1" -v a="$(tools_arch)" '$1 == n && ($3 == a || $3 == "any")' "$(tools_state)/versions.tsv" 2>/dev/null | head -n 1
 }
 
 # tool_current NAME succeeds if the tool has the pinned version (Linux), or if
 # Homebrew has it (macOS).
 tool_current() {
-  if [ "$(uname -s)" = "Darwin" ]; then
+  if tool_npm "$1"; then
+    local sha
+    sha="$(tool_pin "$1" | cut -f5)"
+    [ -n "$sha" ] && [ "$(cat "$(tools_state)/installed/$1" 2>/dev/null)" = "$sha" ] && [ -x "${HOME}/.local/bin/$(tool_command "$1")" ]
+  elif [ "$(uname -s)" = "Darwin" ]; then
     brew list --formula "$1" >/dev/null 2>&1
   else
     local sha
@@ -110,13 +130,7 @@ tool_fetch() {
   tmp="$(mktemp -d)"
   file="${tmp}/$(basename "$url")"
   printf '  Downloading %s %s.\n' "$name" "$version"
-  # Try 4 times: curl --retry does not retry an odd error code of GitHub.
-  local attempt ok=0
-  for attempt in 1 2 3 4; do
-    if curl -fsSL --connect-timeout 15 -o "$file" "$url"; then ok=1; break; fi
-    [ "$attempt" -lt 4 ] && sleep $((attempt * 5))
-  done
-  if [ "$ok" = 0 ]; then
+  if ! tool_download "$url" "$file"; then
     rm -rf "$tmp"
     printf '  [err]  Could not download %s.\n' "$url" >&2
     return 1
@@ -136,9 +150,91 @@ tool_fetch() {
   printf '  [ok]   %s %s is in ~/.local/bin.\n' "$name" "$version"
 }
 
+# tool_download URL FILE downloads URL to FILE. It tries 4 times, because
+# curl --retry does not retry an odd error code of GitHub.
+tool_download() {
+  local attempt
+  for attempt in 1 2 3 4; do
+    curl -fsSL --connect-timeout 15 -o "$2" "$1" && return 0
+    [ "$attempt" -lt 4 ] && sleep $((attempt * 5))
+  done
+  return 1
+}
+
+# chromium_libs_missing prints the libraries of CHROMIUM_LIBS that dpkg does
+# not have. On Ubuntu 24.04, libasound2t64 takes the place of libasound2.
+chromium_libs_missing() {
+  local lib
+  command -v dpkg-query >/dev/null 2>&1 || return 0
+  for lib in $CHROMIUM_LIBS; do
+    dpkg-query -W -f '${Status}' "$lib" "${lib}t64" 2>/dev/null | grep -q 'install ok installed' || printf '%s ' "$lib"
+  done
+}
+
+# chromium_libs installs the missing libraries of Chromium with apt-get, after
+# a question. With no terminal, or with no, it prints the command.
+chromium_libs() {
+  local missing answer sudo=""
+  [ "$(uname -s)" = "Linux" ] || return 0
+  missing="$(chromium_libs_missing)"
+  [ -n "$missing" ] || return 0
+  [ "$(id -u)" = 0 ] || sudo="sudo "
+  printf '  Chromium for mmdc needs these system libraries: %s\n' "$missing"
+  if [ -t 0 ] && [ "${ASSUME_YES:-0}" != "1" ]; then
+    printf '  Install them now with %sapt-get? [Y/n] ' "$sudo"
+    IFS= read -r answer || answer="n"
+    case "$answer" in n | N | no | No) ;; *)
+      # shellcheck disable=SC2086
+      ${sudo}apt-get install -y --no-install-recommends $missing && return 0 ;;
+    esac
+  fi
+  printf '  [todo] Install them later: %sapt-get install -y --no-install-recommends %s\n' "$sudo" "$missing"
+}
+
+# tool_npm_install NAME installs the pinned npm package of NAME in the state
+# folder, and links its command in ~/.local/bin.
+tool_npm_install() {
+  local name="$1" line version url sha tmp dir cmd
+  command -v npm >/dev/null 2>&1 || { printf '  [err]  %s needs npm, which comes with Node.js. Run herdspace update, and try again.\n' "$name" >&2; return 1; }
+  line="$(tool_pin "$name")"
+  [ -n "$line" ] || { printf '  [err]  No pinned release of %s. Run herdspace update, and try again.\n' "$name" >&2; return 1; }
+  version="$(printf '%s' "$line" | cut -f2)"
+  url="$(printf '%s' "$line" | cut -f4)"
+  sha="$(printf '%s' "$line" | cut -f5)"
+  cmd="$(tool_command "$name")"
+  tmp="$(mktemp -d)"
+  printf '  Downloading %s %s.\n' "$name" "$version"
+  if ! tool_download "$url" "${tmp}/package.tgz"; then
+    rm -rf "$tmp"
+    printf '  [err]  Could not download %s.\n' "$url" >&2
+    return 1
+  fi
+  if [ "$(tools_sha "${tmp}/package.tgz")" != "$sha" ]; then
+    rm -rf "$tmp"
+    printf '  [err]  The checksum of %s does not match. Nothing was installed.\n' "$name" >&2
+    return 1
+  fi
+  chromium_libs
+  dir="$(tools_state)/npm/${name}"
+  rm -rf "$dir"
+  mkdir -p "$dir" "${HOME}/.local/bin" "$(tools_state)/installed"
+  printf '  npm installs %s and its packages, and Puppeteer downloads Chromium. This can take a few minutes.\n' "$name"
+  if ! npm install --prefix "$dir" --no-audit --no-fund --loglevel=error "${tmp}/package.tgz"; then
+    rm -rf "$tmp" "$dir"
+    printf '  [err]  npm could not install %s.\n' "$name" >&2
+    return 1
+  fi
+  ln -sf "${dir}/node_modules/.bin/${cmd}" "${HOME}/.local/bin/${cmd}"
+  printf '%s' "$sha" >"$(tools_state)/installed/${name}"
+  rm -rf "$tmp"
+  printf '  [ok]   %s %s: %s is in ~/.local/bin.\n' "$name" "$version" "$cmd"
+}
+
 # tool_install NAME installs NAME, and adds it to the list of herdspace.
 tool_install() {
-  if [ "$(uname -s)" = "Darwin" ]; then
+  if tool_npm "$1"; then
+    tool_npm_install "$1" || return 1
+  elif [ "$(uname -s)" = "Darwin" ]; then
     command -v brew >/dev/null 2>&1 || { printf '  [err]  %s comes from Homebrew, and brew is not here.\n' "$1" >&2; return 1; }
     brew install "$1" || return 1
     printf '  [ok]   %s\n' "$1"
@@ -150,7 +246,10 @@ tool_install() {
 
 # tool_uninstall NAME removes NAME, and drops it from the list of herdspace.
 tool_uninstall() {
-  if [ "$(uname -s)" = "Darwin" ]; then
+  if tool_npm "$1"; then
+    rm -rf "$(tools_state)/npm/$1" "${HOME}/.local/bin/$(tool_command "$1")" "$(tools_state)/installed/$1"
+    printf '  The copy of Chromium in ~/.cache/puppeteer stays, because other programs can use it. To free the space, remove that folder.\n'
+  elif [ "$(uname -s)" = "Darwin" ]; then
     ! brew list --formula "$1" >/dev/null 2>&1 || brew uninstall "$1" || return 1
   else
     rm -f "${HOME}/.local/bin/$1" "$(tools_state)/installed/$1"
@@ -190,10 +289,10 @@ cmd_add() {
     if tool_mine "$name" && tool_current "$name"; then
       printf '  %s is added already.\n' "$name"
     elif tool_old "$name"; then
-      printf '  %s %s (%s) is older than %s. herdspace adds a new one to ~/.local/bin, for you only. The old one stays.\n' "$name" "$(tool_version "$name")" "$(command -v "$name")" "$(tool_floor "$name")"
+      printf '  %s %s (%s) is older than %s. herdspace adds a new one to ~/.local/bin, for you only. The old one stays.\n' "$name" "$(tool_version "$name")" "$(command -v "$(tool_command "$name")")" "$(tool_floor "$name")"
       tool_install "$name" || rc=1
     elif ! tool_mine "$name" && tool_present "$name"; then
-      printf '  %s is installed already, not by herdspace (%s). herdspace uses it, and does not change it.\n' "$name" "$(command -v "$name")"
+      printf '  %s is installed already, not by herdspace (%s). herdspace uses it, and does not change it.\n' "$name" "$(command -v "$(tool_command "$name")")"
     else
       tool_install "$name" || rc=1
     fi
@@ -209,7 +308,7 @@ cmd_remove() {
     if tool_mine "$name"; then
       tool_uninstall "$name" && printf '  Removed %s.\n' "$name" || rc=1
     elif tool_present "$name"; then
-      printf '  herdspace did not install %s (%s), so it stays.\n' "$name" "$(command -v "$name")"
+      printf '  herdspace did not install %s (%s), so it stays.\n' "$name" "$(command -v "$(tool_command "$name")")"
     else
       printf '  %s is not installed.\n' "$name"
     fi

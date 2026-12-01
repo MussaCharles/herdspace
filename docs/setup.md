@@ -245,13 +245,14 @@ The scripts do not install the agent programs. Install them first, or run the se
 
 ## Optional tools
 
-The server setup can add three tools that help you follow what changes on the machine:
+The server setup can add four optional tools. The first three help you follow what changes on the machine, and mermaid-cli draws diagrams in the Markdown reader:
 
 | Tool | What it shows | In the command palette |
 |------|---------------|------------------------|
 | [lazydocker](https://github.com/jesseduffield/lazydocker) | A terminal UI for Docker: containers, logs, and stats | "Open lazydocker", in the Docker group |
 | [btop](https://github.com/aristocratos/btop) | A live view of the CPU, memory, disks, network, and processes | "Open btop", in the System group |
 | [ncdu](https://dev.yorhel.nl/ncdu) | An interactive view of disk use: folders and files from big to small | "Explore the disk use" (here, your home folder, or the whole disk) and "Free space here", in the System group |
+| [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) (`mmdc`) | The Mermaid diagrams of a Markdown file, as pictures in `hopen --read` | The reader of Markdown files, which quick open and the search use |
 
 A server setup at a terminal asks about each tool that is not installed. The default answer is no. With `--yes`, or with no terminal, the setup asks nothing and adds nothing. It asks again after each update to a new version, so you learn about a new tool. A second setup of the same version asks nothing.
 
@@ -270,6 +271,8 @@ herdspace remove lazydocker
 The palette has the same actions in the herdspace group: "Add a tool" and "Remove a tool that herdspace added".
 
 On a Mac, the tools come from Homebrew. On Linux, they come from their release pages to `~/.local/bin`, with a pinned version and a checksum, as the other tools do. ncdu comes from the download page of its author, and its pin was made from files with a good PGP signature of the author. `herdspace update` keeps each added tool at the pinned version.
+
+mermaid-cli is an npm package, on Linux and on macOS. Node.js and npm are part of the server setup. herdspace downloads the pinned package, compares its checksum, and installs it with npm in `~/.local/share/herdspace/npm`, with the command `mmdc` in `~/.local/bin`. npm then installs the packages that mermaid-cli needs, and Puppeteer downloads a copy of Chromium (about 200 MB) to `~/.cache/puppeteer`. mermaid-cli draws each diagram in that copy of Chromium. On Debian or Ubuntu, Chromium needs some system libraries. `herdspace add mermaid-cli` asks before it installs them with `sudo apt-get`, and prints the command if you say no. `herdspace remove mermaid-cli` keeps `~/.cache/puppeteer`, because other programs can use it.
 
 herdspace changes only the tools that it added. If you installed a tool yourself, `herdspace add` and `herdspace remove` leave it, and the palette uses it. `herdspace uninstall` removes the tools that herdspace added.
 

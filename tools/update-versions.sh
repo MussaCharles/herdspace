@@ -118,6 +118,30 @@ else:
         digest = hashlib.sha256(urllib.request.urlopen(url, timeout=60).read()).hexdigest()
         lines.append("\t".join(["ncdu", found[-1], arch, url, digest]))
 
+# mermaid-cli is an npm package, for any processor. Take the newest settled
+# version that still runs on Node.js 18.19, the version of Debian 12 and
+# Ubuntu 24.04. The checksum is SHA-256 of the file, after a check of the
+# file against the SHA-512 integrity of the npm registry.
+import base64
+NPM = "https://registry.npmjs.org/@mermaid-js/mermaid-cli"
+with urllib.request.urlopen(NPM, timeout=30) as response:
+    package = json.load(response)
+good = [v for v, meta in package["versions"].items()
+        if re.fullmatch(r"\d+\.\d+\.\d+", v) and "^18.19" in (meta.get("engines") or {}).get("node", "")
+        and when(package["time"][v]) <= CUTOFF]
+if not good:
+    raise SystemExit("No settled mermaid-cli for Node.js 18.")
+newest = max(good, key=version_key)
+old = pinned_lines.get("mermaid-cli")
+if old and version_key(old[0].split("\t")[1]) >= version_key(newest):
+    lines.extend(old)
+else:
+    dist = package["versions"][newest]["dist"]
+    data = urllib.request.urlopen(dist["tarball"], timeout=60).read()
+    if "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode() != dist["integrity"]:
+        raise SystemExit("The mermaid-cli file does not match its npm integrity.")
+    lines.append("\t".join(["mermaid-cli", newest, "any", dist["tarball"], hashlib.sha256(data).hexdigest()]))
+
 with open("versions.tsv", "w", encoding="utf-8") as handle:
     handle.write("\n".join(lines) + "\n")
 
