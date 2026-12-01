@@ -3,7 +3,7 @@
   "private": true,
   "description": "mermaid-cli for the Markdown reader of herdspace. Puppeteer 24 is the last version for Node.js 18.",
   "dependencies": {
-    "@mermaid-js/mermaid-cli": "11.17.1",
+    "@mermaid-js/mermaid-cli": "12.2.0",
     "puppeteer": "24.43.1"
   }
 }
