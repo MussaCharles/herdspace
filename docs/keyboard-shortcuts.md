@@ -64,6 +64,7 @@ The prefix key of Herdr is `Alt+Space`. Press it, release it, and then press the
 | Action | Prefix key |
 |--------|-----------|
 | New tab | `Alt+Space`, then `C` |
+| Close the pane | `Alt+Space`, then `X` |
 | Close the tab | `Alt+Space`, then `Shift+X` |
 | Go to any workspace, tab, or agent | `Alt+Space`, then `G` |
 | Previous or next tab | `Alt+Space`, then `P` or `N` |
