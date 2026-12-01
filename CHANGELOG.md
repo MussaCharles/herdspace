@@ -6,6 +6,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Added
 
+- `herdspace add mermaid-cli` installs mermaid-cli, so that the reader draws Mermaid diagrams. The setup asks about it, as it does about the other optional tools, and the default answer is no. `npm ci` installs the versions of a lockfile in herdspace, with a check of each package against its checksum. The install takes about 800 MB with Chromium. On Linux, herdspace asks before it installs the packages that Chromium needs with `apt-get`. See docs/setup.md.
 - `hopen --read` shows a Mermaid diagram as a picture when mermaid-cli (`mmdc`) is installed. Without it, the reader shows the source of the diagram and a note.
 - The arrow `«` at the bottom of the contents of the reader hides them, and `»` at the bottom left shows them again, as in the sidebar of Herdr.
 - `h` moves the focus of the reader to the contents, and `j` and `k` then move through the headings. The text follows the chosen heading. A click on a heading also moves the focus to the contents.

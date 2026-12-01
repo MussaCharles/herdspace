@@ -22,3 +22,4 @@ ghostty-trixie	1.4.0-0-ppa2	x86_64	https://github.com/mkasberg/ghostty-ubuntu/re
 ghostty-trixie	1.4.0-0-ppa2	aarch64	https://github.com/mkasberg/ghostty-ubuntu/releases/download/1.4.0-0-ppa2/ghostty_1.4.0-0.ppa2_arm64_trixie.deb	ceaf126fb1714427e910dddb2a5bc4062128415092da7b0a50cd7610d04e8ec3
 ghostty-forky	1.4.0-0-ppa2	x86_64	https://github.com/mkasberg/ghostty-ubuntu/releases/download/1.4.0-0-ppa2/ghostty_1.4.0-0.ppa2_amd64_forky.deb	9c6bc8ec8e18ffe599538d08e41e9e1eb8227bc2044ea0cb1dfb238a7f375450
 ghostty-forky	1.4.0-0-ppa2	aarch64	https://github.com/mkasberg/ghostty-ubuntu/releases/download/1.4.0-0-ppa2/ghostty_1.4.0-0.ppa2_arm64_forky.deb	d8ab1de68dd75f90d71c65758683d3f504737050979acffe5b36f058c3e726f1
+mermaid-cli	11.17.1	any	https://registry.npmjs.org/@mermaid-js/mermaid-cli/-/mermaid-cli-11.17.1.tgz	56d848e4bb3f336bebe0ebb8525e712f641386d85a9aefdf2e33fb1c3ead646d

@@ -42,7 +42,7 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
 - Read: `hopen --read` shows a Markdown file as it looks, with its images, a table of contents, and search. It is fast, because the terminal gets each image only once. Neovim has a file tree and a reader mode with no warnings.
 - Review: lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and Neovim side by side.
 - Watch the machine: the Docker and System groups of the palette show the containers, the disks, the memory, the CPU, and the ports, with colors for the state. Green is good, yellow is a warning, and red is a problem. Safe cleanups free the space of Docker, and keep the volumes and the containers.
-- Add tools: `herdspace add` adds lazydocker, btop, and ncdu, and the palette opens them in a popup.
+- Add tools: `herdspace add` adds lazydocker, btop, ncdu, and mermaid-cli. The palette opens the first three in a popup, and the reader draws Mermaid diagrams with mermaid-cli.
 
 Make it yours: one setup command for macOS, Linux, and Windows with WSL, `herdspace update` and `herdspace uninstall`, the keys of VS Code in Ghostty, and the prefix key, theme, and accent color from the palette.
 
@@ -149,7 +149,7 @@ Each command runs in a shell on the server. In Herdr, the palette and the keys a
 | `hopen --apply grid` | Split the current tab with a template. |
 | `herdspace update` | Update herdspace to the latest release. See [Update](#update). |
 | `herdspace --version` | Show the installed and the latest version. |
-| `herdspace add` | On a server: list the optional tools (lazydocker, btop, and ncdu), or add one with `herdspace add NAME`. See [Optional tools](docs/setup.md#optional-tools). |
+| `herdspace add` | On a server: list the optional tools (lazydocker, btop, ncdu, and mermaid-cli), or add one with `herdspace add NAME`. See [Optional tools](docs/setup.md#optional-tools). |
 | `herdspace editor normal` | On a server: Neovim shows the warnings and the spell marks, as LazyVim does. `herdspace editor reader` hides them again. |
 | `herdspace keys normal` | On a client: give `Cmd+T`, `Cmd+W`, and `Cmd+K` back to Ghostty. `herdspace keys herdr` sends them to Herdr again. |
 | `herdspace uninstall --check` | List what an uninstall changes, and change nothing. See [Uninstall](#uninstall). |

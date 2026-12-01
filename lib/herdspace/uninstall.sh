@@ -260,7 +260,7 @@ un_state() {
   fi
   if [ "$UN_SELF_KEEP" -eq 0 ]; then
     printf '%s' "$UN_SELF_LIBS" | while IFS= read -r file; do [ -z "$file" ] || un_drop "$file"; done
-    [ "$UN_CHECK" -eq 1 ] || rmdir "${HOME}/.local/lib/herdspace" 2>/dev/null || true
+    [ "$UN_CHECK" -eq 1 ] || rmdir "${HOME}/.local/lib/herdspace/mermaid-cli" "${HOME}/.local/lib/herdspace" 2>/dev/null || true
   fi
   if [ -e "$self" ] && [ "$UN_SELF_KEEP" -eq 0 ]; then
     [ "$UN_CHECK" -eq 1 ] || rm -f "$self"

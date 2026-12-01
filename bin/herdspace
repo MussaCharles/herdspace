@@ -12,7 +12,7 @@
 #        herdspace prefix [KEY|default]    Show or change the Herdr prefix key (server).
 #        herdspace theme [NAME|random|default]  Show or change the Herdr theme (server).
 #        herdspace color [NAME|#rrggbb|random|default]  Show or change the Herdr accent color.
-#        herdspace add [TOOL]              Add an optional tool (lazydocker, btop), or list them (server).
+#        herdspace add [TOOL]              Add an optional tool (lazydocker, btop, ncdu, mermaid-cli), or list them (server).
 #        herdspace remove TOOL             Remove an optional tool that herdspace added.
 #        herdspace uninstall --check       List what an uninstall changes. Change nothing.
 #        herdspace uninstall [--yes]       Remove what the setup wrote. Ask once first.

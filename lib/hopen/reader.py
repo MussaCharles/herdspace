@@ -275,7 +275,7 @@ class Reader:
             return None, "mmdc could not draw this diagram. Press e to read its source in the editor."
         mmdc = shutil.which("mmdc")
         if not mmdc:
-            return None, "Install mermaid-cli (mmdc) to see this diagram as a picture."
+            return None, "Run herdspace add mermaid-cli to see this diagram as a picture."
         if key not in self.drawing:
             self.drawing.add(key)
             self.term.job(lambda: draw_diagram(mmdc, source, picture))
@@ -864,7 +864,9 @@ def draw_diagram(mmdc, source, picture):
     try:
         with open(work + ".mmd", "w", encoding="utf-8") as f:
             f.write(source)
-        subprocess.run([mmdc, "-q", "-i", work + ".mmd", "-o", work + ".png", "-t", "dark", "-b", "transparent", "-s", "2"],
+        # The mmdc of herdspace add gives Puppeteer its settings for this machine.
+        command = [mmdc, "-q", "-i", work + ".mmd", "-o", work + ".png", "-t", "dark", "-b", "transparent", "-s", "2"]
+        subprocess.run(command,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        timeout=MERMAID_TIME, check=True)
         os.replace(work + ".png", picture)

@@ -95,7 +95,7 @@ The images use the Kitty graphics protocol. Ghostty and Kitty support it, and He
 
 The reader loads the images ahead of the scroll. A background thread reads them, the images near the screen first, and the reader sends the images of the next two screens to the terminal while you read. An image that is still loading shows "Loading" and its name, so that the scroll never waits for a large file. An image that is much larger than its place on the screen goes to the terminal as a smaller copy, made with `sips` or `magick`.
 
-A Mermaid diagram (a code block with the language `mermaid`) shows as a picture when mermaid-cli is installed. The reader draws it with `mmdc` in the background, and shows its source until the picture is ready. Without `mmdc`, the reader shows the source and a note. To install mermaid-cli, run `npm install -g @mermaid-js/mermaid-cli`. It needs Node.js, and it downloads a copy of Chromium to draw the diagrams.
+A Mermaid diagram (a code block with the language `mermaid`) shows as a picture when mermaid-cli is installed. The reader draws it with `mmdc` in the background, and shows its source until the picture is ready. Without `mmdc`, the reader shows the source and a note. To install mermaid-cli, run `herdspace add mermaid-cli`, or say yes when the setup asks about it. It takes about 800 MB: its npm packages and a copy of Chromium, which draws the diagrams. See [Optional tools](setup.md#optional-tools).
 
 The reader keeps the image copies and the diagrams in `~/.cache/herdspace/reader`, and removes them after 30 days.
 

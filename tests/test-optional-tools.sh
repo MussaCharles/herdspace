@@ -58,7 +58,22 @@ case "$1" in
   list) grep -qx "${3:-$2}" "$list" 2>/dev/null ;;
 esac
 STUB
-chmod 755 "$tmp/bin/curl" "$tmp/bin/uname" "$tmp/bin/brew"
+# The stub npm makes the command of the package in the current folder, and
+# logs each call with the folder and its files.
+cat >"$tmp/bin/npm" <<'STUB'
+#!/usr/bin/env bash
+echo "npm $* in $PWD with $(ls | tr '\n' ' ') chrome-skip=${PUPPETEER_CHROME_SKIP_DOWNLOAD:-}" >>"$HOME/npm.log"
+mkdir -p node_modules/.bin
+printf '#!/bin/sh\necho 11.17.1\n' >node_modules/.bin/mmdc
+chmod 755 node_modules/.bin/mmdc
+STUB
+# The stub dpkg-query has each library of Chromium, except libgbm1.
+cat >"$tmp/bin/dpkg-query" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in *libgbm1*) exit 1 ;; esac
+printf 'install ok installed'
+STUB
+chmod 755 "$tmp/bin/curl" "$tmp/bin/uname" "$tmp/bin/brew" "$tmp/bin/npm" "$tmp/bin/dpkg-query"
 export PATH="$HOME/.local/bin:$tmp/bin:/usr/bin:/bin" RELEASE_DIR="$tmp/release"
 hs() { "$ROOT/bin/herdspace" "$@" 2>&1; }
 
@@ -75,6 +90,20 @@ contains "$(hs add)" 'lazydocker  added by herdspace' 'the list shows the added 
 out="$(hs add vim)"; rc=$?
 contains "$out" "'vim' is not an optional tool" 'add with an unknown name says so'
 [ "$rc" -eq 2 ] && pass 'add with an unknown name exits 2' || fail "add with an unknown name exits 2: ${rc}"
+
+# mermaid-cli comes from npm ci with the lockfile of herdspace, and a link to mmdc.
+out="$(hs add mermaid-cli </dev/null)"
+contains "$out" 'mermaid-cli 11.17.1: mmdc is in ~/.local/bin' 'add installs mermaid-cli with npm'
+contains "$out" 'apt-get install -y --no-install-recommends libgbm1' 'add names the missing libraries of Chromium'
+grep -q "npm ci .* in $STATE/npm/mermaid-cli with package-lock.json package.json *chrome-skip=true" "$HOME/npm.log" && pass 'npm ci installs from the lockfile in the state folder' || fail "npm ci installs from the lockfile in the state folder: $(cat "$HOME/npm.log")"
+contains "$("$HOME/.local/bin/mmdc")" '11.17.1' 'mmdc runs'
+contains "$(hs add mermaid-cli)" 'mermaid-cli is added already' 'add mermaid-cli again changes nothing'
+contains "$(hs add)" 'mermaid-cli added by herdspace' 'the list shows mermaid-cli'
+out="$(hs remove mermaid-cli)"
+contains "$out" 'Removed mermaid-cli' 'remove removes mermaid-cli'
+contains "$out" '.cache/puppeteer stays' 'remove says that Chromium stays'
+[ ! -e "$HOME/.local/bin/mmdc" ] && [ ! -e "$STATE/npm/mermaid-cli" ] && pass 'remove drops mmdc and its packages' || fail 'remove drops mmdc and its packages'
+grep -q '"puppeteer": "24\.' "$ROOT/lib/herdspace/mermaid-cli/package-lock.json" && pass 'the lockfile keeps Puppeteer 24, the last one for Node.js 18' || fail 'the lockfile keeps Puppeteer 24'
 
 # A wrong checksum installs nothing.
 cp "$STATE/versions.tsv" "$tmp/good.tsv"
@@ -111,15 +140,16 @@ contains "$out" 'Add one later with: herdspace add NAME' 'with no terminal the s
 # 0.20.0 and 0.21.0 counts as no version. pty_run.py gives the setup a terminal.
 offer() { python3 "$ROOT/tests/pty_run.py" 6 "$2" env STATE="$STATE" PATH="$PATH" bash -c 'source "$1/lib/herdspace/tools.sh"; tools_offer "$2"' _ "$ROOT" "$1" 2>&1; }
 : >"$STATE/tools-asked"
-out="$(offer 0.22.1 'n\rn\r')"
+out="$(offer 0.22.1 'n\rn\rn\r')"
 contains "$out" 'Add btop? [y/N]' 'an update asks again about a missing tool'
 contains "$out" 'Add ncdu? [y/N]' 'an update asks about a new tool'
+contains "$out" 'Add mermaid-cli? [y/N]' 'an update asks about mermaid-cli'
 lacks "$out" 'Add lazydocker?' 'an update does not ask about a tool that is added'
 contains "$out" 'The setup asks again after the next update.' 'the setup says when it asks again'
 [ "$(cat "$STATE/tools-asked")" = 0.22.1 ] && pass 'the setup records the version' || fail "the setup records the version: $(cat "$STATE/tools-asked")"
 [ -z "$(offer 0.22.1 'n\r')" ] && pass 'a second setup of the same version asks nothing' || fail 'a second setup of the same version asks nothing'
-contains "$(offer 0.23.0 'n\rn\r')" 'Add ncdu? [y/N]' 'the next version asks again'
-contains "$(offer '@VERSION@' 'n\rn\r')" 'Add ncdu? [y/N]' 'a setup from the repository asks'
+contains "$(offer 0.23.0 'n\rn\rn\r')" 'Add ncdu? [y/N]' 'the next version asks again'
+contains "$(offer '@VERSION@' 'n\rn\rn\r')" 'Add ncdu? [y/N]' 'a setup from the repository asks'
 [ -z "$(offer '@VERSION@' 'n\r')" ] && pass 'a setup from the repository asks one time' || fail 'a setup from the repository asks one time'
 
 # An ncdu older than 2.5 is not good enough for the palette: herdspace add puts
@@ -128,7 +158,7 @@ mkdir -p "$tmp/sys"
 printf '#!/bin/sh\necho ncdu 1.18\n' >"$tmp/sys/ncdu"
 chmod 755 "$tmp/sys/ncdu"
 contains "$(PATH="$tmp/sys:$PATH" hs add)" '1.18 is installed, older than 2.5. herdspace add ncdu adds a new one for you' 'the list shows an old ncdu'
-out="$(PATH="$tmp/sys:$PATH" offer 0.24.0 'n\rn\r')"
+out="$(PATH="$tmp/sys:$PATH" offer 0.24.0 'n\rn\rn\r')"
 contains "$out" 'ncdu 1.18 is installed, but the palette needs 2.5 or newer.' 'the setup names the old ncdu'
 contains "$out" 'Add a new ncdu to ~/.local/bin, for you only? The old one stays. [y/N]' 'the setup offers a new ncdu for this user'
 out="$(PATH="$HOME/.local/bin:$tmp/sys:$PATH" hs add ncdu)"

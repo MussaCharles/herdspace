@@ -14,7 +14,9 @@ TOOLS = {
     "lazydocker": "A terminal UI for Docker: containers, logs, and stats.",
     "btop": "A live view of the CPU, memory, disks, network, and processes.",
     "ncdu": "An interactive view of disk use: folders and files from big to small.",
+    "mermaid-cli": "Draws the Mermaid diagrams of a Markdown file in the reader. Takes about 800 MB with Chromium.",
 }
+COMMANDS = {"mermaid-cli": "mmdc"}  # A tool whose command has another name.
 
 
 def state_file(home, name):
@@ -34,7 +36,7 @@ def added_tools(home):
 def addable(home):
     """The tools that herdspace add can add: the missing ones, and an ncdu
     that is older than the palette needs. Each with its note."""
-    rows = {name: about for name, about in TOOLS.items() if not shutil.which(name)}
+    rows = {name: about for name, about in TOOLS.items() if not shutil.which(COMMANDS.get(name, name))}
     if "ncdu" not in rows and shutil.which("ncdu") and "ncdu" not in added_tools(home) and system.ncdu_old():
         floor = ".".join(str(part) for part in system.NCDU_FLOOR)
         rows["ncdu"] = f"Yours is older than {floor}. Adds a new one for you only, and the old one stays."
@@ -63,7 +65,7 @@ def items(ctx):
         ctx.add("hs-theme", "herdspace", "Change the Herdr theme", f"now {look.theme(ctx.home)}")
         ctx.add("hs-color", "herdspace", "Change the Herdr accent color", f"now {look.color_name(look.accent(ctx.home))}")
         if addable(ctx.home):
-            ctx.add("hs-add", "herdspace", "Add a tool: lazydocker, btop, or ncdu", "herdspace add")
+            ctx.add("hs-add", "herdspace", "Add a tool: lazydocker, btop, ncdu, or mermaid-cli", "herdspace add")
         if added_tools(ctx.home):
             ctx.add("hs-remove", "herdspace", "Remove a tool that herdspace added", "herdspace remove")
 
