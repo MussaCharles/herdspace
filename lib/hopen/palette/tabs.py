@@ -12,6 +12,7 @@ def items(ctx):
         ctx.add("rename-ws", GROUP, "Rename the workspace", f"{key} Shift+W")
         ctx.add("rename-tab", GROUP, "Rename the tab", f"{key} Shift+T")
         ctx.add("rename-pane", GROUP, "Rename the pane", f"{key} Shift+P")
+        ctx.add("close-pane", GROUP, "Close the pane", f"{key} X")
         ctx.add("close-tab", GROUP, "Close the tab", f"Cmd+W, {key} Shift+X")
 
 
@@ -22,6 +23,12 @@ def rename(ctx, action):
     target = {"rename-ws": ("workspace", ctx.place.workspace), "rename-tab": ("tab", ctx.place.tab),
               "rename-pane": ("pane", ctx.pane)}[action]
     return panes.herdr_run(target[0], "rename", target[1], name)
+
+
+def close_pane(ctx, action):
+    if not ui.confirm("Close this pane and end the program in it?"):
+        return 1
+    return panes.herdr_run("pane", "close", ctx.pane)
 
 
 def close_tab(ctx, action):
@@ -36,5 +43,6 @@ ACTIONS = {
     "rename-ws": rename,
     "rename-tab": rename,
     "rename-pane": rename,
+    "close-pane": close_pane,
     "close-tab": close_tab,
 }

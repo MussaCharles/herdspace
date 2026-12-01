@@ -13,6 +13,7 @@ KEYS = '''  Herdr (Mac / Linux)
     Next or previous pane        Alt+Up, Alt+Down
     Split right, split down      {p} V, {p} -
     Zoom the pane                {p} Z
+    Close the pane               {p} X
     Leave, keep everything       {p} Q
   Shell
     Find a file, search text     ff, fif TEXT
