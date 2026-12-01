@@ -12,28 +12,19 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
 
 <table>
   <tr>
-    <td align="center" width="25%"><a href="docs/media/palette.png"><img src="docs/media/palette.png" alt="The command palette: every action in groups"></a><br><sub>The command palette: every action in groups</sub></td>
-    <td align="center" width="25%"><a href="docs/media/quick-open.png"><img src="docs/media/quick-open.png" alt="Quick open: find a file, with a preview"></a><br><sub>Quick open: find a file, with a preview</sub></td>
-    <td align="center" width="25%"><a href="docs/media/search.png"><img src="docs/media/search.png" alt="Search the text of the files"></a><br><sub>Search the text of the files</sub></td>
-    <td align="center" width="25%"><a href="docs/media/go-to.gif"><img src="docs/media/go-to.gif" alt="Go to a project by name"></a><br><sub>Go to a project by name</sub></td>
+    <td align="center" width="33%"><a href="docs/media/palette.png"><img src="docs/media/palette.png" alt="The command palette: every action in groups"></a><br><sub>The command palette: every action in groups</sub></td>
+    <td align="center" width="33%"><a href="docs/media/quick-open.png"><img src="docs/media/quick-open.png" alt="Quick open: find a file, with a preview"></a><br><sub>Quick open: find a file, with a preview</sub></td>
+    <td align="center" width="33%"><a href="docs/media/search.png"><img src="docs/media/search.png" alt="Search the text of the files"></a><br><sub>Search the text of the files</sub></td>
   </tr>
   <tr>
-    <td align="center" width="25%"><a href="docs/media/reader.png"><img src="docs/media/reader.png" alt="The Markdown reader: the images of a README in a grid"></a><br><sub>The Markdown reader: the images of a README in a grid</sub></td>
-    <td align="center" width="25%"><a href="docs/media/reader-contents.png"><img src="docs/media/reader-contents.png" alt="The Markdown reader: the contents on the left"></a><br><sub>The Markdown reader: the contents on the left</sub></td>
-    <td align="center" width="25%"><a href="docs/media/reader-search.png"><img src="docs/media/reader-search.png" alt="The Markdown reader: search, with each result marked"></a><br><sub>The Markdown reader: search, with each result marked</sub></td>
-    <td align="center" width="25%"><a href="docs/media/neovim.png"><img src="docs/media/neovim.png" alt="Neovim with a file tree and a preview"></a><br><sub>Neovim with a file tree and a preview</sub></td>
+    <td align="center" width="33%"><a href="docs/media/reader.png"><img src="docs/media/reader.png" alt="The Markdown reader: the images of a README in a grid"></a><br><sub>The Markdown reader: the images of a README in a grid</sub></td>
+    <td align="center" width="33%"><a href="docs/media/reader-contents.png"><img src="docs/media/reader-contents.png" alt="The Markdown reader: the contents on the left"></a><br><sub>The Markdown reader: the contents on the left</sub></td>
+    <td align="center" width="33%"><a href="docs/media/neovim.png"><img src="docs/media/neovim.png" alt="Neovim with a file tree and a preview"></a><br><sub>Neovim with a file tree and a preview</sub></td>
   </tr>
   <tr>
-    <td align="center" width="25%"><a href="docs/media/lazygit.png"><img src="docs/media/lazygit.png" alt="lazygit with delta: what an agent changed"></a><br><sub>lazygit with delta: what an agent changed</sub></td>
-    <td align="center" width="25%"><a href="docs/media/docker-containers.png"><img src="docs/media/docker-containers.png" alt="Docker: the containers, colored by state"></a><br><sub>Docker: the containers, colored by state</sub></td>
-    <td align="center" width="25%"><a href="docs/media/docker-disk.png"><img src="docs/media/docker-disk.png" alt="Docker: the disk use, and what a cleanup frees"></a><br><sub>Docker: the disk use, and what a cleanup frees</sub></td>
-    <td align="center" width="25%"><a href="docs/media/lazydocker.png"><img src="docs/media/lazydocker.png" alt="lazydocker in the popup"></a><br><sub>lazydocker in the popup</sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="25%"><a href="docs/media/btop.png"><img src="docs/media/btop.png" alt="btop: a live view of the machine"></a><br><sub>btop: a live view of the machine</sub></td>
-    <td align="center" width="25%"><a href="docs/media/ncdu.png"><img src="docs/media/ncdu.png" alt="ncdu: the disk use, from big to small"></a><br><sub>ncdu: the disk use, from big to small</sub></td>
-    <td align="center" width="25%"><a href="docs/media/system-memory.png"><img src="docs/media/system-memory.png" alt="The memory use and the top processes"></a><br><sub>The memory use and the top processes</sub></td>
-    <td align="center" width="25%"><a href="docs/media/ports.png"><img src="docs/media/ports.png" alt="The ports of your programs, by project"></a><br><sub>The ports of your programs, by project</sub></td>
+    <td align="center" width="33%"><a href="docs/media/lazygit.png"><img src="docs/media/lazygit.png" alt="lazygit with delta: what an agent changed"></a><br><sub>lazygit with delta: what an agent changed</sub></td>
+    <td align="center" width="33%"><a href="docs/media/docker-containers.png"><img src="docs/media/docker-containers.png" alt="Docker: the containers, colored by state"></a><br><sub>Docker: the containers, colored by state</sub></td>
+    <td align="center" width="33%"><a href="docs/media/btop.png"><img src="docs/media/btop.png" alt="btop: a live view of the machine"></a><br><sub>btop: a live view of the machine</sub></td>
   </tr>
 </table>
 
