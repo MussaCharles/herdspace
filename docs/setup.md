@@ -272,7 +272,15 @@ The palette has the same actions in the herdspace group: "Add a tool" and "Remov
 
 On a Mac, the tools come from Homebrew. On Linux, they come from their release pages to `~/.local/bin`, with a pinned version and a checksum, as the other tools do. ncdu comes from the download page of its author, and its pin was made from files with a good PGP signature of the author. `herdspace update` keeps each added tool at the pinned version.
 
-mermaid-cli is an npm package, on Linux and on macOS. Node.js and npm are part of the server setup. herdspace downloads the pinned package, compares its checksum, and installs it with npm in `~/.local/share/herdspace/npm`, with the command `mmdc` in `~/.local/bin`. npm then installs the packages that mermaid-cli needs, and Puppeteer downloads a copy of Chromium (about 200 MB) to `~/.cache/puppeteer`. mermaid-cli draws each diagram in that copy of Chromium. On Debian or Ubuntu, Chromium needs some system libraries. `herdspace add mermaid-cli` asks before it installs them with `sudo apt-get`, and prints the command if you say no. `herdspace remove mermaid-cli` keeps `~/.cache/puppeteer`, because other programs can use it.
+mermaid-cli is an npm package, on Linux and on macOS. Node.js and npm are part of the server setup. herdspace keeps a lockfile for it in `lib/herdspace/mermaid-cli`, and `npm ci` installs exactly those versions in `~/.local/share/herdspace/npm`, with a check of each package against its checksum. The lockfile keeps Puppeteer 24, the last version that runs on Node.js 18, which Debian 12 and Ubuntu 24.04 have. The command `mmdc` in `~/.local/bin` starts mermaid-cli with the settings of Puppeteer for the machine. mermaid-cli draws each diagram in a copy of Chromium. The npm packages take about 520 MB, and Chromium about 260 MB.
+
+| System | Chromium |
+|--------|----------|
+| macOS, and Linux on x86_64 | Puppeteer downloads the headless shell of Chromium to `~/.cache/puppeteer`. On Debian or Ubuntu, it needs some system libraries. `herdspace add mermaid-cli` asks before it installs them with `sudo apt-get`, and prints the command if you say no. |
+| Debian on ARM | Google publishes no Chromium for Linux on ARM, so herdspace asks to install the `chromium` package of Debian with `sudo apt-get`. |
+| Ubuntu on ARM | Ubuntu has Chromium only as a snap, which mermaid-cli cannot use. The reader shows the source of each diagram. |
+
+`herdspace remove mermaid-cli` keeps `~/.cache/puppeteer`, because other programs can use it.
 
 herdspace changes only the tools that it added. If you installed a tool yourself, `herdspace add` and `herdspace remove` leave it, and the palette uses it. `herdspace uninstall` removes the tools that herdspace added.
 

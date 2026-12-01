@@ -27,12 +27,10 @@ tar -czf "$tmp/release/btop.tar.gz" -C "$tmp/release/btop" btop
 printf '#!/bin/sh\necho ncdu 2.9.1\n' >"$tmp/release/ncdu/ncdu"
 chmod 755 "$tmp/release/ncdu/ncdu"
 tar -czf "$tmp/release/ncdu.tar.gz" -C "$tmp/release/ncdu" ncdu
-printf 'a package of npm\n' >"$tmp/release/mermaid-cli.tgz"
 pins() {
   printf 'lazydocker\t%s\tx86_64\thttps://example.invalid/lazydocker.tar.gz\t%s\n' "$1" "$(sha "$tmp/release/lazydocker.tar.gz")"
   printf 'btop\t1.0\tx86_64\thttps://example.invalid/btop.tar.gz\t%s\n' "$(sha "$tmp/release/btop.tar.gz")"
   printf 'ncdu\t2.9.1\tx86_64\thttps://example.invalid/ncdu.tar.gz\t%s\n' "$(sha "$tmp/release/ncdu.tar.gz")"
-  printf 'mermaid-cli\t11.17.1\tany\thttps://example.invalid/mermaid-cli.tgz\t%s\n' "$(sha "$tmp/release/mermaid-cli.tgz")"
 }
 pins 1.0 >"$STATE/versions.tsv"
 
@@ -60,15 +58,14 @@ case "$1" in
   list) grep -qx "${3:-$2}" "$list" 2>/dev/null ;;
 esac
 STUB
-# The stub npm makes the command of the package, and logs each call.
+# The stub npm makes the command of the package in the current folder, and
+# logs each call with the folder and its files.
 cat >"$tmp/bin/npm" <<'STUB'
 #!/usr/bin/env bash
-echo "npm $*" >>"$HOME/npm.log"
-prefix=""
-while [ "$#" -gt 0 ]; do case "$1" in --prefix) prefix="$2"; shift ;; esac; shift; done
-mkdir -p "$prefix/node_modules/.bin"
-printf '#!/bin/sh\necho 11.17.1\n' >"$prefix/node_modules/.bin/mmdc"
-chmod 755 "$prefix/node_modules/.bin/mmdc"
+echo "npm $* in $PWD with $(ls | tr '\n' ' ') chrome-skip=${PUPPETEER_CHROME_SKIP_DOWNLOAD:-}" >>"$HOME/npm.log"
+mkdir -p node_modules/.bin
+printf '#!/bin/sh\necho 11.17.1\n' >node_modules/.bin/mmdc
+chmod 755 node_modules/.bin/mmdc
 STUB
 # The stub dpkg-query has each library of Chromium, except libgbm1.
 cat >"$tmp/bin/dpkg-query" <<'STUB'
@@ -94,11 +91,11 @@ out="$(hs add vim)"; rc=$?
 contains "$out" "'vim' is not an optional tool" 'add with an unknown name says so'
 [ "$rc" -eq 2 ] && pass 'add with an unknown name exits 2' || fail "add with an unknown name exits 2: ${rc}"
 
-# mermaid-cli comes from npm: the pinned file, its checksum, and a link to mmdc.
+# mermaid-cli comes from npm ci with the lockfile of herdspace, and a link to mmdc.
 out="$(hs add mermaid-cli </dev/null)"
 contains "$out" 'mermaid-cli 11.17.1: mmdc is in ~/.local/bin' 'add installs mermaid-cli with npm'
 contains "$out" 'apt-get install -y --no-install-recommends libgbm1' 'add names the missing libraries of Chromium'
-grep -q "npm install --prefix $STATE/npm/mermaid-cli" "$HOME/npm.log" && pass 'npm installs in the state folder' || fail "npm installs in the state folder: $(cat "$HOME/npm.log")"
+grep -q "npm ci .* in $STATE/npm/mermaid-cli with package-lock.json package.json *chrome-skip=true" "$HOME/npm.log" && pass 'npm ci installs from the lockfile in the state folder' || fail "npm ci installs from the lockfile in the state folder: $(cat "$HOME/npm.log")"
 contains "$("$HOME/.local/bin/mmdc")" '11.17.1' 'mmdc runs'
 contains "$(hs add mermaid-cli)" 'mermaid-cli is added already' 'add mermaid-cli again changes nothing'
 contains "$(hs add)" 'mermaid-cli added by herdspace' 'the list shows mermaid-cli'
@@ -106,12 +103,7 @@ out="$(hs remove mermaid-cli)"
 contains "$out" 'Removed mermaid-cli' 'remove removes mermaid-cli'
 contains "$out" '.cache/puppeteer stays' 'remove says that Chromium stays'
 [ ! -e "$HOME/.local/bin/mmdc" ] && [ ! -e "$STATE/npm/mermaid-cli" ] && pass 'remove drops mmdc and its packages' || fail 'remove drops mmdc and its packages'
-cp "$STATE/versions.tsv" "$tmp/good.tsv"
-awk -F '\t' -v OFS='\t' '$1 == "mermaid-cli" {$5 = "0000"} {print}' "$tmp/good.tsv" >"$STATE/versions.tsv"
-out="$(hs add mermaid-cli </dev/null)"
-contains "$out" 'The checksum of mermaid-cli does not match' 'a wrong checksum stops the npm install'
-[ ! -e "$HOME/.local/bin/mmdc" ] && pass 'a wrong checksum installs no mmdc' || fail 'a wrong checksum installs no mmdc'
-cp "$tmp/good.tsv" "$STATE/versions.tsv"
+grep -q '"puppeteer": "24\.' "$ROOT/lib/herdspace/mermaid-cli/package-lock.json" && pass 'the lockfile keeps Puppeteer 24, the last one for Node.js 18' || fail 'the lockfile keeps Puppeteer 24'
 
 # A wrong checksum installs nothing.
 cp "$STATE/versions.tsv" "$tmp/good.tsv"

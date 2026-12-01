@@ -9,10 +9,10 @@
 # in tools/versions.tsv. The setup copies that file to the state folder, so
 # that herdspace add can use it later.
 #
-# mermaid-cli is an npm package, on Linux and on macOS: the file must match
-# its checksum, npm installs it in the state folder, and ~/.local/bin/mmdc
-# links to it. At its install, npm downloads a copy of Chromium (the headless
-# shell) for Puppeteer to ~/.cache/puppeteer. On Linux, Chromium needs some
+# mermaid-cli is an npm package, on Linux and on macOS. lib/herdspace/mermaid-cli
+# holds its package.json and package-lock.json: npm ci installs exactly these
+# versions in the state folder, and ~/.local/bin/mmdc links to it. Puppeteer
+# downloads the headless shell of Chromium to ~/.cache/puppeteer. On Linux, Chromium needs some
 # system libraries. herdspace add asks before it installs them with apt-get.
 #
 # ${STATE}/tools lists the tools that herdspace installed, one name a line.
@@ -28,6 +28,14 @@ tool_command() { case "$1" in mermaid-cli) printf 'mmdc' ;; *) printf '%s' "$1" 
 # tool_npm NAME succeeds if NAME is an npm package.
 tool_npm() { [ "$1" = mermaid-cli ]; }
 
+# The folder of this file, with the lockfile of each npm tool.
+TOOLS_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# tool_npm_version NAME prints the version of NAME in its package.json.
+tool_npm_version() {
+  sed -n 's/.*"@mermaid-js\/mermaid-cli": *"\([^"]*\)".*/\1/p' "${TOOLS_LIB}/$1/package.json" 2>/dev/null
+}
+
 # The system libraries of Chromium on Debian and Ubuntu, for mermaid-cli.
 CHROMIUM_LIBS="libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2 fonts-liberation"
 
@@ -39,7 +47,7 @@ tool_about() {
     lazydocker) printf 'A terminal UI for Docker: containers, logs, and stats. The palette opens it from the Docker group.' ;;
     ncdu) printf 'An interactive view of disk use: folders and files from big to small. The palette opens it from the System group.' ;;
     btop) printf 'A live view of the CPU, memory, disks, network, and processes. The palette opens it from the System group.' ;;
-    mermaid-cli) printf 'Draws the Mermaid diagrams of a Markdown file in hopen --read. It needs Node.js, and downloads a copy of Chromium (about 200 MB).' ;;
+    mermaid-cli) printf 'Draws the Mermaid diagrams of a Markdown file in hopen --read. It needs Node.js, and takes about 800 MB: its npm packages and a copy of Chromium.' ;;
   esac
 }
 
@@ -100,16 +108,16 @@ tools_arch() {
 # tool_pin NAME prints the line of tools/versions.tsv for NAME and this
 # processor type: name, version, processor, address, checksum.
 tool_pin() {
-  awk -F '\t' -v n="$1" -v a="$(tools_arch)" '$1 == n && ($3 == a || $3 == "any")' "$(tools_state)/versions.tsv" 2>/dev/null | head -n 1
+  awk -F '\t' -v n="$1" -v a="$(tools_arch)" '$1 == n && $3 == a' "$(tools_state)/versions.tsv" 2>/dev/null | head -n 1
 }
 
 # tool_current NAME succeeds if the tool has the pinned version (Linux), or if
 # Homebrew has it (macOS).
 tool_current() {
   if tool_npm "$1"; then
-    local sha
-    sha="$(tool_pin "$1" | cut -f5)"
-    [ -n "$sha" ] && [ "$(cat "$(tools_state)/installed/$1" 2>/dev/null)" = "$sha" ] && [ -x "${HOME}/.local/bin/$(tool_command "$1")" ]
+    [ -f "${TOOLS_LIB}/$1/package-lock.json" ] &&
+      [ "$(cat "$(tools_state)/installed/$1" 2>/dev/null)" = "$(tools_sha "${TOOLS_LIB}/$1/package-lock.json")" ] &&
+      [ -x "${HOME}/.local/bin/$(tool_command "$1")" ]
   elif [ "$(uname -s)" = "Darwin" ]; then
     brew list --formula "$1" >/dev/null 2>&1
   else
@@ -162,13 +170,40 @@ tool_download() {
 }
 
 # chromium_libs_missing prints the libraries of CHROMIUM_LIBS that dpkg does
-# not have. On Ubuntu 24.04, libasound2t64 takes the place of libasound2.
+# not have, by the name that apt knows. Ubuntu 24.04 renamed some of them, for
+# example libasound2 to libasound2t64.
 chromium_libs_missing() {
   local lib
   command -v dpkg-query >/dev/null 2>&1 || return 0
-  for lib in $CHROMIUM_LIBS; do
-    dpkg-query -W -f '${Status}' "$lib" "${lib}t64" 2>/dev/null | grep -q 'install ok installed' || printf '%s ' "$lib"
+  local status policy
+  # Keep each output in a variable: with pipefail, grep -q can stop the pipe
+  # early, and the check then fails at random.
+  for lib in $(chromium_packages); do
+    status="$(dpkg-query -W -f '${Status}\n' "$lib" "${lib}t64" 2>/dev/null || true)"
+    case "$status" in *"install ok installed"*) continue ;; esac
+    policy="$(apt-cache policy "${lib}t64" 2>/dev/null || true)"
+    case "$policy" in
+      *"Candidate: "[0-9]*) printf '%st64 ' "$lib" ;;
+      *) printf '%s ' "$lib" ;;
+    esac
   done
+}
+
+# chromium_packages prints the packages that Chromium needs. Google publishes
+# no Chromium for Linux on ARM, so there the Chromium of Debian comes with
+# its libraries.
+chromium_packages() {
+  if [ "$(tools_arch)" = aarch64 ]; then printf 'chromium fonts-liberation'; else printf '%s' "$CHROMIUM_LIBS"; fi
+}
+
+# system_chromium prints the Chromium of the system, on Linux on ARM.
+system_chromium() {
+  local path
+  for path in /usr/bin/chromium /usr/bin/chromium-browser; do
+    # The chromium-browser of Ubuntu is a script that installs a snap.
+    [ -x "$path" ] && ! grep -q snap "$path" 2>/dev/null && { printf '%s' "$path"; return 0; }
+  done
+  return 1
 }
 
 # chromium_libs installs the missing libraries of Chromium with apt-get, after
@@ -179,10 +214,17 @@ chromium_libs() {
   missing="$(chromium_libs_missing)"
   [ -n "$missing" ] || return 0
   [ "$(id -u)" = 0 ] || sudo="sudo "
-  printf '  Chromium for mmdc needs these system libraries: %s\n' "$missing"
-  if [ -t 0 ] && [ "${ASSUME_YES:-0}" != "1" ]; then
-    printf '  Install them now with %sapt-get? [Y/n] ' "$sudo"
-    IFS= read -r answer || answer="n"
+  if [ "$(tools_arch)" = aarch64 ] && grep -qx 'ID=ubuntu' /etc/os-release 2>/dev/null && ! system_chromium >/dev/null; then
+    printf '  [warn] Ubuntu on ARM has Chromium only as a snap, which mmdc cannot use. The reader shows the source of each diagram.\n'
+    return 0
+  fi
+  printf '  mmdc needs these system packages for Chromium: %s\n' "$missing"
+  if [ "${ASSUME_YES:-0}" = "1" ] || [ -t 0 ]; then
+    answer=y
+    if [ "${ASSUME_YES:-0}" != "1" ]; then
+      printf '  Install them now with %sapt-get? [Y/n] ' "$sudo"
+      IFS= read -r answer || answer="n"
+    fi
     case "$answer" in n | N | no | No) ;; *)
       # shellcheck disable=SC2086
       ${sudo}apt-get install -y --no-install-recommends $missing && return 0 ;;
@@ -191,42 +233,45 @@ chromium_libs() {
   printf '  [todo] Install them later: %sapt-get install -y --no-install-recommends %s\n' "$sudo" "$missing"
 }
 
-# tool_npm_install NAME installs the pinned npm package of NAME in the state
-# folder, and links its command in ~/.local/bin.
+# tool_npm_install NAME installs the npm packages of NAME in the state folder,
+# with npm ci and the lockfile in lib/herdspace/NAME, and links its command
+# in ~/.local/bin. npm ci checks each package against its checksum in the
+# lockfile. Puppeteer downloads only the headless shell of Chromium.
 tool_npm_install() {
-  local name="$1" line version url sha tmp dir cmd
+  local name="$1" src dir cmd lock version
   command -v npm >/dev/null 2>&1 || { printf '  [err]  %s needs npm, which comes with Node.js. Run herdspace update, and try again.\n' "$name" >&2; return 1; }
-  line="$(tool_pin "$name")"
-  [ -n "$line" ] || { printf '  [err]  No pinned release of %s. Run herdspace update, and try again.\n' "$name" >&2; return 1; }
-  version="$(printf '%s' "$line" | cut -f2)"
-  url="$(printf '%s' "$line" | cut -f4)"
-  sha="$(printf '%s' "$line" | cut -f5)"
+  src="${TOOLS_LIB}/${name}"
+  lock="${src}/package-lock.json"
+  [ -f "$lock" ] || { printf '  [err]  No lockfile for %s in %s. Run herdspace update, and try again.\n' "$name" "$src" >&2; return 1; }
   cmd="$(tool_command "$name")"
-  tmp="$(mktemp -d)"
-  printf '  Downloading %s %s.\n' "$name" "$version"
-  if ! tool_download "$url" "${tmp}/package.tgz"; then
-    rm -rf "$tmp"
-    printf '  [err]  Could not download %s.\n' "$url" >&2
-    return 1
-  fi
-  if [ "$(tools_sha "${tmp}/package.tgz")" != "$sha" ]; then
-    rm -rf "$tmp"
-    printf '  [err]  The checksum of %s does not match. Nothing was installed.\n' "$name" >&2
-    return 1
-  fi
+  version="$(tool_npm_version "$name")"
   chromium_libs
   dir="$(tools_state)/npm/${name}"
   rm -rf "$dir"
   mkdir -p "$dir" "${HOME}/.local/bin" "$(tools_state)/installed"
-  printf '  npm installs %s and its packages, and Puppeteer downloads Chromium. This can take a few minutes.\n' "$name"
-  if ! npm install --prefix "$dir" --no-audit --no-fund --loglevel=error "${tmp}/package.tgz"; then
-    rm -rf "$tmp" "$dir"
+  cp "${src}/package.json" "$lock" "$dir/"
+  local skip=false browser="" config
+  if [ "$(uname -s)" = Linux ] && [ "$(tools_arch)" = aarch64 ]; then
+    skip=true  # No Chromium of Google for Linux on ARM: use the one of the system.
+    browser="$(system_chromium || true)"
+  fi
+  printf '  npm installs %s %s and its packages, and Puppeteer downloads Chromium. This can take a few minutes.\n' "$name" "$version"
+  if ! (cd "$dir" && PUPPETEER_CHROME_SKIP_DOWNLOAD=true PUPPETEER_CHROME_HEADLESS_SHELL_SKIP_DOWNLOAD="$skip" npm ci --no-audit --no-fund --loglevel=error); then
+    rm -rf "$dir"
     printf '  [err]  npm could not install %s.\n' "$name" >&2
     return 1
   fi
-  ln -sf "${dir}/node_modules/.bin/${cmd}" "${HOME}/.local/bin/${cmd}"
-  printf '%s' "$sha" >"$(tools_state)/installed/${name}"
-  rm -rf "$tmp"
+  # The settings of Puppeteer: the Chromium of the system on ARM, and no
+  # sandbox for root, because Chromium does not start as root with it.
+  config="{"
+  [ -z "$browser" ] || config="${config}\"executablePath\": \"${browser}\", "
+  if [ "$(id -u)" = 0 ]; then config="${config}\"args\": [\"--no-sandbox\"]"; else config="${config}\"args\": []"; fi
+  printf '%s}\n' "$config" >"${dir}/puppeteer.json"
+  rm -f "${HOME}/.local/bin/${cmd}"
+  printf '#!/bin/sh\n# herdspace: %s with the settings of Puppeteer for this machine.\nexec "%s" -p "%s" "$@"\n' \
+    "$name" "${dir}/node_modules/.bin/${cmd}" "${dir}/puppeteer.json" >"${HOME}/.local/bin/${cmd}"
+  chmod 755 "${HOME}/.local/bin/${cmd}"
+  tools_sha "$lock" >"$(tools_state)/installed/${name}"
   printf '  [ok]   %s %s: %s is in ~/.local/bin.\n' "$name" "$version" "$cmd"
 }
 

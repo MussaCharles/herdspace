@@ -360,7 +360,7 @@ class ReaderTest(unittest.TestCase):
         with mock.patch.object(reader.shutil, "which", lambda name: None):
             r.layout()
         self.assertIn("graph TD", "\n".join(r.page.plain))
-        self.assertTrue(any("Install mermaid-cli (mmdc)" in line for line in r.page.plain))
+        self.assertTrue(any("Run herdspace add mermaid-cli" in line for line in r.page.plain))
         with mock.patch.object(reader.shutil, "which", lambda name: "/bin/mmdc"):
             r.layout()
             r.layout()

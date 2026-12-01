@@ -14,7 +14,7 @@ TOOLS = {
     "lazydocker": "A terminal UI for Docker: containers, logs, and stats.",
     "btop": "A live view of the CPU, memory, disks, network, and processes.",
     "ncdu": "An interactive view of disk use: folders and files from big to small.",
-    "mermaid-cli": "Draws the Mermaid diagrams of a Markdown file in the reader. Downloads Chromium (about 200 MB).",
+    "mermaid-cli": "Draws the Mermaid diagrams of a Markdown file in the reader. Takes about 800 MB with Chromium.",
 }
 COMMANDS = {"mermaid-cli": "mmdc"}  # A tool whose command has another name.
 
