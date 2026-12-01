@@ -4,6 +4,20 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `hopen --read` shows a Mermaid diagram as a picture when mermaid-cli (`mmdc`) is installed. Without it, the reader shows the source of the diagram and a note.
+- The arrow `«` at the bottom of the contents of the reader hides them, and `»` at the bottom left shows them again, as in the sidebar of Herdr.
+- `h` moves the focus of the reader to the contents, and `j` and `k` then move through the headings. The text follows the chosen heading. A click on a heading also moves the focus to the contents.
+
+### Changed
+
+- The reader loads the images ahead of the scroll, in a background thread, so that a scroll never waits for a large file. A large image goes to the terminal as a smaller copy. An image that is still loading shows its name.
+
+### Fixed
+
+- Parts of an image in the reader no longer go blank in a fast scroll. Each cell of an image now names its row and its column, so that a partial redraw of Herdr keeps its place.
+
 ## [0.24.1] - 2026-12-01
 
 ### Added

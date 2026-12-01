@@ -43,7 +43,7 @@ The setup installs the modules before the command, so that a new command never r
 | `lib/hopen/quickopen.py` | Quick open, like `Ctrl+P` in VS Code, and the menus of `hopen --find` and `--grep`. |
 | `lib/hopen/markdown.py` | Renders Markdown as lines of terminal text for `hopen --read`: headings, lists, tables, code, quotes, links, simple HTML, and the places of the images. |
 | `lib/hopen/reader.py` | `hopen --read`: the pager, with the contents on the left, the search, and the keys. It loads the file again when the file changes. |
-| `lib/hopen/images.py` | The images of `hopen --read`, with the Kitty graphics protocol and Unicode placeholders: each image goes to the terminal once. |
+| `lib/hopen/images.py` | The images of `hopen --read`, with the Kitty graphics protocol and Unicode placeholders: each image goes to the terminal once. A thread prepares the images ahead of the scroll, and draws Mermaid diagrams. |
 | `lib/hopen/ports.py` | `hopen --ports`, like the Ports view of VS Code. |
 | `lib/hopen/docker.py` | The views of the Docker group of the palette. Each view only reads. |
 | `lib/hopen/system.py` | The views of the System group of the palette: disk, memory, CPU, users, uptime, GPU. Each view only reads. |

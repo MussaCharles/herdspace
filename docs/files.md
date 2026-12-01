@@ -82,8 +82,9 @@ The reader keeps the place where you stopped in each file, and opens the file th
 | Go to the top, or the end | `g`, `G` |
 | Go to the next, or the previous heading | `]`, `[` |
 | Search, and go to the next or the previous result | `/`, then `n` or `N`. `Esc` clears the search. |
-| Show or hide the contents | `t` |
-| Go to the contents, choose a heading, and go there | `Tab`, then `j` and `k`, then `Enter`. Or click the heading. |
+| Show or hide the contents | `t`, or click the arrow `«` at the bottom of the contents, or `»` at the bottom left |
+| Move in the contents: the text follows the chosen heading | `h` or `Tab`, then `j` and `k`, `d` and `u`, `g` and `G`. Or click a heading. |
+| Go back to the text | `l`, `Enter`, `Tab`, or `Esc` |
 | Make the contents narrower, or wider | `<`, `>`, or drag the line beside the contents with the mouse |
 | Show the text at most 100 cells wide, or fill the window again | `w` |
 | Open the file in the editor | `e` |
@@ -92,9 +93,15 @@ The reader keeps the place where you stopped in each file, and opens the file th
 
 The images use the Kitty graphics protocol. Ghostty and Kitty support it, and Herdr passes it on to Ghostty. The reader sends each image to the terminal once. After that, the image moves like text when you scroll, so the scroll stays fast. PNG files go as they are. For a JPEG, GIF, or WebP file, the reader makes a PNG copy with `sips` on macOS, or ImageMagick (`magick`) on Linux. Without them, and for an image on the web, the reader shows the name of the image. To read with no images, run `hopen --read FILE --no-images`.
 
+The reader loads the images ahead of the scroll. A background thread reads them, the images near the screen first, and the reader sends the images of the next two screens to the terminal while you read. An image that is still loading shows "Loading" and its name, so that the scroll never waits for a large file. An image that is much larger than its place on the screen goes to the terminal as a smaller copy, made with `sips` or `magick`.
+
+A Mermaid diagram (a code block with the language `mermaid`) shows as a picture when mermaid-cli is installed. The reader draws it with `mmdc` in the background, and shows its source until the picture is ready. Without `mmdc`, the reader shows the source and a note. To install mermaid-cli, run `npm install -g @mermaid-js/mermaid-cli`. It needs Node.js, and it downloads a copy of Chromium to draw the diagrams.
+
+The reader keeps the image copies and the diagrams in `~/.cache/herdspace/reader`, and removes them after 30 days.
+
 ![The reader: the README of herdspace with its contents on the left and its images in a grid](media/reader.png)
 
-The contents on the left show where you are: the current heading has a bar and the accent color, and the top line counts the headings. `Tab` moves the focus to them. A search marks each result, and the bottom line counts them:
+The contents on the left show where you are: the current heading has a bar and the accent color, and the top line counts the headings. `h` or `Tab` moves the focus to them, and then `j` and `k` move through the headings. A search marks each result, and the bottom line counts them:
 
 ![The reader: the contents on the left, and a search for neovim with each result marked](media/reader-search.png)
 

@@ -270,8 +270,9 @@ def split_row(line):
 class Renderer:
     """Turns the blocks of a file into the lines of a Page."""
 
-    def __init__(self, width, folder, image_box, color=True):
+    def __init__(self, width, folder, image_box, color=True, diagram=None):
         self.width, self.folder, self.image_box, self.color = width, folder, image_box, color
+        self.diagram = diagram
         self.page = Page()
         self.depth = 0
 
@@ -316,7 +317,10 @@ class Renderer:
                     body.append(lines[i][len(fence.group(1)):] if lines[i].startswith(fence.group(1)) else lines[i])
                     i += 1
                 i += 1
-                self.code(body, lang, pad, width)
+                if (lang or "").strip().lower() == "mermaid" and self.diagram:
+                    self.mermaid(body, pad, width)
+                else:
+                    self.code(body, lang, pad, width)
                 continue
             heading = HEADING.match(line)
             if heading:
@@ -447,10 +451,26 @@ class Renderer:
                     break
         self.add()
 
+    def mermaid(self, body, pad, width):
+        """A Mermaid diagram: its picture, when DIAGRAM gives one, or else its
+        source as code, with the note that DIAGRAM gives."""
+        picture, note = self.diagram("\n".join(body))
+        if picture:
+            self.blank()
+            self.image(("img", picture, "Mermaid diagram", 0), pad, width)
+            self.add()
+            return
+        self.code(body, "mermaid", pad, width)
+        if note:
+            self.page.lines.pop()
+            self.page.plain.pop()
+            self.add(pad + ui.sgr(DIM) + cut(note, width) + RESET)
+            self.add()
+
     def quote(self, body, pad, width):
         self.blank()
         start = len(self.page.lines)
-        inner = Renderer(width - 2, self.folder, self.image_box, self.color)
+        inner = Renderer(width - 2, self.folder, self.image_box, self.color, self.diagram)
         inner.blocks(body, 0, width - 2)
         lines = inner.page.lines
         while lines and not CODES.sub("", lines[-1]).strip():
@@ -673,9 +693,11 @@ class Renderer:
                      if self.color else pad + cut("[image: " + name + "]", width))
 
 
-def render(text, width, folder=".", image_box=None, color=True):
+def render(text, width, folder=".", image_box=None, color=True, diagram=None):
     """Render the Markdown TEXT for WIDTH cells. IMAGE_BOX(path, width, px)
     gives the (cols, rows) of an image that the terminal can show, or None.
-    With COLOR False, the lines have no codes."""
+    With COLOR False, the lines have no codes. DIAGRAM(source) gives the
+    (picture, note) of a Mermaid diagram: the path of its PNG file, or None
+    and a line to show under its source."""
     width = max(20, width)
-    return Renderer(width, folder, image_box or (lambda path, width, px: None), color).render(text)
+    return Renderer(width, folder, image_box or (lambda path, width, px: None), color, diagram).render(text)

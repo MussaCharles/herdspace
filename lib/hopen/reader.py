@@ -10,12 +10,15 @@ exits, as cat does.
 """
 import errno
 import fcntl
+import hashlib
 import json
 import os
 import re
 import select
+import shutil
 import signal
 import struct
+import subprocess
 import sys
 import termios
 import time
@@ -24,7 +27,7 @@ import tty
 from . import core, editor, images, markdown, paint, ui
 
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   "
-        "t: contents   Tab: go to the contents   < >: contents width   w: text width   e: edit   q: quit")
+        "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   e: edit   q: quit")
 IMAGE_SHARE = 0.6  # An image takes at most this share of the height of the screen.
 CELL = (10, 21)  # The size of a cell in pixels when the terminal does not say it.
 CSI = re.compile(r"\033\[([<?]?)([0-9;:]*)([@-~])")
@@ -33,6 +36,10 @@ SIDE_MIN = 14  # The narrowest contents.
 SIDE_STEP = 4  # < and > change the width of the contents by this many cells.
 SIDE_ROWS = 2  # The title of the contents and its line.
 PLACES = 200  # The reader keeps the place of this many files.
+AHEAD = 2  # The reader sends the images this many screens above and below to the terminal ahead of the scroll.
+HIDE, SHOW = "«", "»"  # The arrows at the bottom that hide and show the contents, as in the sidebar of Herdr.
+KEEP_DAYS = 30  # The reader removes its image copies and diagrams after this many days.
+MERMAID_TIME = 60  # mmdc stops after this many seconds.
 MATCH = "\033[7m"
 NO_MATCH = "\033[27m"
 
@@ -217,6 +224,7 @@ class Reader:
         self.mtime = None
         self.text = ""
         self.term = images.Terminal(self.write, self.state_dir)
+        self.drawing = set()  # The Mermaid diagrams that mmdc draws now.
         self.wake_r, self.wake_w = os.pipe()
         self.pending = []
 
@@ -254,6 +262,25 @@ class Reader:
         size = images.size_of(path)
         return images.box(size, width, max(4, int((self.rows - 1) * IMAGE_SHARE)), self.cell, px_width)
 
+    def diagram(self, source):
+        """The (picture, note) of a Mermaid diagram. mmdc draws it in the
+        thread of the images, and the reader keeps the picture, so the next
+        start shows it at once."""
+        folder = os.path.join(self.state_dir, "diagrams")
+        key = hashlib.sha256(("dark\n" + source).encode("utf-8", "replace")).hexdigest()[:24]
+        picture = os.path.join(folder, key + ".png")
+        if os.path.isfile(picture):
+            return picture, ""
+        if os.path.isfile(picture + ".failed"):
+            return None, "mmdc could not draw this diagram. Press e to read its source in the editor."
+        mmdc = shutil.which("mmdc")
+        if not mmdc:
+            return None, "Install mermaid-cli (mmdc) to see this diagram as a picture."
+        if key not in self.drawing:
+            self.drawing.add(key)
+            self.term.job(lambda: draw_diagram(mmdc, source, picture))
+        return None, "Drawing the diagram…"
+
     def layout(self):
         """Render the file for the size of the terminal, and keep the place."""
         old_total = len(getattr(self, "page", markdown.Page()).lines) or 1
@@ -261,6 +288,7 @@ class Reader:
         self.rows, self.cols, cell = terminal_size(self.fd_out)
         if cell:
             self.cell = cell
+        self.term.cell = self.cell
         self.height = max(1, self.rows - 1)
         for side in (self.side_width(), 0):
             self.side = side
@@ -269,7 +297,8 @@ class Reader:
             self.width = min(TEXT_WIDTH, room) if self.narrow else room
             self.left += (room - self.width) // 2
             self.page = markdown.render(self.text, self.width, self.folder,
-                                        self.image_box if self.show_images else None, True)
+                                        self.image_box if self.show_images else None, True,
+                                        self.diagram if self.show_images else None)
             if self.page.headings or not side:
                 break
         self.image_rows = {}
@@ -381,7 +410,32 @@ class Reader:
                 current = n
         return current
 
+    def near(self):
+        """The images from the screen outward: the images on the screen,
+        then below it, then above it. Each is (distance, key)."""
+        found = []
+        bottom = self.top + self.height
+        for image in self.page.images:
+            end = image.line + image.rows
+            if end > self.top and image.line < bottom:
+                distance = 0
+            elif image.line >= bottom:
+                distance = image.line - bottom + 1
+            else:
+                distance = self.top - end + 1 + self.height // 2  # Below first: most people read down.
+            found.append((distance, (image.path, image.cols, image.rows)))
+        found.sort(key=lambda item: item[0])
+        return found
+
+    def unsent(self):
+        """The prepared images within AHEAD screens that the terminal does not
+        have yet."""
+        return [key for distance, key in self.near()
+                if distance <= AHEAD * self.height and key not in self.term.sent and self.term.is_ready(key)]
+
     def draw(self):
+        if self.show_images and self.term.notify:
+            self.term.want([key for _, key in self.near()])
         out = ["\033[?2026h"]
         heads = self.page.headings
         current = self.current_heading() if heads else -1
@@ -402,6 +456,8 @@ class Reader:
                     out.append(self.image_line(k))
                 else:
                     out.append(mark(self.page.lines[k], spans.get(k)))
+        if not self.side and self.page.headings and self.cols >= 60 and self.left > 1:
+            out.append(f"\033[{self.height};1H" + ui.sgr(ui.UI_DIM) + SHOW + markdown.RESET)
         out.append(self.status())
         out.append("\033[?2026l")
         self.write("".join(out))
@@ -410,7 +466,7 @@ class Reader:
         """The first heading that the contents show: the current heading, or
         the chosen one, stays in the top third."""
         heads = self.page.headings
-        rows = self.height - SIDE_ROWS
+        rows = self.height - SIDE_ROWS - 1  # The last row holds the arrow.
         if not (self.side and heads) or rows < 1:
             return 0
         focus = self.selected if self.focus == "toc" else current
@@ -428,10 +484,13 @@ class Reader:
             if markdown.width_of(title + count) + 2 > width:
                 count = ""
             gap = max(1, width - 1 - len(title) - len(count))
-            return (" " + markdown.BOLD + ui.sgr(ui.UI_DIM) + title + markdown.RESET + " " * gap
+            title_color = ui.UI_ACCENT if self.focus == "toc" else ui.UI_DIM
+            return (" " + markdown.BOLD + ui.sgr(title_color) + title + markdown.RESET + " " * gap
                     + ui.sgr(ui.UI_DIM) + count + markdown.RESET)
         if y == 1:
             return " " + ui.sgr(ui.UI_DIM) + "─" * (width - 1) + markdown.RESET
+        if y == self.height - 1:
+            return " " * (width - 1) + ui.sgr(ui.UI_DIM) + HIDE + markdown.RESET
         n = side_top + y - SIDE_ROWS
         if n >= len(heads):
             return ""
@@ -455,12 +514,15 @@ class Reader:
     def image_line(self, k):
         out, pos = [], 0
         for col, image, r in sorted(self.image_rows[k], key=lambda item: item[0]):
-            image_id = self.term.image_id(image.path, image.cols, image.rows)
+            key = (image.path, image.cols, image.rows)
+            loading = bool(self.term.notify) and key not in self.term.sent and not self.term.is_ready(key)
+            image_id = None if loading else self.term.image_id(*key)
             out.append(" " * max(0, col - pos))
             if image_id:
                 out.append(images.rows_of(image_id, image.cols, image.rows)[r])
             elif r == 0:
-                out.append(ui.sgr(ui.UI_DIM) + markdown.cut("󰋩 " + (image.alt or os.path.basename(image.path)), image.cols)
+                name = image.alt or os.path.basename(image.path)
+                out.append(ui.sgr(ui.UI_DIM) + markdown.cut("󰋩 " + ("Loading " + name + "…" if loading else name), image.cols)
                            + markdown.RESET)
             pos = col + image.cols
         line = self.page.lines[k]
@@ -549,8 +611,8 @@ class Reader:
             except InterruptedError:
                 continue
             if self.wake_r in ready:
-                os.read(self.wake_r, 64)
-                return ["resize"]
+                woke = os.read(self.wake_r, 4096)
+                return [name for mark, name in ((b"r", "resize"), (b"d", "diagram"), (b"i", "image")) if mark in woke]
             if not ready:
                 return []
             data = os.read(self.fd_in, 4096)
@@ -586,18 +648,27 @@ class Reader:
             return True
         if self.focus == "toc":
             heads = self.page.headings
+            moved = True
             if key in ("j", "down", "\x0e"):
                 self.selected = min(len(heads) - 1, self.selected + 1)
             elif key in ("k", "up", "\x10"):
                 self.selected = max(0, self.selected - 1)
+            elif key in ("d", "\x04", " ", "pgdn"):
+                self.selected = min(len(heads) - 1, self.selected + max(1, (self.height - SIDE_ROWS) // 2))
+            elif key in ("u", "\x15", "b", "pgup"):
+                self.selected = max(0, self.selected - max(1, (self.height - SIDE_ROWS) // 2))
             elif key in ("g", "home"):
                 self.selected = 0
             elif key in ("G", "end"):
                 self.selected = len(heads) - 1
+            else:
+                moved = False
+            if moved:
+                self.go_line(heads[self.selected][2])  # The text follows the chosen heading.
             elif key in ("\r", "\n", "l", "right"):
                 self.go_line(heads[self.selected][2])
                 self.focus = "text"
-            elif key in ("\t", "esc", "h", "left", "backtab"):
+            elif key in ("\t", "esc", "backtab"):
                 self.focus = "text"
             elif key == "t":
                 self.focus = "text"
@@ -645,7 +716,10 @@ class Reader:
             self.layout()
             if not self.side and self.toc:
                 self.message = "No contents: the file has no headings, or the terminal is too narrow."
-        elif key in ("\t", "backtab"):
+        elif key in ("\t", "backtab", "h", "left"):
+            if not self.side and self.page.headings and key in ("h", "left"):
+                self.toc = True
+                self.layout()
             if self.side and self.page.headings:
                 self.focus = "toc"
                 self.selected = self.current_heading()
@@ -670,7 +744,13 @@ class Reader:
             return
         row, col = where
         divider = self.side + 2
-        if kind == "click" and self.side and abs(col - divider) <= 1:
+        if kind == "click" and row == self.height and self.side and self.side - 2 <= col <= self.side + 1:
+            self.toc, self.focus = False, "text"
+            self.layout()
+        elif kind == "click" and row == self.height and not self.side and col <= 2 and self.page.headings:
+            self.toc = True
+            self.layout()
+        elif kind == "click" and self.side and abs(col - divider) <= 1:
             self.dragging = True
         elif kind == "drag" and self.dragging:
             if col - 2 != self.side:
@@ -682,7 +762,7 @@ class Reader:
             n = self.side_top(self.current_heading()) + row - 1 - SIDE_ROWS
             if 0 <= n < len(heads):
                 self.go_line(heads[n][2])
-                self.focus = "text"
+                self.focus, self.selected = "toc", n  # Then j and k go on from this heading.
 
     # Start and end -------------------------------------------------------------
 
@@ -706,6 +786,10 @@ class Reader:
         self.write("\033[?1049h\033[?25l\033[?1000h\033[?1002h\033[?1006h\033[2J")
         answer = self.probe() if self.image_mode != "off" else False
         self.show_images = images_wanted(self.image_mode, answer)
+        self.term.cell = self.cell
+        if self.show_images:
+            prune(self.state_dir)
+            self.term.start(lambda kind: os.write(self.wake_w, kind.encode()))
 
     def stop(self):
         self.term.clear()
@@ -727,14 +811,21 @@ class Reader:
             self.go_place()
             self.draw()
             while True:
-                key = self.next_key(1.0)
+                ahead = self.unsent() if self.show_images and not self.pending else []
+                key = self.next_key(0.02 if ahead else 1.0)
                 if key is None:
-                    if self.changed():
+                    if ahead:
+                        self.term.image_id(*ahead[0])  # Send one image ahead of the scroll, then look for keys again.
+                    elif self.changed():
                         self.load()
                         self.layout()
                         self.draw()
                     continue
-                if key == "resize":
+                if key == "image":
+                    if not self.pending:
+                        self.draw()
+                    continue
+                if key in ("resize", "diagram"):
                     self.layout()
                 elif not self.handle(key):
                     self.keep_place()
@@ -745,6 +836,50 @@ class Reader:
             self.stop()
             signal.signal(signal.SIGWINCH, previous)
         return 0
+
+
+def prune(folder, days=KEEP_DAYS):
+    """Remove the PNG copies and diagrams in FOLDER that are older than DAYS.
+    The reader makes them again when a file needs them."""
+    end = time.time() - days * 86400
+    for sub in (folder, os.path.join(folder, "diagrams")):
+        try:
+            names = os.listdir(sub)
+        except OSError:
+            continue
+        for name in names:
+            path = os.path.join(sub, name)
+            try:
+                if name.endswith((".png", ".failed")) and os.stat(path).st_mtime < end:
+                    os.remove(path)
+            except OSError:
+                pass
+
+
+def draw_diagram(mmdc, source, picture):
+    """Draw the Mermaid SOURCE to the PNG file PICTURE with mmdc. If mmdc
+    fails, write PICTURE.failed, so that the reader does not try again."""
+    os.makedirs(os.path.dirname(picture), exist_ok=True)
+    work = f"{picture}.{os.getpid()}"
+    try:
+        with open(work + ".mmd", "w", encoding="utf-8") as f:
+            f.write(source)
+        subprocess.run([mmdc, "-q", "-i", work + ".mmd", "-o", work + ".png", "-t", "dark", "-b", "transparent", "-s", "2"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=MERMAID_TIME, check=True)
+        os.replace(work + ".png", picture)
+    except (OSError, subprocess.SubprocessError):
+        try:
+            with open(picture + ".failed", "w", encoding="utf-8") as f:
+                f.write("mmdc failed\n")
+        except OSError:
+            pass
+    finally:
+        for leftover in (work + ".mmd", work + ".png"):
+            try:
+                os.remove(leftover)
+            except OSError:
+                pass
 
 
 def print_page(path, out=None):
