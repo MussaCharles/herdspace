@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-01
+
 ### Added
 
 - `hopen --read` keeps the place where you stopped in each file, and opens the file there the next time. `--line N` starts at the heading of line N of the file, and `--search TEXT` marks each match.
@@ -466,7 +468,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.24.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.24.1...HEAD
+[0.24.1]: https://github.com/MussaCharles/herdspace/compare/0.24.0...0.24.1
 [0.24.0]: https://github.com/MussaCharles/herdspace/compare/0.23.1...0.24.0
 [0.23.1]: https://github.com/MussaCharles/herdspace/compare/0.23.0...0.23.1
 [0.23.0]: https://github.com/MussaCharles/herdspace/compare/0.22.1...0.23.0
