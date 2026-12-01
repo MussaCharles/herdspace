@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-01
+
 ### Added
 
 - `herdspace add mermaid-cli` installs mermaid-cli, so that the reader draws Mermaid diagrams. The setup asks about it, as it does about the other optional tools, and the default answer is no. `npm ci` installs the versions of a lockfile in herdspace, with a check of each package against its checksum. The install takes about 800 MB with Chromium. On Linux, herdspace asks before it installs the packages that Chromium needs with `apt-get`. See docs/setup.md.
@@ -483,7 +485,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.24.1...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.25.0...HEAD
+[0.25.0]: https://github.com/MussaCharles/herdspace/compare/0.24.1...0.25.0
 [0.24.1]: https://github.com/MussaCharles/herdspace/compare/0.24.0...0.24.1
 [0.24.0]: https://github.com/MussaCharles/herdspace/compare/0.23.1...0.24.0
 [0.23.1]: https://github.com/MussaCharles/herdspace/compare/0.23.0...0.23.1
