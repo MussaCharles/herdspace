@@ -3,7 +3,7 @@
 # --server, as the README of that release said, and then runs the setup of this
 # folder with the saved options, as "herdspace update" does. The update must
 # finish with no question and no connection to the server, and the saved setup
-# must drop --server.
+# must drop --server. A release from 0.19.0 on does not save --server.
 # Usage: tests/test-upgrade-client.sh TAG   It runs in a test container.
 set -uo pipefail
 # shellcheck source=tests/sandbox-guard.sh
@@ -27,7 +27,15 @@ if ! curl -fsSL "https://github.com/${REPO}/releases/download/${TAG}/bootstrap.s
   exit 1
 fi
 pass "${TAG} client installs"
-grep -qx 'arg=--server' "$SAVED" && pass "${TAG} saved --server" || fail "${TAG} saved --server: $(cat "$SAVED")"
+# Since 0.19.0, the client setup ignores --server and does not save it. For
+# such a release, the update has no --server to drop and prints no note.
+old_saved=0
+if grep -qx 'arg=--server' "$SAVED"; then
+  old_saved=1
+  pass "${TAG} saved --server"
+else
+  pass "${TAG} did not save --server, so the update has nothing to drop"
+fi
 
 echo "== update to this folder with the saved options"
 # herdspace update passes each saved arg line. The fake ssh fails the test if
@@ -45,7 +53,9 @@ else
   tail -n 20 /tmp/upgrade-client-new.log
   fail "the update with the saved --server runs"
 fi
-grep -q 'does not need --server' /tmp/upgrade-client-new.log && pass "the update says that --server is not needed" || fail "the update says that --server is not needed"
+if [ "$old_saved" = 1 ]; then
+  grep -q 'does not need --server' /tmp/upgrade-client-new.log && pass "the update says that --server is not needed" || fail "the update says that --server is not needed"
+fi
 [ ! -s /tmp/no-ssh/calls ] && pass "the update does not connect to a server" || fail "the update does not connect to a server: $(cat /tmp/no-ssh/calls)"
 grep -q -- '--server\|old-server' "$SAVED" && fail "the saved setup drops --server: $(cat "$SAVED")" || pass "the saved setup drops --server"
 grep -qx 'arg=--no-ghostty' "$SAVED" && pass "the saved setup keeps the other options" || fail "the saved setup keeps the other options: $(cat "$SAVED")"
