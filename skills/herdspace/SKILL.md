@@ -25,7 +25,7 @@ If `hopen --version` fails, herdspace is not installed. `hopen` needs Python 3.1
 | See the tasks of the project of the current folder | `hopen --task </dev/null` |
 | Run a task of the project | `hopen --task test`. In a Herdr pane, the task opens a new pane. Outside Herdr, it runs in the current terminal. |
 | See which programs listen on a TCP port, and their projects | `hopen --ports` |
-| Read a Markdown file, rendered, with its images. Quick open and the search open a Markdown file in this reader too. | `hopen --read FILE` (`--line N`, `--search TEXT`) |
+| Read a Markdown file, rendered, with its images and, with mermaid-cli, its Mermaid diagrams. Quick open and the search open a Markdown file in this reader too. | `hopen --read FILE` (`--line N`, `--search TEXT`) |
 
 These commands are for the person, in their own terminal. They open a menu or an editor, so do not run them yourself:
 
@@ -98,7 +98,7 @@ On a server, `herdspace prefix KEY` changes the prefix key of Herdr, for example
 
 ## Optional tools
 
-On a server, `herdspace add` lists the optional tools: lazydocker, a terminal UI for Docker, btop, a live view of the machine, and ncdu, an interactive view of disk use. `herdspace add NAME` adds one, and `herdspace remove NAME` removes one that herdspace added. Add a tool only when the person asks for it. A tool that the person installed is theirs: herdspace does not change it. If that copy is too old for the palette (ncdu older than 2.5), `herdspace add ncdu` adds a new copy to `~/.local/bin` for the person only, and the old copy stays. `herdspace update` keeps the added tools current.
+On a server, `herdspace add` lists the optional tools: lazydocker, a terminal UI for Docker, btop, a live view of the machine, ncdu, an interactive view of disk use, and mermaid-cli, which lets `hopen --read` draw Mermaid diagrams. mermaid-cli takes about 800 MB with its Chromium, and on Linux it can ask to install the system packages of Chromium. `herdspace add NAME` adds one, and `herdspace remove NAME` removes one that herdspace added. Add a tool only when the person asks for it. A tool that the person installed is theirs: herdspace does not change it. If that copy is too old for the palette (ncdu older than 2.5), `herdspace add ncdu` adds a new copy to `~/.local/bin` for the person only, and the old copy stays. `herdspace update` keeps the added tools current.
 
 ## Rules
 
