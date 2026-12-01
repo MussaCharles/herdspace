@@ -5,7 +5,8 @@ focus on it. In Herdr, Enter opens the file in the focused pane when it runs
 Neovim or is a shell at its prompt, else in the Neovim pane of the tab, else in
 a new split on the right. Ctrl+V, Ctrl+S, and Ctrl+T open a new editor on the
 right, below, or in a new tab. A new editor runs with exec, so that its pane
-closes when Neovim quits.
+closes when Neovim quits. A Markdown file opens in the reader of hopen, and
+Ctrl+E opens it in the editor.
 """
 import os
 import re
@@ -16,6 +17,8 @@ import sys
 from . import core, editor, panes, search, ui
 
 KEYS = {"ctrl-v": "right", "ctrl-s": "down", "ctrl-t": "tab"}
+EXPECT = "ctrl-v,ctrl-s,ctrl-t,ctrl-e"
+MARKDOWN_HELP = "A Markdown file opens in the reader. Ctrl+E opens it in the editor."
 
 
 def need(command, what):
@@ -51,18 +54,20 @@ def quick_open(folder, search_in, home):
     header = "Type to filter. Enter opens the file. Esc closes. In Neovim, Ctrl+Q closes the file."
     if place.pane:
         header += "\nCtrl+V opens a new editor on the right, Ctrl+S below, Ctrl+T in a new tab."
+    header += "\n" + MARKDOWN_HELP
     out = ui.run_fzf_from("Quick open", search.files_command(search_in), root, dimmed, "--ansi", "--prompt",
-                          "Open file > ", "--header", header, "--expect", "ctrl-v,ctrl-s,ctrl-t",
+                          "Open file > ", "--header", header, "--expect", EXPECT,
                           "--preview", preview_file(), "--height", "100%", "--reverse")
     lines = out.split("\n")
     key, name = (lines + ["", ""])[:2]
     if not name:
         return 0
+    read = key != "ctrl-e"
     if not place.pane:
         os.chdir(root)
-        editor.open_in_editor(name)
+        editor.open_in_editor(name, read=read)
     place.where = KEYS.get(key, "")
-    panes.open_target(place, f"{root}/{name}", root, "", home)
+    panes.open_target(place, f"{root}/{name}", root, "", home, read=read)
     return 0
 
 
@@ -92,14 +97,14 @@ def grep_files(folder, text, search_in, home):
             return 0
         os.chdir(folder)
         fields = hit.split(":")
-        editor.open_in_editor(fields[0], fields[1] if len(fields) > 1 else "")
+        editor.open_in_editor(fields[0], fields[1] if len(fields) > 1 else "", text)
     # In a Herdr popup, the result opens like quick open, at its line.
     env = os.environ.get
     place = panes.Place(env("HERDR_ACTIVE_PANE_ID") or "", env("HERDR_ACTIVE_WORKSPACE_ID") or "",
                         env("HERDR_ACTIVE_TAB_ID") or "")
     out = ui.run_fzf_from("Search", command, folder, lambda line: line, *args, "--header",
-                          "Enter opens the result. Ctrl+V opens a new editor on the right, Ctrl+S below, Ctrl+T in a new tab.",
-                          "--expect", "ctrl-v,ctrl-s,ctrl-t", "--preview", preview, "--preview-window", "+{2}-5",
+                          "Enter opens the result. Ctrl+V opens a new editor on the right, Ctrl+S below, Ctrl+T in a new tab.\n"
+                          + MARKDOWN_HELP, "--expect", EXPECT, "--preview", preview, "--preview-window", "+{2}-5",
                           "--height", "100%", "--reverse")
     lines = out.split("\n")
     key, hit = (lines + ["", ""])[:2]
@@ -107,5 +112,6 @@ def grep_files(folder, text, search_in, home):
         return 0
     place.where = KEYS.get(key, "")
     fields = hit.split(":")
-    panes.open_target(place, f"{os.path.abspath(folder)}/{fields[0]}", folder, fields[1] if len(fields) > 1 else "", home)
+    panes.open_target(place, f"{os.path.abspath(folder)}/{fields[0]}", folder, fields[1] if len(fields) > 1 else "", home,
+                      text, key != "ctrl-e")
     return 0

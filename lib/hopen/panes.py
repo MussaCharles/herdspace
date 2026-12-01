@@ -176,14 +176,22 @@ def drop_in(pane, path, line=""):
     focus_pane(pane)
 
 
-def open_target(place, path, root, line, home):
+def open_target(place, path, root, line, home, query="", read=True):
     """Open a file for quick open and search, in this order: the Neovim of the
     focused pane, the focused shell at its prompt, the Neovim pane of the tab,
     or a new split on the right. place.where asks for a new editor in that
     place. A new editor runs with exec, so that its pane closes when Neovim
-    quits."""
+    quits. A Markdown file opens in the reader of hopen, in the focused shell
+    or in a new split, unless READ is False."""
     line = digits(line)
     plus = f"+{line} " if line else ""
+    if read and editor.is_markdown(path):
+        command = editor.reader_command(path, line, query)
+        if not place.where and pane_runs(place.pane, "shell"):
+            run_in(place.pane, command)
+            return
+        run_at(place, "right", os.path.basename(path), root, "exec " + command)
+        return
     if not place.where:
         if pane_runs(place.pane, "editor"):
             drop_in(place.pane, path, line)

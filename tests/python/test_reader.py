@@ -1,5 +1,6 @@
 """hopen --read: the Markdown renderer, the images, and the keys of the reader."""
 import os
+import shutil
 import struct
 import tempfile
 import unittest
@@ -162,21 +163,31 @@ class ImageTest(unittest.TestCase):
 
 
 class ReaderTest(unittest.TestCase):
-    def reader(self, text, rows=20, cols=80):
+    def reader(self, text, rows=20, cols=80, **options):
         tmp = tempfile.mkdtemp()
-        self.addCleanup(lambda: (os.remove(os.path.join(tmp, "doc.md")), os.rmdir(tmp)))
+        self.addCleanup(shutil.rmtree, tmp, True)
         with open(os.path.join(tmp, "doc.md"), "w") as f:
             f.write(text)
-        r = reader.Reader(os.path.join(tmp, "doc.md"), tmp)
+        r = reader.Reader(os.path.join(tmp, "doc.md"), tmp, **options)
         r.load()
-        with mock.patch.object(reader, "terminal_size", lambda fd: (rows, cols, None)):
-            r.layout()
+        size = mock.patch.object(reader, "terminal_size", lambda fd: (rows, cols, None))
+        size.start()
+        self.addCleanup(size.stop)
+        r.layout()
         return r
+
+    def again(self, r):
+        """A new reader of the same file, with the same home."""
+        new = reader.Reader(r.path, r.home)
+        new.load()
+        new.layout()
+        return new
 
     def test_the_keys_of_the_terminal(self):
         self.assertEqual(reader.keys_of(b"jk\x1b[A\x1b[6~\x1bOB\x1b"), ["j", "k", "up", "pgdn", "down", "esc"])
         self.assertEqual(reader.keys_of(b"\x1b[<64;5;5M\x1b[<65;5;5M\x1b[<0;3;7M"),
                          [("wheel", -3), ("wheel", 3), ("click", 7, 3)])
+        self.assertEqual(reader.keys_of(b"\x1b[<32;9;2M\x1b[<0;9;2m"), [("drag", 2, 9), ("release", 2, 9)])
         self.assertEqual(reader.keys_of(b"\x1b_Gi=31;OK\x1b\\\x1b[?62;22cq"), ["q"])
 
     def test_search_finds_and_marks(self):
@@ -218,6 +229,80 @@ class ReaderTest(unittest.TestCase):
         narrow.handle("\r")
         self.assertEqual(narrow.focus, "text")
         self.assertEqual(narrow.top, min(narrow.page.headings[1][2] - 1, narrow.bottom()))
+
+    def test_the_text_fills_the_window(self):
+        text = "# A\n\n" + "word " * 200 + "\n"
+        r = self.reader(text, cols=200)
+        self.assertEqual(r.left + r.width, 198)
+        self.assertGreater(max(markdown.width_of(line) for line in r.page.plain), 150)
+        r.handle("w")
+        self.assertEqual(r.width, reader.TEXT_WIDTH)
+        self.assertTrue(self.again(r).narrow, "w is kept for the next file")
+
+    def test_the_contents_change_their_width(self):
+        text = "# A\n\nx\n\n## B\n\ny\n"
+        r = self.reader(text, cols=120)
+        before = r.side
+        r.handle(">")
+        self.assertEqual(r.side, before + reader.SIDE_STEP)
+        r.handle("<")
+        r.handle("<")
+        self.assertEqual(r.side, before - reader.SIDE_STEP)
+        for _ in range(20):
+            r.handle("<")
+        self.assertEqual(r.side, reader.SIDE_MIN)
+        self.assertEqual(self.again(r).side, reader.SIDE_MIN, "the width is kept for the next file")
+
+    def test_drag_the_line_beside_the_contents(self):
+        r = self.reader("# A\n\nx\n\n## B\n\ny\n", cols=120)
+        r.handle(("click", 5, r.side + 2))
+        r.handle(("drag", 5, 40))
+        r.handle(("release", 5, 40))
+        self.assertEqual(r.side, 38)
+        self.assertFalse(r.dragging)
+        r.handle(("drag", 5, 60))
+        self.assertEqual(r.side, 38, "a drag with no click on the line does nothing")
+
+    def test_the_contents_show_a_title_and_cut_long_headings(self):
+        text = "# Title\n\n## " + "long " * 20 + "\n\nx\n"
+        r = self.reader(text, cols=120)
+        rows = [markdown.CODES.sub("", r.side_line(y, 0, 0)) for y in range(4)]
+        self.assertTrue(rows[0].startswith(" CONTENTS"))
+        self.assertTrue(rows[0].endswith("1/2"))
+        self.assertTrue(rows[2].startswith("▌"), "the current heading has a bar")
+        self.assertTrue(rows[3].endswith("…"))
+        self.assertLessEqual(markdown.width_of(rows[3]), r.side)
+
+    def test_a_click_on_a_heading_goes_there(self):
+        text = "# A\n\n" + "x\n\n" * 40 + "## B\n\ny\n" + "z\n\n" * 40
+        r = self.reader(text, cols=120)
+        r.handle(("click", 1 + reader.SIDE_ROWS + 1, 3))
+        self.assertEqual(r.top, r.page.headings[1][2] - 1)
+
+    def test_a_source_line_finds_its_heading(self):
+        text = "# A\n\n```\n# not a heading\n```\n\n## B\n\ntext\n\n## B\n\nmore\n"
+        heads = markdown.render(text, 60).headings
+        self.assertEqual(reader.heading_at(text, 4, heads), 0)
+        self.assertEqual(reader.heading_at(text, 9, heads), 1)
+        self.assertEqual(reader.heading_at(text, 13, heads), 2)
+
+    def test_line_and_search_set_the_start(self):
+        text = "# A\n\n" + "x\n\n" * 40 + "## B\n\nfind me\n\n" + "z\n\n" * 40
+        r = self.reader(text, line="84", query="find")
+        r.go_place()
+        self.assertEqual(len(r.matches), 1)
+        self.assertLessEqual(r.top, r.matches[0][0])
+        self.assertGreaterEqual(r.top, r.page.headings[1][2] - 1)
+
+    def test_the_place_is_kept_for_the_next_time(self):
+        text = "# A\n\n" + "x\n\n" * 40 + "## B\n\n" + "z\n\n" * 40
+        r = self.reader(text)
+        r.handle("]")
+        r.scroll(2)
+        r.keep_place()
+        again = self.again(r)
+        again.go_place()
+        self.assertEqual(again.top, r.top)
 
     def test_a_space_after_code_has_no_color(self):
         line = markdown.render("a `code` b", 40).lines[0]

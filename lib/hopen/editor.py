@@ -1,17 +1,49 @@
 """The editor: open a file in it, and the command that starts the herdspace Neovim."""
 import os
+import re
+import shlex
+import shutil
 import sys
 
 from . import core
 
 
-def open_in_editor(path, line=""):
+MARKDOWN = re.compile(r"\.(md|markdown|mdown|mkd)$", re.I)
+
+
+def is_markdown(path):
+    """True when PATH is a Markdown file, which opens in the reader of hopen,
+    not in the editor. HOPEN_MARKDOWN=editor keeps the editor for them."""
+    return bool(MARKDOWN.search(path)) and os.environ.get("HOPEN_MARKDOWN", "") != "editor"
+
+
+def hopen_path():
+    return os.environ.get("HOPEN_SELF") or shutil.which("hopen") or "hopen"
+
+
+def reader_command(path, line="", query=""):
+    """The shell command that reads PATH in the reader of hopen, at the
+    heading of the source LINE, with the matches of QUERY marked."""
+    words = [hopen_path(), "--read", path]
+    if line and str(line).isdigit():
+        words += ["--line", str(line)]
+    if query:
+        words += ["--search", query]
+    return shlex.join(words)
+
+
+def open_in_editor(path, line="", query="", read=True):
     """Open PATH in $VISUAL or $EDITOR, or else Neovim, in the place of this
-    process. A name that starts with "-" gets "./" in front, so that the
-    editor never reads it as an option."""
+    process. A Markdown file opens in the reader, unless READ is False. A name
+    that starts with "-" gets "./" in front, so that the editor never reads it
+    as an option."""
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "nvim"
     if path.startswith("-"):
         path = "./" + path
+    if read and is_markdown(path):
+        sys.stdout.flush()
+        core.exec_program(["sh", "-c", "exec " + reader_command(path, line, query)])
+        return
     words = editor.split()
     if os.path.basename(words[0]) in ("code", "code-insiders", "cursor"):
         args = [*words, "--goto", f"{path}:{line}" if line else path]

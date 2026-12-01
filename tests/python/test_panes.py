@@ -44,24 +44,40 @@ class PanesTest(unittest.TestCase):
         return self.calls.read_text().split("\n") if self.calls.exists() else []
 
     def test_a_file_goes_to_the_neovim_of_the_focused_pane(self):
-        panes.open_target(panes.Place("vim1", "w1", "t1"), "/p/it's.md", "/p", "12", "/h")
-        self.assertIn("pane send-text vim1 :execute 'drop' fnameescape('/p/it''s.md') | call cursor(12, 1)", self.made())
+        panes.open_target(panes.Place("vim1", "w1", "t1"), "/p/it's.py", "/p", "12", "/h")
+        self.assertIn("pane send-text vim1 :execute 'drop' fnameescape('/p/it''s.py') | call cursor(12, 1)", self.made())
 
     def test_a_shell_at_its_prompt_starts_the_editor(self):
         with mock.patch.dict(os.environ, {"EDITOR": "nvim"}):
-            panes.open_target(panes.Place("sh1", "w1", "t1"), "/p/a b.md", "/p", "x9", "/h")
-        self.assertIn("pane run sh1 nvim '/p/a b.md'", self.made())
+            panes.open_target(panes.Place("sh1", "w1", "t1"), "/p/a b.py", "/p", "x9", "/h")
+        self.assertIn("pane run sh1 nvim '/p/a b.py'", self.made())
+
+    def test_a_markdown_file_opens_in_the_reader_on_the_right(self):
+        with mock.patch.dict(os.environ, {"HOPEN_SELF": "/b/hopen", "HOPEN_MARKDOWN": ""}):
+            panes.open_target(panes.Place("vim1", "w1", "t1"), "/p/a.md", "/p", "12", "/h", "two words")
+        made = self.made()
+        self.assertNotIn("pane send-text", " ".join(made))
+        self.assertIn("pane run new1 exec /b/hopen --read /p/a.md --line 12 --search 'two words'", made)
+
+    def test_a_shell_at_its_prompt_runs_the_reader(self):
+        with mock.patch.dict(os.environ, {"HOPEN_SELF": "/b/hopen", "HOPEN_MARKDOWN": ""}):
+            panes.open_target(panes.Place("sh1", "w1", "t1"), "/p/a.md", "/p", "", "/h")
+        self.assertIn("pane run sh1 /b/hopen --read /p/a.md", self.made())
+
+    def test_read_false_keeps_the_editor_for_markdown(self):
+        panes.open_target(panes.Place("vim1", "w1", "t1"), "/p/a.md", "/p", "", "/h", read=False)
+        self.assertIn("pane send-text vim1 :execute 'drop' fnameescape('/p/a.md')", self.made())
 
     def test_else_the_neovim_pane_of_the_tab(self):
-        panes.open_target(panes.Place("git1", "w1", "t1"), "/p/a.md", "/p", "", "/h")
-        self.assertIn("pane send-text vim2 :execute 'drop' fnameescape('/p/a.md')", self.made())
+        panes.open_target(panes.Place("git1", "w1", "t1"), "/p/a.py", "/p", "", "/h")
+        self.assertIn("pane send-text vim2 :execute 'drop' fnameescape('/p/a.py')", self.made())
 
     def test_a_chosen_place_opens_a_new_editor_there(self):
         with mock.patch.dict(os.environ, {"EDITOR": "vi"}):
-            panes.open_target(panes.Place("vim1", "w1", "t1", "down"), "/p/a.md", "/p", "3", "/h")
+            panes.open_target(panes.Place("vim1", "w1", "t1", "down"), "/p/a.py", "/p", "3", "/h")
         made = self.made()
         self.assertIn("pane split --pane vim1 --direction down --cwd /p --focus", made)
-        self.assertIn("pane run new1 exec env vi +3 /p/a.md", made)
+        self.assertIn("pane run new1 exec env vi +3 /p/a.py", made)
 
     def test_a_tab_with_a_command(self):
         panes.run_at(panes.Place("p1", "w1", "t1", "tab"), "here", "git", "/p", "lazygit")
@@ -101,8 +117,23 @@ class EditorTest(unittest.TestCase):
 
     def test_a_name_that_starts_with_a_dash_is_never_an_option(self):
         with mock.patch("os.execvp") as start, mock.patch.dict(os.environ, {"VISUAL": "", "EDITOR": "vim -p"}):
-            editor.open_in_editor("-x.md", "7")
-        start.assert_called_once_with("vim", ["vim", "-p", "+7", "./-x.md"])
+            editor.open_in_editor("-x.py", "7")
+        start.assert_called_once_with("vim", ["vim", "-p", "+7", "./-x.py"])
+
+    def test_a_markdown_file_opens_in_the_reader(self):
+        with mock.patch("os.execvp") as start, mock.patch.dict(os.environ, {"HOPEN_SELF": "/b/hopen", "HOPEN_MARKDOWN": ""}):
+            editor.open_in_editor("a b.md", "7", "word")
+        start.assert_called_once_with("sh", ["sh", "-c", "exec /b/hopen --read 'a b.md' --line 7 --search word"])
+
+    def test_hopen_markdown_editor_keeps_the_editor(self):
+        with mock.patch("os.execvp") as start, mock.patch.dict(os.environ, {"HOPEN_MARKDOWN": "editor", "VISUAL": "vim"}):
+            editor.open_in_editor("a.md")
+        start.assert_called_once_with("vim", ["vim", "a.md"])
+
+    def test_ctrl_e_opens_a_markdown_file_in_the_editor(self):
+        with mock.patch("os.execvp") as start, mock.patch.dict(os.environ, {"HOPEN_MARKDOWN": "", "VISUAL": "vim"}):
+            editor.open_in_editor("a.md", read=False)
+        start.assert_called_once_with("vim", ["vim", "a.md"])
 
     def test_vscode_takes_the_line_with_goto(self):
         with mock.patch("os.execvp") as start, mock.patch.dict(os.environ, {"VISUAL": "code --wait"}):

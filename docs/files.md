@@ -67,7 +67,13 @@ Neovim renders a Markdown file in the editor: headings with an icon in place of 
 
 ### Read a Markdown file
 
-`hopen --read FILE` shows a Markdown file, rendered, in the terminal. It shows the images of the file, and a table of contents on the left when the terminal is wide. It is a viewer and never changes the file. When the file changes, for example while an agent writes it, the reader shows the new text. The palette action "Files: Read a Markdown file, rendered" opens it in a new tab. Press `Ctrl+V` instead of Enter to open it on the right of an agent.
+`hopen --read FILE` shows a Markdown file, rendered, in the terminal. It shows the images of the file, and a table of contents on the left when the terminal is wide. The text fills the width of the window. It is a viewer and never changes the file. When the file changes, for example while an agent writes it, the reader shows the new text. The palette action "Files: Read a Markdown file, rendered" opens it in a new tab. Press `Ctrl+V` instead of Enter to open it on the right of an agent.
+
+The reader is the default for Markdown files. Quick open, the search, `ff`, and `fif` open a Markdown file in the reader, not in Neovim. To open the file in the editor, press `e` in the reader, or `Ctrl+E` in place of Enter in quick open and in the search of the palette. To keep the editor for all Markdown files, set `export HOPEN_MARKDOWN=editor` in your shell.
+
+The reader keeps the place where you stopped in each file, and opens the file there the next time. It also keeps the width of the contents and the `w` mode for all files. It keeps them in `~/.cache/herdspace/reader/settings.json`.
+
+![The reader in a wide window: the text fills the width, and a search marks each match](media/reader-wide.png)
 
 | Action | Keys |
 |--------|------|
@@ -77,7 +83,9 @@ Neovim renders a Markdown file in the editor: headings with an icon in place of 
 | Go to the next, or the previous heading | `]`, `[` |
 | Search, and go to the next or the previous result | `/`, then `n` or `N`. `Esc` clears the search. |
 | Show or hide the contents | `t` |
-| Go to the contents, choose a heading, and go there | `Tab`, then `j` and `k`, then `Enter` |
+| Go to the contents, choose a heading, and go there | `Tab`, then `j` and `k`, then `Enter`. Or click the heading. |
+| Make the contents narrower, or wider | `<`, `>`, or drag the line beside the contents with the mouse |
+| Show the text at most 100 cells wide, or fill the window again | `w` |
 | Open the file in the editor | `e` |
 | Show the keys | `?` |
 | Quit | `q` |
@@ -86,7 +94,7 @@ The images use the Kitty graphics protocol. Ghostty and Kitty support it, and He
 
 ![The reader: the README of herdspace with its contents on the left and its images in a grid](media/reader.png)
 
-The contents on the left show where you are, and `Tab` moves the focus to them. A search marks each result, and the bottom line counts them:
+The contents on the left show where you are: the current heading has a bar and the accent color, and the top line counts the headings. `Tab` moves the focus to them. A search marks each result, and the bottom line counts them:
 
 ![The reader: the contents on the left, and a search for neovim with each result marked](media/reader-search.png)
 

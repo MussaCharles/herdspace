@@ -376,6 +376,7 @@ contains "$notes_screen" 'q: quit' 'the reader shows its keys'
 # in a split with the focus, the next file opens in the same Neovim, and Ctrl+Q
 # closes the files and then the split.
 printf 'second\n' >"$work/hb-pal/second.txt"
+printf 'notes\n' >"$work/hb-pal/notes.txt"
 qo_json="$(herdr tab create --workspace "$pal_ws" --cwd "$work/hb-pal" --label qo --focus)"
 qo_tab="$(printf '%s' "$qo_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["tab"]["tab_id"])')"
 qo_pane="$(printf '%s' "$qo_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["root_pane"]["pane_id"])')"
@@ -397,20 +398,20 @@ quit_editor() {
   done
 }
 sleep 1
-quick NOTES.md "$qo_pane"
-shows "$qo_pane" NOTES.md && pass 'from a shell, quick open opens the file in that pane' || fail 'from a shell, quick open opens the file in that pane'
+quick notes.txt "$qo_pane"
+shows "$qo_pane" notes.txt && pass 'from a shell, quick open opens the file in that pane' || fail 'from a shell, quick open opens the file in that pane'
 [ "$(panes_in "$qo_tab")" = 1 ] && pass 'from a shell, quick open makes no split' || fail "from a shell, quick open makes no split: $(panes_in "$qo_tab") panes"
 quit_editor "$qo_pane"
 case " $(fg_of "$qo_pane") " in *" zsh "* | *" bash "* | *" sh "*) pass 'Ctrl+Q in Neovim gives the shell back' ;; *) fail "Ctrl+Q in Neovim gives the shell back: $(fg_of "$qo_pane")"; herdr pane read "$qo_pane" 2>/dev/null | tail -8 | sed 's/^/  screen: /' ;; esac
 herdr pane run "$qo_pane" "sleep 600" >/dev/null
 for _ in $(seq 1 80); do case "$(fg_of "$qo_pane")" in *sleep*) break ;; esac; sleep 0.25; done
 case "$(fg_of "$qo_pane")" in *sleep*) pass 'the pane is busy for the next checks' ;; *) fail "the pane is busy for the next checks: $(fg_of "$qo_pane")" ;; esac
-quick NOTES.md "$qo_pane"
+quick notes.txt "$qo_pane"
 for _ in $(seq 1 20); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 2 ] && pass 'from a busy pane, quick open opens the editor in a split' || fail "from a busy pane, quick open opens the editor in a split: $(panes_in "$qo_tab") panes"
 qo_editor="$(focused_in "$qo_pane")"
 [ -n "$qo_editor" ] && [ "$qo_editor" != "$qo_pane" ] && pass 'quick open puts the focus on the new editor' || fail "quick open puts the focus on the new editor: $qo_editor"
-shows "$qo_editor" NOTES.md && pass 'the editor shows the chosen file' || fail 'the editor shows the chosen file'
+shows "$qo_editor" notes.txt && pass 'the editor shows the chosen file' || fail 'the editor shows the chosen file'
 herdr pane focus --pane "$qo_editor" --direction left >/dev/null 2>&1
 quick second.txt "$qo_pane"
 shows "$qo_editor" second.txt && pass 'the open editor shows the next file' || fail 'the open editor shows the next file'
@@ -421,13 +422,23 @@ herdr pane send-keys "$qo_editor" ctrl+q >/dev/null
 # last one. A slow runner needs more time here.
 for _ in $(seq 1 60); do herdr pane read "$qo_editor" 2>/dev/null | grep -q 'second.txt' || break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 2 ] && pass 'Ctrl+Q closes one file, and the editor stays while a file is open' || fail "Ctrl+Q with two files: $(panes_in "$qo_tab") panes"
-shows "$qo_editor" NOTES.md || true
+shows "$qo_editor" notes.txt || true
 herdr pane send-keys "$qo_editor" ctrl+q >/dev/null
 # Neovim stops its language servers before it quits, which can take a while
 # on a busy runner.
 for _ in $(seq 1 160); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 1 ] && pass 'Ctrl+Q on the last file closes the split of quick open' || { fail "Ctrl+Q on the last file closes the split: $(panes_in "$qo_tab") panes"; herdr pane read "$qo_editor" 2>&1 | grep -v '^[[:space:]]*$' | sed 's/^/  before: /'; herdr pane send-keys "$qo_editor" esc >/dev/null; herdr pane send-text "$qo_editor" ":ls!" >/dev/null; herdr pane send-keys "$qo_editor" enter >/dev/null; sleep 1; herdr pane read "$qo_editor" 2>&1 | grep -v '^[[:space:]]*$' | tail -12 | sed 's/^/  ls: /'; }
 [ "$(focused_in "$qo_pane")" = "$qo_pane" ] && pass 'the focus returns to the old pane' || fail "the focus returns to the old pane: $(focused_in "$qo_pane")"
+# A Markdown file opens in the reader of hopen, not in Neovim: from the busy
+# pane, in a split on the right. q quits the reader and closes the split.
+quick NOTES.md "$qo_pane"
+for _ in $(seq 1 20); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
+qo_reader="$(focused_in "$qo_pane")"
+shows "$qo_reader" 'q: quit' && pass 'quick open shows a Markdown file in the reader' || fail "quick open shows a Markdown file in the reader: $(fg_of "$qo_reader")"
+case " $(fg_of "$qo_reader") " in *nvim*) fail 'a Markdown file does not open in Neovim' ;; *) pass 'a Markdown file does not open in Neovim' ;; esac
+herdr pane send-text "$qo_reader" q >/dev/null
+for _ in $(seq 1 40); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
+[ "$(panes_in "$qo_tab")" = 1 ] && pass 'q in the reader closes its split' || fail "q in the reader closes its split: $(panes_in "$qo_tab") panes"
 # Search from a popup opens the result like quick open: from the busy pane,
 # Neovim opens in a split at the line of the result.
 grep_pop() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 6 '' env -u HERDR_PANE_ID TERM=xterm-256color FZF_DEFAULT_OPTS="--select-1" HERDR_ACTIVE_PANE_ID="$qo_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --grep "$1" >/dev/null 2>&1); }
