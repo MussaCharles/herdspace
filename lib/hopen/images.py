@@ -8,7 +8,13 @@ again while you scroll. Ghostty and Kitty support this.
 
 PNG goes to the terminal as it is. Another format (JPEG, GIF, WebP) needs a
 PNG copy: sips makes it on macOS, and ImageMagick (magick) on Linux. Without
-them, the reader shows the name of the image.
+them, the reader shows the name of the image. An image that is much larger
+than its place on the screen gets a smaller copy, so that less data goes to
+the terminal.
+
+A thread of the reader makes the copies and reads the files ahead of the
+scroll, the images near the screen first, so that a scroll never waits for a
+large file. The same thread draws Mermaid diagrams with mmdc.
 """
 import base64
 import hashlib
@@ -17,6 +23,7 @@ import random
 import shutil
 import struct
 import subprocess
+import threading
 
 PLACEHOLDER = "\U0010EEEE"
 # The marks for the row and the column of a placeholder, from the Kitty
@@ -102,17 +109,77 @@ def png_copy(path, cache):
     if os.path.isfile(target):
         return target
     os.makedirs(cache, exist_ok=True)
+    command = tool_command(path, target)
+    return made(command, target) if command else None
+
+
+SHRINK = 1.3  # An image this many times wider than its place gets a smaller copy.
+
+
+def tool_command(source, target, size=None):
+    """The command that writes SOURCE as a PNG file to TARGET, at most SIZE
+    (width, height) pixels, or None with no sips or magick."""
     if shutil.which("sips"):
-        command = ["sips", "-s", "format", "png", path, "--out", target]
-    elif shutil.which("magick"):
-        command = ["magick", path + "[0]", target]
-    else:
-        return None
+        command = ["sips", "-s", "format", "png"]
+        if size:
+            command += ["--resampleHeightWidth", str(size[1]), str(size[0])]
+        return command + [source, "--out", target]
+    if shutil.which("magick"):
+        return ["magick", source + "[0]"] + (["-resize", f"{size[0]}x{size[1]}!"] if size else []) + [target]
+    return None
+
+
+def made(command, target):
+    """Run COMMAND, which writes TARGET. Write to a temporary name first, so
+    that a second reader never reads half a file."""
+    temp = f"{target}.{os.getpid()}.{threading.get_ident()}.png"
     try:
-        subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)
+        subprocess.run([temp if part == target else part for part in command], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=30, check=True)
+        os.replace(temp, target)
     except (OSError, subprocess.SubprocessError):
+        try:
+            os.remove(temp)
+        except OSError:
+            pass
         return None
-    return target if os.path.isfile(target) else None
+    return target
+
+
+def small_copy(png, cache, place):
+    """PNG, or a copy of it that fits PLACE (width, height) in pixels, when
+    PNG is much larger than its place on the screen."""
+    try:
+        with open(png, "rb") as f:
+            size = png_size(f.read(32))
+        stat = os.stat(png)
+    except OSError:
+        return png
+    if not size or not place or size[0] <= place[0] * SHRINK:
+        return png
+    scale = place[0] / size[0]
+    target_size = (max(1, round(size[0] * scale)), max(1, round(size[1] * scale)))
+    key = hashlib.sha256(f"{os.path.realpath(png)}:{stat.st_mtime_ns}:{stat.st_size}:{target_size}".encode()).hexdigest()[:24]
+    target = os.path.join(cache, key + ".png")
+    if os.path.isfile(target):
+        return target
+    os.makedirs(cache, exist_ok=True)
+    command = tool_command(png, target, target_size)
+    return (made(command, target) if command else None) or png
+
+
+def encoded(path, cache, place=None):
+    """The image of PATH as base64 PNG data for the terminal, made smaller to
+    fit PLACE (width, height) in pixels. None if it cannot be sent."""
+    png = png_copy(path, cache)
+    if not png:
+        return None
+    png = small_copy(png, cache, place)
+    try:
+        with open(png, "rb") as f:
+            return base64.standard_b64encode(f.read())
+    except OSError:
+        return None
 
 
 def box(size, width, max_rows, cell, px_width=0):
@@ -137,35 +204,88 @@ def box(size, width, max_rows, cell, px_width=0):
 
 def rows_of(image_id, cols, rows):
     """The placeholder text of each row of an image: the color code with the
-    image id, then one placeholder per cell. Only the first cell names its
-    row and column. The next cells of the row follow from it."""
+    image id, then one placeholder per cell. Each cell names its row and its
+    column. A terminal can infer the next cells from the first one, but a
+    multiplexer such as Herdr redraws only the cells that changed, and a cell
+    with no place of its own then shows nothing."""
     color = "\033[38;2;%d;%d;%dm" % ((image_id >> 16) & 255, (image_id >> 8) & 255, image_id & 255)
-    return [color + PLACEHOLDER + DIACRITICS[r] + DIACRITICS[0] + PLACEHOLDER * (cols - 1) + "\033[39m"
+    return [color + "".join(PLACEHOLDER + DIACRITICS[r] + DIACRITICS[c] for c in range(cols)) + "\033[39m"
             for r in range(rows)]
 
 
 class Terminal:
-    """The images that this reader sent to the terminal."""
+    """The images that this reader sent to the terminal, and the thread that
+    prepares them. Without the thread, image_id prepares an image at once."""
 
-    def __init__(self, write, cache):
-        self.write, self.cache = write, cache
+    def __init__(self, write, cache, cell=None):
+        self.write, self.cache, self.cell = write, cache, cell
         self.sent = {}
+        self.ready = {}  # (path, cols, rows): base64 data, or None when it cannot be sent.
         self.next_id = random.randint(0x100000, 0xEFFFFF)
+        self.lock = threading.Condition()
+        self.wanted, self.jobs = [], []
+        self.notify = None
 
-    def image_id(self, path, cols, rows):
+    def place(self, cols, rows):
+        return (cols * self.cell[0], rows * self.cell[1]) if self.cell else None
+
+    def start(self, notify):
+        """Start the thread. It calls NOTIFY(kind) when an image ("i") or a
+        diagram ("d") is ready."""
+        self.notify = notify
+        threading.Thread(target=self.work, daemon=True).start()
+
+    def want(self, keys):
+        """Prepare the images KEYS, (path, cols, rows), in this order. A new
+        call replaces the list, so the images near the screen go first."""
+        with self.lock:
+            self.wanted = [key for key in keys if key not in self.ready and key not in self.sent]
+            self.lock.notify()
+
+    def job(self, run):
+        """Run RUN() in the thread before the next image."""
+        with self.lock:
+            self.jobs.append(run)
+            self.lock.notify()
+
+    def work(self):
+        while True:
+            with self.lock:
+                while not self.wanted and not self.jobs:
+                    self.lock.wait()
+                if self.jobs:
+                    run, key = self.jobs.pop(0), None
+                else:
+                    key, run = self.wanted.pop(0), None
+                    if key in self.ready:
+                        continue
+            if run:
+                run()
+                self.notify("d")
+                continue
+            data = encoded(key[0], self.cache, self.place(key[1], key[2]))
+            with self.lock:
+                self.ready[key] = data
+            self.notify("i")
+
+    def is_ready(self, key):
+        with self.lock:
+            return key in self.ready
+
+    def image_id(self, path, cols, rows, wait=True):
         """The id of the image of PATH at COLS x ROWS. The first call sends the
-        image and makes its virtual placement. None if it cannot be sent."""
+        image and makes its virtual placement. None if it cannot be sent, or,
+        with WAIT False, if the thread did not prepare it yet."""
         key = (path, cols, rows)
         if key in self.sent:
             return self.sent[key]
-        png = png_copy(path, self.cache)
-        data = None
-        if png:
-            try:
-                with open(png, "rb") as f:
-                    data = base64.standard_b64encode(f.read())
-            except OSError:
-                data = None
+        with self.lock:
+            known = key in self.ready
+            data = self.ready.get(key)
+        if not known:
+            if not wait:
+                return None
+            data = encoded(path, self.cache, self.place(cols, rows))
         if not data:
             self.sent[key] = None
             return None
@@ -181,6 +301,8 @@ class Terminal:
                 out.append(f"\033_Gm={more};{chunk}\033\\")
         self.write("".join(out))
         self.sent[key] = image_id
+        with self.lock:
+            self.ready.pop(key, None)  # The terminal keeps the image now.
         return image_id
 
     def clear(self):

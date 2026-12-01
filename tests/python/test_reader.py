@@ -1,8 +1,10 @@
 """hopen --read: the Markdown renderer, the images, and the keys of the reader."""
+import base64
 import os
 import shutil
 import struct
 import tempfile
+import threading
 import unittest
 import zlib
 from unittest import mock
@@ -135,6 +137,9 @@ class ImageTest(unittest.TestCase):
 
     def test_placeholders_name_the_image_row_and_column(self):
         rows = images.rows_of(0x123456, 3, 2)
+        for c in range(3):
+            self.assertIn(images.PLACEHOLDER + images.DIACRITICS[1] + images.DIACRITICS[c], rows[1],
+                          "each cell names its column, so a partial redraw keeps its place")
         self.assertEqual(len(rows), 2)
         self.assertTrue(rows[0].startswith("\033[38;2;18;52;86m"))
         self.assertEqual(rows[1].count(images.PLACEHOLDER), 3)
@@ -150,6 +155,43 @@ class ImageTest(unittest.TestCase):
         self.assertIn(f"a=T,U=1,f=100,t=d,q=2,i={first},c=20,r=5", sent[0])
         term.clear()
         self.assertIn(f"a=d,d=I,q=2,i={first}", sent[-1])
+
+    def test_a_large_image_goes_to_the_terminal_smaller(self):
+        big = os.path.join(self.tmp, "big.png")
+        with open(big, "wb") as f:
+            f.write(png(2000, 1000))
+        calls = []
+
+        def run(command, **kwargs):
+            calls.append(command)
+            with open(command[-1], "wb") as f:
+                f.write(png(200, 100))
+        with mock.patch.object(images.shutil, "which", lambda name: "/bin/" + name if name == "magick" else None), \
+                mock.patch.object(images.subprocess, "run", run):
+            data = images.encoded(big, self.tmp, (200, 100))
+            self.assertEqual(images.png_size(base64.standard_b64decode(data)), (200, 100))
+            self.assertIn("200x100!", calls[0])
+            images.encoded(big, self.tmp, (200, 100))
+            self.assertEqual(len(calls), 1, "the small copy is kept")
+            images.encoded(os.path.join(self.tmp, "pic.png"), self.tmp, (190, 100))
+            self.assertEqual(len(calls), 1, "an image near its size goes as it is")
+
+    def test_the_thread_prepares_the_wanted_images_first(self):
+        for n in range(3):
+            with open(os.path.join(self.tmp, f"p{n}.png"), "wb") as f:
+                f.write(png(20, 10))
+        done = []
+        term = images.Terminal(lambda text: None, self.tmp, (10, 20))
+        keys = [(os.path.join(self.tmp, f"p{n}.png"), 2, 1) for n in (2, 0, 1)]
+        with mock.patch.object(images, "encoded", lambda path, cache, place: done.append(path) or b"AAAA"):
+            woke = threading.Event()
+            term.start(lambda kind: woke.set() if len(done) == 3 else None)
+            self.assertIsNone(term.image_id(*keys[0], wait=False))
+            term.want(keys)
+            self.assertTrue(woke.wait(5))
+        self.assertEqual(done, [key[0] for key in keys])
+        self.assertTrue(all(term.is_ready(key) for key in keys))
+        self.assertTrue(term.image_id(*keys[0], wait=False))
 
     def test_a_format_with_no_converter_is_not_sent(self):
         path = os.path.join(self.tmp, "pic.jpg")
@@ -269,9 +311,103 @@ class ReaderTest(unittest.TestCase):
         rows = [markdown.CODES.sub("", r.side_line(y, 0, 0)) for y in range(4)]
         self.assertTrue(rows[0].startswith(" CONTENTS"))
         self.assertTrue(rows[0].endswith("1/2"))
+        self.assertTrue(markdown.CODES.sub("", r.side_line(r.height - 1, 0, 0)).endswith(reader.HIDE))
         self.assertTrue(rows[2].startswith("▌"), "the current heading has a bar")
         self.assertTrue(rows[3].endswith("…"))
         self.assertLessEqual(markdown.width_of(rows[3]), r.side)
+
+    def test_arrows_hide_and_show_the_contents(self):
+        r = self.reader("# A\n\nx\n\n## B\n\ny\n", cols=120)
+        self.assertTrue(r.side)
+        r.handle(("click", r.height, r.side))
+        self.assertEqual(r.side, 0, "the arrow at the bottom of the contents hides them")
+        r.handle(("click", r.height, 1))
+        self.assertTrue(r.side, "the arrow at the bottom left shows them again")
+
+    def test_j_and_k_move_in_the_contents_and_the_text_follows(self):
+        text = "".join(f"## Part {n}\n\n" + "line\n\n" * 30 for n in range(5))
+        r = self.reader(text, cols=120)
+        r.handle("h")
+        self.assertEqual(r.focus, "toc")
+        r.handle("j")
+        r.handle("j")
+        self.assertEqual(r.selected, 2)
+        self.assertEqual(r.top, r.page.headings[2][2] - 1)
+        r.handle("k")
+        self.assertEqual(r.top, r.page.headings[1][2] - 1)
+        r.handle("l")
+        self.assertEqual(r.focus, "text")
+        r.handle(("click", 1 + reader.SIDE_ROWS + 3, 4))
+        self.assertEqual((r.focus, r.selected), ("toc", 3), "a click on a heading gives the contents the keys")
+        r.handle("j")
+        self.assertEqual(r.selected, 4)
+
+    def test_h_opens_hidden_contents(self):
+        r = self.reader("# A\n\nx\n\n## B\n\ny\n", cols=120)
+        r.handle("t")
+        self.assertEqual(r.side, 0)
+        r.handle("h")
+        self.assertTrue(r.side)
+        self.assertEqual(r.focus, "toc")
+
+    def test_a_mermaid_diagram_is_a_picture_or_its_source(self):
+        text = "# A\n\n```mermaid\ngraph TD\n  A --> B\n```\n"
+        r = self.reader(text, cols=120)
+        r.show_images = True
+        jobs = []
+        r.term.job = jobs.append
+        r.image_box = lambda path, width, px: (10, 4)
+        with mock.patch.object(reader.shutil, "which", lambda name: None):
+            r.layout()
+        self.assertIn("graph TD", "\n".join(r.page.plain))
+        self.assertTrue(any("Install mermaid-cli (mmdc)" in line for line in r.page.plain))
+        with mock.patch.object(reader.shutil, "which", lambda name: "/bin/mmdc"):
+            r.layout()
+            r.layout()
+        self.assertEqual(len(jobs), 1, "one drawing per diagram")
+        self.assertTrue(any("Drawing the diagram" in line for line in r.page.plain))
+
+        def fake_mmdc(command, **kwargs):
+            with open(command[command.index("-o") + 1], "wb") as f:
+                f.write(png(200, 100))
+        with mock.patch.object(reader.subprocess, "run", fake_mmdc):
+            jobs[0]()
+        with mock.patch.object(reader.shutil, "which", lambda name: "/bin/mmdc"):
+            r.layout()
+        self.assertEqual(len(r.page.images), 1)
+        self.assertNotIn("graph TD", "\n".join(r.page.plain))
+        self.assertEqual(r.page.images[0].alt, "Mermaid diagram")
+
+    def test_a_failed_diagram_is_not_drawn_again(self):
+        text = "```mermaid\nnot a diagram\n```\n"
+        r = self.reader(text)
+        r.show_images = True
+        jobs = []
+        r.term.job = jobs.append
+
+        def fail(command, **kwargs):
+            raise reader.subprocess.CalledProcessError(1, command)
+        with mock.patch.object(reader.shutil, "which", lambda name: "/bin/mmdc"):
+            r.layout()
+            with mock.patch.object(reader.subprocess, "run", fail):
+                jobs[0]()
+            r.layout()
+        self.assertEqual(len(jobs), 1)
+        self.assertTrue(any("mmdc could not draw" in line for line in r.page.plain))
+        self.assertEqual([n for n in os.listdir(os.path.join(r.state_dir, "diagrams")) if not n.endswith(".failed")], [])
+
+    def test_images_near_the_screen_go_first(self):
+        text = "".join(f"![p{n}](p{n}.png)\n\n" + "line\n\n" * 30 for n in range(4))
+        r = self.reader(text)
+        for n in range(4):
+            with open(os.path.join(r.folder, f"p{n}.png"), "wb") as f:
+                f.write(png(20, 10))
+        r.show_images = True
+        r.image_box = lambda path, width, px: (4, 2)
+        r.layout()
+        r.go_line(r.page.images[2].line)
+        order = [os.path.basename(key[0]) for _, key in r.near()]
+        self.assertEqual(order[:2], ["p2.png", "p3.png"], "the image on the screen, then the next one below")
 
     def test_a_click_on_a_heading_goes_there(self):
         text = "# A\n\n" + "x\n\n" * 40 + "## B\n\ny\n" + "z\n\n" * 40
