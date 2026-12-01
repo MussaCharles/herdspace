@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- The palette has "Close the pane" in the Workspace and tabs group. It asks first, and the default answer is no. The key is the prefix, then `X`.
+
 ## [0.25.0] - 2026-12-01
 
 ### Added

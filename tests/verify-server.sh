@@ -333,6 +333,8 @@ panes_in() { herdr pane list | python3 -c 'import json,sys; print(sum(1 for p in
 tabs_in() { herdr tab list --workspace "$1" | python3 -c 'import json,sys; print(",".join(t["label"] for t in json.load(sys.stdin)["result"]["tabs"]))'; }
 in_pal 'split-right\r' >/dev/null
 [ "$(panes_in "$pal_tab")" = 2 ] && pass 'the palette splits the pane' || fail "the palette splits the pane: $(panes_in "$pal_tab") panes"
+in_pal 'close-pane\r\r' >/dev/null
+[ "$(panes_in "$pal_tab")" = 2 ] && pass 'the palette asks before it closes a pane, and the default is no' || fail "the palette asks before it closes a pane: $(panes_in "$pal_tab") panes"
 in_pal 'rename-tab\rhb-renamed\r' >/dev/null
 for _ in $(seq 1 20); do case "$(tabs_in "$pal_ws")" in *hb-renamed*) break ;; esac; sleep 0.25; done
 contains "$(tabs_in "$pal_ws")" 'hb-renamed' 'the palette renames the tab'
