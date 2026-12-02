@@ -83,5 +83,22 @@ ln -s "$(command -v grep)" "$tmp/held/grep"
 held="$(PATH="$tmp/held" "$BASH" -c 'source "$1/bootstrap/lib/common.sh"; source "$1/bootstrap/lib/linux-tools.sh"; apt_ready zsh && echo yes || echo no' _ "$ROOT" 2>/dev/null)"
 [ "$held" = yes ] && pass "apt_ready sees a held package as installed" || fail "apt_ready sees a held package as installed: [$held]"
 
+# apt_install runs apt-get with NEEDRESTART_SUSPEND=1, so that needrestart of
+# Ubuntu shows no screen (a pending kernel, the services to restart) for the
+# apt commands of herdspace. The settings of the system stay.
+dir="$tmp/needrestart"
+mkdir -p "$dir"
+printf '#!/bin/sh\nexit 1\n' >"$dir/dpkg-query"
+printf '#!/bin/sh\necho "apt-get $1 NEEDRESTART_SUSPEND=${NEEDRESTART_SUSPEND:-unset} DEBIAN_FRONTEND=${DEBIAN_FRONTEND:-unset}" >>"$APT_LOG"\n' >"$dir/apt-get"
+chmod 755 "$dir"/*
+APT_LOG="$tmp/apt.log" PATH="$dir:$PATH" "$BASH" -c '
+  source "$1/bootstrap/lib/common.sh"
+  source "$1/bootstrap/lib/linux-tools.sh"
+  run_root() { "$@"; }
+  apt_install some-package' _ "$ROOT" >/dev/null 2>&1
+apt_log="$(tr '\n' ' ' <"$tmp/apt.log" 2>/dev/null)"
+grep -qxF 'apt-get update NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive' "$tmp/apt.log" && pass 'apt-get update runs with needrestart suspended' || fail "apt-get update runs with needrestart suspended: [$apt_log]"
+grep -qxF 'apt-get install NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive' "$tmp/apt.log" && pass 'apt-get install runs with needrestart suspended' || fail "apt-get install runs with needrestart suspended: [$apt_log]"
+
 echo "RESULT failures=${failures}"
 [ "$failures" -eq 0 ]

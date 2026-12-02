@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- On Ubuntu, the setup and `herdspace add mermaid-cli` no longer stop at the screen of needrestart ("Pending kernel upgrade"), and they print no list of services to restart. Each apt command of herdspace runs with `NEEDRESTART_SUSPEND=1`, for that command only. herdspace restarted no service before either, and the settings of the system stay as they are.
+
 ## [0.26.0] - 2026-12-03
 
 ### Added

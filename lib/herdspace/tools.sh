@@ -227,7 +227,8 @@ chromium_libs() {
     fi
     case "$answer" in n | N | no | No) ;; *)
       # shellcheck disable=SC2086
-      ${sudo}apt-get install -y --no-install-recommends $missing && return 0 ;;
+      # No questions of apt, and no screen of needrestart, for this command only.
+      ${sudo}env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y --no-install-recommends $missing && return 0 ;;
     esac
   fi
   printf '  [todo] Install them later: %sapt-get install -y --no-install-recommends %s\n' "$sudo" "$missing"
