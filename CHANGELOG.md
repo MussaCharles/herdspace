@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- Oh My Zsh no longer asks to update when a shell starts. Newer Oh My Zsh reads the update mode from a zstyle first, so the herdspace shell now sets `zstyle ':omz:update' mode disabled`, also when `~/.zshrc` set another mode before it. herdspace pins Oh My Zsh, and a herdspace release brings its updates. The weekly check of the pins now counts a shell pin as old when its commit is more than 30 days old.
+
 ## [0.25.1] - 2026-12-02
 
 ### Added
