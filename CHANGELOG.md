@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-03
+
 ### Added
 
 - `herdspace mode auto|light|dark` chooses the light or dark mode of Herdr. `auto` follows the light or dark mode of the computer that you type on, with Herdr's own `auto_switch`. Each mode has its own theme: `herdspace theme` with a light theme sets the theme of the light mode. The menus of `hopen`, the results of the palette, the reader, and `herdspace` get colors for each mode, with enough contrast on light themes. The palette has "Change the light or dark mode" in the herdspace group. See docs/look.md.
@@ -513,7 +515,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.25.1...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.26.0...HEAD
+[0.26.0]: https://github.com/MussaCharles/herdspace/compare/0.25.1...0.26.0
 [0.25.1]: https://github.com/MussaCharles/herdspace/compare/0.25.0...0.25.1
 [0.25.0]: https://github.com/MussaCharles/herdspace/compare/0.24.1...0.25.0
 [0.24.1]: https://github.com/MussaCharles/herdspace/compare/0.24.0...0.24.1
