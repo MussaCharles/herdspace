@@ -36,7 +36,7 @@ The long jobs do not skip as a whole. GitHub reports a skipped matrix job with i
 
 The workflow "Pinned tools" runs `tools/check-pins.sh --issue`. The script runs `tools/update-versions.sh` on a copy, and compares the result with `tools/versions.tsv` and `tools/versions.env`. For a newer release, or a newer commit of the Auto Title plugin, it opens the issue "Pinned tools have newer releases". If that issue is open, it updates it. It changes no code. The workflow has `issues: write` for the issue, and only `contents: read` for the code.
 
-The git pins of Oh My Zsh and its plugins follow a branch that changes almost each day. The report lists them for information, but they do not open an issue. To see the report on your own machine, run `tools/check-pins.sh`.
+The git pins of Oh My Zsh, Powerlevel10k, and the zsh plugins follow a branch that changes almost each day. The report lists a newer commit for information. When the pinned commit is more than 30 days old, the pin counts as old and opens an issue, so that a release brings the update. `SHELL_PIN_MAX_AGE_DAYS` changes the limit. To see the report on your own machine, run `tools/check-pins.sh`.
 
 The report compares only with releases and commits that are at least 7 days old. It also compares each Neovim plugin of `config/nvim/lazy-lock.json` with its branch on GitHub. `tools/nvim-plugins.tsv` gives the repository of each plugin. A plugin with a locked commit that is less than 7 days old opens the issue. A plugin with a newer commit is listed for information.
 
