@@ -254,8 +254,54 @@ class ReaderTest(unittest.TestCase):
         r.handle(" ")
         self.assertEqual(r.top, r.height - 2)
         r.handle(("wheel", -3))
+        while r.moving():
+            r.step()
         self.assertEqual(r.top, r.height - 5)
         self.assertFalse(r.handle("q"))
+
+    def test_the_wheel_glides_in_even_frames(self):
+        text = "".join(f"line {n}\n\n" for n in range(200))
+        r = self.reader(text)
+        for _ in range(10):
+            r.handle(("wheel", 3))
+        self.assertEqual(r.top, 0, "the wheel moves the text in the frames, not at once")
+        steps, top = [], r.top
+        while r.moving():
+            r.step()
+            steps.append(r.top - top)
+            top = r.top
+        self.assertEqual(r.top, 30)
+        self.assertEqual(steps, sorted(steps, reverse=True), "the steps get smaller")
+        self.assertEqual(steps[-1], 1, "the last step is one row")
+        r.handle(("wheel", 3))
+        r.step()
+        r.handle("j")
+        self.assertFalse(r.moving(), "a key stops the glide")
+        r.handle(("wheel", -9999))
+        while r.moving():
+            r.step()
+        self.assertEqual(r.top, 0)
+
+    def test_a_moving_frame_sends_one_new_image(self):
+        text = "".join(f"![p{n}](p{n}.png)\n\n" for n in range(4)) + "line\n\n" * 50
+        r = self.reader(text)
+        for n in range(4):
+            with open(os.path.join(r.folder, f"p{n}.png"), "wb") as f:
+                f.write(png(20, 10))
+        r.show_images = True
+        r.image_box = lambda path, width, px: (4, 2)
+        r.layout()
+        r.write = r.term.write = lambda text: None
+        r.term.notify = lambda kind: None
+        for image in r.page.images:
+            key = (image.path, image.cols, image.rows)
+            r.term.ready[key] = b"AAAA"
+        r.target = 20
+        r.draw()
+        self.assertEqual(len(r.term.sent), 1, "a frame of a scroll sends one image")
+        r.target = None
+        r.draw()
+        self.assertEqual(len(r.term.sent), 4, "a still frame sends the rest")
 
     def test_the_contents(self):
         text = "# A\n\n" + "x\n\n" * 30 + "## B\n\ny\n"
