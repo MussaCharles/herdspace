@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import core, look, panes, prefix, system, ui
+from .. import core, look, mode, panes, prefix, system, ui
 from . import then_wait
 
 
@@ -62,6 +62,7 @@ def items(ctx):
     if kind in ("server", "both"):
         ctx.add("hs-editor", "herdspace", "Show or change the editor mode: reader or normal", "herdspace editor")
         ctx.add("hs-prefix", "herdspace", "Change the Herdr prefix key", f"now {prefix.now(ctx.home)}")
+        ctx.add("hs-mode", "herdspace", "Change the light or dark mode", f"now {mode.current(ctx.home)}")
         ctx.add("hs-theme", "herdspace", "Change the Herdr theme", f"now {look.theme(ctx.home)}")
         ctx.add("hs-color", "herdspace", "Change the Herdr accent color", f"now {look.color_name(look.accent(ctx.home))}")
         if addable(ctx.home):
@@ -148,6 +149,23 @@ def change_theme(ctx, action):
     return then_wait("herdspace", "theme", pick)
 
 
+MODES = [
+    ("auto", "Follow the light or dark mode of your computer"),
+    ("light", "Always light"),
+    ("dark", "Always dark"),
+]
+
+
+def change_mode(ctx, action):
+    now = mode.current(ctx.home)
+    print(f"  The mode: {now}. Choose a new one. Esc keeps it.", flush=True)
+    rows = "\n".join(f"{name}\t%-6s {why}" % name + ("  (now)" if name == now else "") for name, why in MODES)
+    pick = choose("Mode", rows)
+    if not pick or pick == now:
+        raise SystemExit(0)
+    return then_wait("herdspace", "mode", pick)
+
+
 def change_color(ctx, action):
     now = look.accent(ctx.home)
     print(f"  The accent color of Herdr: {look.color_name(now)}. Choose a new one. Esc keeps it.", flush=True)
@@ -186,6 +204,7 @@ ACTIONS = {
     "hs-keys": keys,
     "hs-editor": editor_mode,
     "hs-prefix": change_prefix,
+    "hs-mode": change_mode,
     "hs-theme": change_theme,
     "hs-color": change_color,
     "hs-add": add_tool,

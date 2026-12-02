@@ -23,4 +23,19 @@ return {
       image = { enabled = false },
     },
   },
+  -- markdownlint-cli2 comes from Mason. Until Mason installed it, the linter
+  -- does not run, so that Neovim prints no ENOENT error for each file.
+  {
+    "mfussenegger/nvim-lint",
+    optional = true,
+    opts = {
+      linters = {
+        ["markdownlint-cli2"] = {
+          condition = function()
+            return vim.fn.executable("markdownlint-cli2") == 1
+          end,
+        },
+      },
+    },
+  },
 }

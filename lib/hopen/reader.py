@@ -514,7 +514,8 @@ class Reader:
             bar = " "
             style = ui.sgr(ui.UI_FG) + (markdown.BOLD if depth == 0 else "") if depth < 2 else ui.sgr(ui.UI_DIM)
         if self.focus == "toc" and n == self.selected:
-            style += markdown.bg(ui.UI_ROW)
+            # The auto mode has no row color: the chosen heading is reversed.
+            style += markdown.bg(ui.UI_ROW) if ui.UI_ROW else "\033[7m"
             text += " " * max(0, room - markdown.width_of(text))
         return bar + indent + style + " " + text + markdown.RESET
 

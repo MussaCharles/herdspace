@@ -8,6 +8,11 @@ vim.opt.showtabline = 2
 vim.opt.wrap = true
 vim.opt.linebreak = true
 vim.opt.breakindent = true
+-- Many messages at once never stop Neovim with "Press ENTER": each message
+-- shows for 3 seconds. :messages shows them again. The first start on a slow
+-- machine prints many (parser downloads, language tools), and the question
+-- then stopped the editor until a key.
+vim.opt.messagesopt = "wait:3000,history:500"
 -- No folder listing of netrw in the editor. The file tree owns the folders.
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1

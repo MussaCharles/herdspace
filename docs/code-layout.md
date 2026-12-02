@@ -49,6 +49,7 @@ The setup installs the modules before the command, so that a new command never r
 | `lib/hopen/system.py` | The views of the System group of the palette: disk, memory, CPU, users, uptime, GPU. Each view only reads. |
 | `lib/hopen/prefix.py` | The prefix key of Herdr, and `value()`, which reads a value of the Herdr configuration. |
 | `lib/hopen/look.py` | The themes and the accent colors of Herdr, with a sample of each, for the palette. |
+| `lib/hopen/mode.py` | The colors of the menus, the results, and the reader for each mode of `herdspace mode`: dark, light, and auto. It reads the mode from the Herdr configuration. |
 | `lib/hopen/convert.py` | `hopen --convert`: write a `herdspace.toml` file from a VS Code workspace file. |
 | `lib/hopen/completion.py` | The shell completion scripts, for zsh and bash. |
 | `lib/hopen/palette/__init__.py` | The menu of the command palette, the recent actions, and `GROUPS`, the groups in the order of the menu. |
@@ -74,7 +75,7 @@ A new group needs a new file with `items` and `ACTIONS`, and its name in `GROUPS
 | `lib/herdspace/keys.sh` | `herdspace keys`, the Ghostty keys of a client. |
 | `lib/herdspace/herdrconf.sh` | The saved choices in the Herdr configuration: read, write, check, reload. The setup also loads it, to keep the choices in an update. |
 | `lib/herdspace/prefix.sh` | `herdspace prefix`, the prefix key of Herdr. |
-| `lib/herdspace/theme.sh` | `herdspace theme` and `herdspace color`, the theme and the accent color of Herdr. |
+| `lib/herdspace/theme.sh` | `herdspace mode`, `herdspace theme`, and `herdspace color`: the light or dark mode, the theme of each mode, and the accent color of Herdr. |
 | `lib/herdspace/uninstall.sh` | `herdspace uninstall`, which removes what the setup wrote. |
 | `lib/herdspace/tools.sh` | The optional tools: `herdspace add`, `herdspace remove`, and the setup step that offers them and keeps them current. |
 

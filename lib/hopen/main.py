@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-from . import completion, convert, core, lists, palette, ports, prefix, quickopen, reader, search, sessions, tasks, templates, ui
+from . import completion, convert, core, lists, mode, palette, ports, prefix, quickopen, reader, search, sessions, tasks, templates, ui
 
 USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] [--trust]
        hopen            (in a terminal: choose a list from a menu)
@@ -225,6 +225,7 @@ def here():
 
 def main(version, self_path, argv):
     home = os.environ.get("HOME", "")
+    mode.apply(mode.current(home))
     if os.path.isabs(self_path or ""):
         # The reader of a Markdown file starts this hopen again.
         os.environ["HOPEN_SELF"] = self_path

@@ -140,7 +140,7 @@ LUA
 read_out="$(cd "$work" && RESULT="$work/read.json" python3 "$ROOT/tests/pty_run.py" "$NVIM_LIMIT" '' nvim read.md "+luafile $work/read.lua" >"$work/read.screen" 2>&1; cat "$work/read.json" 2>/dev/null)"
 # With no result, show the last screen of Neovim, so that a CI log says what
 # stopped it, for example a question.
-[ -n "$read_out" ] || { echo "Neovim screen of the Markdown check:"; grep -v '^[[:space:]]*$' "$work/read.screen" | tail -n 15; }
+[ -n "$read_out" ] || { echo "  screen: the Neovim screen of the Markdown check:"; grep -v '^[[:space:]]*$' "$work/read.screen" | tail -n 15 | sed 's/^/  screen: /'; }
 contains "$read_out" '"ft":"markdown"' 'a Markdown file opens as Markdown'
 contains "$read_out" '"diag":false' 'the editor shows no warnings'
 contains "$read_out" '"spell":false' 'a Markdown file has no spell marks'
@@ -202,6 +202,17 @@ if ! server_up; then
 fi
 check 'herdr server answers' server_up
 contains "$(herdr server reload-config 2>&1)" '"diagnostics":[]' 'herdr accepts its configuration'
+# Each mode of herdspace mode gives a configuration that the real Herdr takes.
+# python3 -B writes no __pycache__ in lib/, or the next setup copies it, and the
+# check that a second run changes nothing fails.
+for look_mode in auto light; do
+  herdspace mode "$look_mode" >/dev/null 2>&1
+  contains "$(herdr server reload-config 2>&1)" '"diagnostics":[]' "herdr accepts the configuration of the mode ${look_mode}"
+  got="$(python3 -I -B -c "import sys; sys.path.insert(0, sys.argv[1]); from hopen import mode; print(mode.current(sys.argv[2]))" "$ROOT/lib" "$HOME" 2>&1)"
+  [ "$got" = "$look_mode" ] && pass "hopen reads the mode ${look_mode}" || fail "hopen reads the mode ${look_mode}: ${got}"
+done
+herdspace mode dark >/dev/null 2>&1
+cmp -s "$ROOT/config/herdr/config.toml" "$HOME/.config/herdr/config.toml" && pass 'the dark mode gives back the configuration of the setup' || fail 'the dark mode gives back the configuration of the setup'
 contains "$(herdr plugin list 2>&1)" 'herdr.auto-title' 'auto title installed'
 for _ in $(seq 1 40); do pgrep -f "$HOME/.config/herdr/plugins" >/dev/null && break; sleep 0.25; done
 check 'auto title runs' pgrep -f "$HOME/.config/herdr/plugins"
@@ -382,10 +393,14 @@ printf 'notes\n' >"$work/hb-pal/notes.txt"
 qo_json="$(herdr tab create --workspace "$pal_ws" --cwd "$work/hb-pal" --label qo --focus)"
 qo_tab="$(printf '%s' "$qo_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["tab"]["tab_id"])')"
 qo_pane="$(printf '%s' "$qo_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["root_pane"]["pane_id"])')"
-quick() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 6 '' env TERM=xterm-256color FZF_DEFAULT_OPTS="--query $1 --select-1" HERDR_ACTIVE_PANE_ID="$2" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --quick-open >/dev/null 2>&1); }
+# quick FILE PANE runs quick open from PANE, and chooses FILE. pty_run.py ends
+# when hopen ends, so the limit of 20 seconds costs nothing on a fast machine.
+quick() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 20 '' env TERM=xterm-256color FZF_DEFAULT_OPTS="--query $1 --select-1" HERDR_ACTIVE_PANE_ID="$2" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --quick-open >/dev/null 2>&1); }
 focused_in() { herdr pane layout --pane "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["layout"]["focused_pane_id"])'; }
 fg_of() { herdr pane process-info --pane "$1" 2>/dev/null | python3 -c 'import json,sys; print(" ".join(p.get("name","") for p in json.load(sys.stdin)["result"]["process_info"]["foreground_processes"]))'; }
-shows() { for _ in $(seq 1 40); do herdr pane read "$1" 2>/dev/null | grep -q "$2" && return 0; sleep 0.25; done; return 1; }
+# shows PANE TEXT waits at most 30 seconds until PANE shows TEXT. A slow
+# runner can take that long to start Neovim or the reader.
+shows() { for _ in $(seq 1 120); do herdr pane read "$1" 2>/dev/null | grep -q "$2" && return 0; sleep 0.25; done; return 1; }
 # quit_editor PANE presses Ctrl+Q until Neovim in PANE ends, at most 40 seconds.
 # LazyVim adds its keys late, at VeryLazy, so on a slow runner the first press
 # can come before the Ctrl+Q key exists. A new press comes every 2 seconds,
@@ -409,7 +424,7 @@ herdr pane run "$qo_pane" "sleep 600" >/dev/null
 for _ in $(seq 1 80); do case "$(fg_of "$qo_pane")" in *sleep*) break ;; esac; sleep 0.25; done
 case "$(fg_of "$qo_pane")" in *sleep*) pass 'the pane is busy for the next checks' ;; *) fail "the pane is busy for the next checks: $(fg_of "$qo_pane")" ;; esac
 quick notes.txt "$qo_pane"
-for _ in $(seq 1 20); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
+for _ in $(seq 1 80); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 2 ] && pass 'from a busy pane, quick open opens the editor in a split' || fail "from a busy pane, quick open opens the editor in a split: $(panes_in "$qo_tab") panes"
 qo_editor="$(focused_in "$qo_pane")"
 [ -n "$qo_editor" ] && [ "$qo_editor" != "$qo_pane" ] && pass 'quick open puts the focus on the new editor' || fail "quick open puts the focus on the new editor: $qo_editor"
@@ -434,7 +449,8 @@ for _ in $(seq 1 160); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; 
 # A Markdown file opens in the reader of hopen, not in Neovim: from the busy
 # pane, in a split on the right. q quits the reader and closes the split.
 quick NOTES.md "$qo_pane"
-for _ in $(seq 1 20); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
+# Wait for the split and its focus: a slow runner makes the split late.
+for _ in $(seq 1 120); do [ "$(panes_in "$qo_tab")" = 2 ] && [ "$(focused_in "$qo_pane")" != "$qo_pane" ] && break; sleep 0.25; done
 qo_reader="$(focused_in "$qo_pane")"
 shows "$qo_reader" 'q: quit' && pass 'quick open shows a Markdown file in the reader' || fail "quick open shows a Markdown file in the reader: $(fg_of "$qo_reader")"
 case " $(fg_of "$qo_reader") " in *nvim*) fail 'a Markdown file does not open in Neovim' ;; *) pass 'a Markdown file does not open in Neovim' ;; esac
@@ -445,7 +461,7 @@ for _ in $(seq 1 40); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; d
 # Neovim opens in a split at the line of the result.
 grep_pop() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 6 '' env -u HERDR_PANE_ID TERM=xterm-256color FZF_DEFAULT_OPTS="--select-1" HERDR_ACTIVE_PANE_ID="$qo_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --grep "$1" >/dev/null 2>&1); }
 grep_pop second
-for _ in $(seq 1 20); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
+for _ in $(seq 1 80); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 2 ] && pass 'search from a popup opens the result in a split' || fail "search from a popup opens the result in a split: $(panes_in "$qo_tab") panes"
 qo_found="$(focused_in "$qo_pane")"
 shows "$qo_found" second.txt && pass 'the split shows the file of the result' || fail 'the split shows the file of the result'

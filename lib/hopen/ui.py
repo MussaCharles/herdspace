@@ -15,7 +15,8 @@ from . import core
 
 # The colors of the Herdr theme of the setup: Dracula, with the herdspace
 # colors of [theme.custom] in config/herdr/config.toml. ui.sh has the same
-# values while the move to Python goes on.
+# values while the move to Python goes on. mode.apply changes them for the
+# light mode and the auto mode. An empty color is the color of the terminal.
 UI_BG = "#282a36"
 UI_ROW = "#45475a"
 UI_FG = "#f8f8f2"
@@ -50,7 +51,10 @@ def ui_color():
 
 
 def sgr(color):
-    """The terminal code for the text color COLOR, for example #ff79c6."""
+    """The terminal code for the text color COLOR, for example #ff79c6. An
+    empty COLOR is the text color of the terminal."""
+    if not color:
+        return "\033[39m"
     h = color.lstrip("#")
     return "\033[38;2;%d;%d;%dm" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
@@ -70,11 +74,14 @@ def fzf_command(label, *args):
     """The fzf command of a menu like a Herdr popup: the colors of the theme,
     and a rounded frame with LABEL at the top. With NO_COLOR, no color."""
     if ui_color():
+        def c(color):
+            return color or "-1"  # -1: the color of the terminal.
         colors = ",".join([
-            f"bg:{UI_BG}", f"bg+:{UI_ROW}", f"fg:{UI_FG}", f"fg+:{UI_FG}", f"hl:{UI_MATCH}:bold:underline",
-            f"hl+:{UI_MATCH}:bold:underline", f"prompt:{UI_ACCENT}", f"pointer:{UI_POINTER}", f"marker:{UI_MARK}",
-            f"header:{UI_DIM}", f"info:{UI_DIM}", f"border:{UI_DIM}", f"label:{UI_ACCENT}",
-            f"spinner:{UI_ACCENT}", f"gutter:{UI_BG}", f"preview-bg:{UI_BG}", f"preview-border:{UI_DIM}",
+            f"bg:{c(UI_BG)}", f"bg+:{c(UI_ROW)}", f"fg:{c(UI_FG)}", f"fg+:{c(UI_FG)}",
+            f"hl:{c(UI_MATCH)}:bold:underline", f"hl+:{c(UI_MATCH)}:bold:underline", f"prompt:{c(UI_ACCENT)}",
+            f"pointer:{c(UI_POINTER)}", f"marker:{c(UI_MARK)}", f"header:{c(UI_DIM)}", f"info:{c(UI_DIM)}",
+            f"border:{c(UI_DIM)}", f"label:{c(UI_ACCENT)}", f"spinner:{c(UI_ACCENT)}", f"gutter:{c(UI_BG)}",
+            f"preview-bg:{c(UI_BG)}", f"preview-border:{c(UI_DIM)}",
         ])
         return ["fzf", "--border", "rounded", "--border-label", f" {label} ", "--padding", "0,1",
                 "--color", colors, *args]

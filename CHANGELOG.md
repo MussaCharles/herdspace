@@ -4,9 +4,22 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `herdspace mode auto|light|dark` chooses the light or dark mode of Herdr. `auto` follows the light or dark mode of the computer that you type on, with Herdr's own `auto_switch`. Each mode has its own theme: `herdspace theme` with a light theme sets the theme of the light mode. The menus of `hopen`, the results of the palette, the reader, and `herdspace` get colors for each mode, with enough contrast on light themes. The palette has "Change the light or dark mode" in the herdspace group. See docs/look.md.
+
 ### Changed
 
 - The mouse wheel in `hopen --read` moves the text in even steps at 60 frames each second: large steps first, then smaller steps until it stops. While the text moves, a frame sends at most one new image, so that a large image does not hold up the scroll.
+
+### Fixed
+
+- Neovim no longer stops at "Press ENTER or type command to continue" on its first start on a slow machine. The first start printed many messages at once, for example the downloads of the parsers and an error of markdownlint-cli2 before the setup installed it. Now each message shows for 3 seconds, and the linter runs markdownlint-cli2 only when it is installed.
+- Oh My Zsh no longer asks to update when a shell starts. Newer Oh My Zsh reads the update mode from a zstyle first, so the herdspace shell now sets `zstyle ':omz:update' mode disabled`, also when `~/.zshrc` set another mode before it. herdspace pins Oh My Zsh, and a herdspace release brings its updates. The weekly check of the pins now counts a shell pin as old when its commit is more than 30 days old.
+
+### Security
+
+- mermaid-cli takes the fixed versions of basic-ftp (6.2.6), zod (4.6.7), and KaTeX (0.18.11), which had security alerts. herdspace stays on Puppeteer 24 and mermaid-cli 11, because the newer majors need Node.js 22 and Debian 12 and Ubuntu 24.04 have Node.js 18. `herdspace update` installs the new lockfile when mermaid-cli is added.
 
 ## [0.25.1] - 2026-12-02
 
