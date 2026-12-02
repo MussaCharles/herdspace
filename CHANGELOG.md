@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The mouse wheel in `hopen --read` moves the text in even steps at 60 frames each second: large steps first, then smaller steps until it stops. While the text moves, a frame sends at most one new image, so that a large image does not hold up the scroll.
+
 ## [0.25.1] - 2026-12-02
 
 ### Added
