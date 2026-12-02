@@ -33,7 +33,7 @@ class LookTest(unittest.TestCase):
         self.assertEqual(shell_list("THEMES").split(), [name for name, _, _ in look.THEMES])
         pairs = [tuple(line.split()) for line in shell_list("COLORS").split("\n")]
         self.assertEqual(pairs, look.COLORS)
-        self.assertIn(f'THEME_DEFAULT="{look.THEME_DEFAULT}"', (REPO / "lib" / "herdspace" / "theme.sh").read_text())
+        self.assertIn(f'THEME_DEFAULT="{look.THEME_DEFAULT}"', (REPO / "lib" / "herdspace" / "herdrconf.sh").read_text())
 
     def test_the_repository_configuration(self):
         with tempfile.TemporaryDirectory() as home:
@@ -94,6 +94,7 @@ class PaletteLookTest(unittest.TestCase):
             lines = {item[0]: item[2] for item in ctx.items}
             self.assertTrue(lines["hs-theme"].endswith("now nord"))
             self.assertTrue(lines["hs-color"].endswith("now pink"))
+            self.assertTrue(lines["hs-mode"].endswith("now dark"))
 
     def test_a_theme_runs_herdspace_theme(self):
         group = palette.group_module("herdspace")

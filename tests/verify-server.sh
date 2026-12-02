@@ -202,6 +202,17 @@ if ! server_up; then
 fi
 check 'herdr server answers' server_up
 contains "$(herdr server reload-config 2>&1)" '"diagnostics":[]' 'herdr accepts its configuration'
+# Each mode of herdspace mode gives a configuration that the real Herdr takes.
+# python3 -B writes no __pycache__ in lib/, or the next setup copies it, and the
+# check that a second run changes nothing fails.
+for look_mode in auto light; do
+  herdspace mode "$look_mode" >/dev/null 2>&1
+  contains "$(herdr server reload-config 2>&1)" '"diagnostics":[]' "herdr accepts the configuration of the mode ${look_mode}"
+  got="$(python3 -I -B -c "import sys; sys.path.insert(0, sys.argv[1]); from hopen import mode; print(mode.current(sys.argv[2]))" "$ROOT/lib" "$HOME" 2>&1)"
+  [ "$got" = "$look_mode" ] && pass "hopen reads the mode ${look_mode}" || fail "hopen reads the mode ${look_mode}: ${got}"
+done
+herdspace mode dark >/dev/null 2>&1
+cmp -s "$ROOT/config/herdr/config.toml" "$HOME/.config/herdr/config.toml" && pass 'the dark mode gives back the configuration of the setup' || fail 'the dark mode gives back the configuration of the setup'
 contains "$(herdr plugin list 2>&1)" 'herdr.auto-title' 'auto title installed'
 for _ in $(seq 1 40); do pgrep -f "$HOME/.config/herdr/plugins" >/dev/null && break; sleep 0.25; done
 check 'auto title runs' pgrep -f "$HOME/.config/herdr/plugins"

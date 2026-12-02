@@ -43,6 +43,7 @@ Run each check. Do not install a missing tool without the agreement of the perso
 | A skill or `AGENTS.md` | `tests/test-skills.sh` |
 | A Markdown file | `tests/test-links.sh` |
 | `config/shell/extras.zsh` | `tests/test-extras-keys.sh` and `tests/test-extras-ls.sh`, also in an `ubuntu:22.04` container (zsh 5.8) |
+| `config/shell/zshrc.zsh` | `tests/test-omz-update.sh`, and `tests/run-linux.sh` |
 | The package list of the Linux setup | `tests/test-linux-packages.sh` |
 | The agents of the server setup | `tests/test-agents.sh` |
 | `tools/known-hashes.sh` | `tests/test-known-hashes.sh` |
@@ -112,6 +113,9 @@ tests/run-release-check.sh --version 0.5.0
 - A small Linux image has no `ss`, `lsof`, `curl`, or `procps`. Do not let a test depend on a tool that the setup does not install.
 - In a Tart VM, host names can fail because the DNS proxy of the host refuses the VM. Set a public DNS server in the VM. Do not start the base image. Clone it.
 - Apple allows two macOS VMs at a time on one Mac.
+- `tests/verify-server.sh` runs before `tests/test-idempotent.sh`. A check that imports `lib/hopen` from the repository must run `python3 -B`. Else Python writes `__pycache__` into `lib/`, the next setup copies it, and "complete: says that it is done" fails.
+- A git worktree does not work inside the containers of `tests/run-linux.sh`: its `.git` file points to a path on the host, and "release build" fails. Run the sandbox tests from a normal clone.
+- Two `tests/run-linux.sh` runs at the same time share the apt cache, and one can fail with "Could not get lock /var/cache/apt/archives/lock". Run them one after another.
 - Herdr stops in a terminal with no size. `tests/pty_run.py` gives its terminal a size. A test window must have a size before Herdr starts in it.
 - If the Ghostty window of a client test does not open, the test must stop with the Ghostty log. A test that waits for a window can wait forever. A window can also close after the test found it, so `open_ghostty` checks it again after its wait.
 - Each command that `tests/lib-pair.sh` runs in a container has a time limit, `STEP_LIMIT` (15 minutes by default). Keep a time limit on each new helper, so that one stuck command fails the test.

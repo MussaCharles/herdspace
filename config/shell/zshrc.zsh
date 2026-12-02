@@ -12,6 +12,11 @@ fi
 [[ -r "$HOME/.config/herdspace/env.zsh" ]] && source "$HOME/.config/herdspace/env.zsh"
 
 export ZSH="$HOME/.oh-my-zsh"
+# herdspace pins Oh My Zsh to one commit, and a herdspace release brings its
+# updates, so Oh My Zsh never asks to update. Newer Oh My Zsh reads the zstyle
+# first, also one that ~/.zshrc set above this file. Older Oh My Zsh reads
+# DISABLE_AUTO_UPDATE.
+zstyle ':omz:update' mode disabled
 export DISABLE_AUTO_UPDATE=true
 # Without a real terminal, the Powerlevel10k git status helper prints an error.
 if (( bootstrap_has_tty )); then

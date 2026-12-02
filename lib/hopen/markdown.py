@@ -40,6 +40,10 @@ BULLETS = ["•", "◦", "▪"]
 
 
 def bg(color):
+    """The terminal code for the background color COLOR. An empty COLOR adds
+    no background: the auto mode keeps the background of the pane."""
+    if not color:
+        return ""
     h = color.lstrip("#")
     return "\033[48;2;%d;%d;%dm" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
