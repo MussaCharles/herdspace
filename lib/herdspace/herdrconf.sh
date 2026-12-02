@@ -182,19 +182,15 @@ EOF
 }
 
 # hc_saved_list prints the saved choices, as "prefix Ctrl+A, mode auto,
-# theme nord".
+# theme nord, accent #ec4899". The order stays the one of older releases:
+# prefix, theme, accent.
 hc_saved_list() {
-  local name table key value out=""
-  while read -r name table key; do
+  local name value out=""
+  for name in prefix mode theme theme-light accent; do
     value="$(hc_saved "$name")" || continue
     [ "$name" != prefix ] || value="$(prefix_label "$value")"
     out="${out:+${out}, }${name} ${value}"
-  done <<EOF
-$HC_CHOICES
-mode - -
-theme - -
-theme-light - -
-EOF
+  done
   printf '%s\n' "$out"
 }
 
