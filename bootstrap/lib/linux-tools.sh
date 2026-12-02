@@ -20,6 +20,9 @@ apt_errors() {
 # apt_install NAME... installs the packages that are missing, and shows each
 # package as apt sets it up. It never upgrades a package that is already
 # installed, because on a shared server other accounts can use it.
+# NEEDRESTART_SUSPEND=1 stops the apt hook of needrestart (Ubuntu) for these
+# commands only: it shows no screen about a pending kernel or the services to
+# restart, and the settings of the system stay as they are.
 # apt-get update reads every package source of the machine, also the sources
 # that herdspace does not use. If one of them fails, the lists of the others
 # are still new, so the step warns and goes on.
@@ -32,12 +35,12 @@ apt_install() {
   set -- "${missing[@]}"
   log="$(mktemp)"
   info "Updating the package lists (apt-get update)."
-  if ! run_root env DEBIAN_FRONTEND=noninteractive apt-get update -q >"$log" 2>&1; then
+  if ! run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get update -q >"$log" 2>&1; then
     warn "apt-get update failed, for example for a package source that herdspace does not use. The setup goes on with the package lists that it has:"
     apt_errors "$log"
   fi
   info "Installing: $*"
-  if ! run_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends --no-upgrade "$@" 2>&1 |
+  if ! run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -q --no-install-recommends --no-upgrade "$@" 2>&1 |
     tee "$log" | awk '/^Setting up / { print "Set up " $3; fflush() }' | ui_indent; then
     apt_errors "$log"
     rm -f "$log"
@@ -184,7 +187,7 @@ install_release_tool() {
       ;;
     ghostty-*)
       chmod 644 "$file"
-      run_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$file" >/dev/null
+      run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq --no-install-recommends "$file" >/dev/null
       ;;
     neovim)
       rm -rf "${HOME}/.local/opt/neovim"
