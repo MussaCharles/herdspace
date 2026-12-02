@@ -10,6 +10,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
+- Neovim no longer stops at "Press ENTER or type command to continue" on its first start on a slow machine. The first start printed many messages at once, for example the downloads of the parsers and an error of markdownlint-cli2 before the setup installed it. Now each message shows for 3 seconds, and the linter runs markdownlint-cli2 only when it is installed.
 - Oh My Zsh no longer asks to update when a shell starts. Newer Oh My Zsh reads the update mode from a zstyle first, so the herdspace shell now sets `zstyle ':omz:update' mode disabled`, also when `~/.zshrc` set another mode before it. herdspace pins Oh My Zsh, and a herdspace release brings its updates. The weekly check of the pins now counts a shell pin as old when its commit is more than 30 days old.
 
 ### Security
