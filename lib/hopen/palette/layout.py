@@ -1,8 +1,23 @@
 """The Layout group of the command palette."""
 import os
+import shutil
+import subprocess
+import sys
 
-from .. import panes, prefix, templates
+from .. import panes, prefix, templates, ui
 from . import then_wait
+
+# The text size belongs to the terminal on the computer of the person, not to
+# Herdr. Ghostty has these keys by default (Cmd on macOS, Ctrl on Linux), and
+# it takes them before Herdr sees them.
+SIZE_KEYS = ("  The text size belongs to Ghostty on your computer. Press Cmd+= to make the text bigger,\n"
+             "  Cmd+- to make it smaller, and Cmd+0 to reset it. On Linux, press Ctrl in place of Cmd.")
+# The choices of "Change the text size", with their Ghostty actions.
+SIZES = [
+    ("bigger", "increase_font_size:1", "Make the text bigger"),
+    ("smaller", "decrease_font_size:1", "Make the text smaller"),
+    ("reset", "reset_font_size", "Reset the text size"),
+]
 
 
 def template_dir(home):
@@ -21,6 +36,51 @@ def items(ctx):
         ctx.add("split-down", "Layout", "Split down", f"{key} -")
         ctx.add("zoom", "Layout", "Zoom the pane, or return", f"{key} Z")
     ctx.add("templates", "Layout", "Show every template", "hopen --templates")
+    ctx.add("text-size", "Layout", "Change the text size", "Cmd+= Cmd+- Cmd+0")
+
+
+def can_script():
+    """True when hopen runs on the Mac that shows Ghostty: macOS, no SSH, and
+    Ghostty runs. Over SSH, the server cannot reach the terminal."""
+    if sys.platform != "darwin" or os.environ.get("SSH_CONNECTION") or not shutil.which("osascript"):
+        return False
+    try:
+        out = subprocess.run(["osascript", "-e", 'application "Ghostty" is running'], capture_output=True,
+                             text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.stdout.strip() == "true"
+
+
+def ghostty_action(action):
+    """Run the Ghostty ACTION, for example increase_font_size:1, on the
+    focused terminal with AppleScript (Ghostty 1.3 or later). True if Ghostty
+    took it. The first time, macOS asks for the Automation permission."""
+    script = (f'tell application "Ghostty" to perform action "{action}" '
+              "on focused terminal of selected tab of front window")
+    try:
+        return subprocess.run(["osascript", "-e", script], capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def text_size(ctx, action):
+    """On the Mac with Ghostty, change the text size until Esc. Else, show the
+    keys of the terminal."""
+    if not can_script():
+        return then_wait(print, SIZE_KEYS)
+    rows = "\n".join(f"{key}\t{label}" for key, _, label in SIZES)
+    while True:
+        try:
+            pick = ui.choose("Text size", rows)
+        except ui.NoItem:
+            pick = ""
+        if not pick:
+            return 0
+        if not ghostty_action(dict((k, a) for k, a, _ in SIZES)[pick]):
+            print("  Ghostty did not take the change. It needs Ghostty 1.3 or later, and the permission in\n"
+                  "  System Settings, Privacy & Security, Automation.")
+            return then_wait(print, SIZE_KEYS)
 
 
 ACTIONS = {
@@ -29,4 +89,5 @@ ACTIONS = {
     "split-down": lambda ctx, action: panes.split_run(ctx.place, "down", ctx.dir),
     "zoom": lambda ctx, action: panes.herdr_run("pane", "zoom", "--pane", ctx.pane, "--toggle"),
     "templates": lambda ctx, action: then_wait(ctx.self_path, "--templates"),
+    "text-size": text_size,
 }

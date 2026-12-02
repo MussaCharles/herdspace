@@ -18,6 +18,8 @@ KEYS = '''  Herdr (Mac / Linux)
   Shell
     Find a file, search text     ff, fif TEXT
     Jump to a folder             z NAME, zi
+  Ghostty
+    Text bigger, smaller, reset  Cmd+=, Cmd+-, Cmd+0 / Ctrl+=, Ctrl+-, Ctrl+0
   Ghostty (outside Herdr)
     New tab, clear the screen    Cmd+Option+T, Cmd+Option+K / Ctrl+Alt+Shift+T'''
 

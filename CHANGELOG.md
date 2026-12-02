@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- The palette has "Change the text size" in the Layout group. On the Mac that shows Ghostty 1.3 or later, it makes the text bigger, smaller, or the default size, until Esc. Over SSH, it shows the keys of Ghostty: `Cmd+=`, `Cmd+-`, and `Cmd+0` (Ctrl on Linux). "Help: the keys" lists them too. See docs/layout.md.
+
 ### Fixed
 
 - On Ubuntu, the setup and `herdspace add mermaid-cli` no longer stop at the screen of needrestart ("Pending kernel upgrade"), and they print no list of services to restart. Each apt command of herdspace runs with `NEEDRESTART_SUSPEND=1`, for that command only. herdspace restarted no service before either, and the settings of the system stay as they are.
