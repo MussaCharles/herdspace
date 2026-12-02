@@ -59,6 +59,7 @@ If you rename or remove a skill, change or remove its link too. `tests/test-skil
 - CI runs the tests again for each pull request. Merge only after every CI job passes. `docs/ci.md` explains the jobs.
 - If you change a workflow in `.github/workflows/`, follow the security rules in `docs/ci.md`.
 - Shell scripts must pass `shellcheck -S warning` with no output.
+- Each new command that a person runs at a terminal (a `herdspace` command, a `hopen` option, or a new value of one) gets a command palette action in the same pull request, so that the person can also find it in the palette. The `herdspace-hopen` skill says how to add one. A command that the palette must not run, for example `herdspace uninstall`, needs its reason in the pull request.
 - Change the docs in the same pull request as the code.
 - Add each change that a person can see to `CHANGELOG.md`, under `## [Unreleased]`.
 - Write the docs in simple English. Follow the `simple-english` skill.
