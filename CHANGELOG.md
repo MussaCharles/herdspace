@@ -10,10 +10,12 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Changed
 
+- The mouse wheel in `hopen --read` moves the text in even steps at 60 frames each second: large steps first, then smaller steps until it stops. While the text moves, a frame sends at most one new image, so that a large image does not hold up the scroll.
 - The pinned tools: git-delta 0.22.0, Auto Title 0.25.0, Oh My Zsh, and 13 Neovim plugins of the lock file, each at the newest release or commit that is at least 7 days old. A new setup uses the new plugin lock file. An existing Neovim keeps its own, because Neovim changes the file.
 
 ### Fixed
 
+- Neovim no longer stops at "Press ENTER or type command to continue" on its first start on a slow machine. The first start printed many messages at once, for example the downloads of the parsers and an error of markdownlint-cli2 before the setup installed it. Now each message shows for 3 seconds, and the linter runs markdownlint-cli2 only when it is installed.
 - Oh My Zsh no longer asks to update when a shell starts. Newer Oh My Zsh reads the update mode from a zstyle first, so the herdspace shell now sets `zstyle ':omz:update' mode disabled`, also when `~/.zshrc` set another mode before it. herdspace pins Oh My Zsh, and a herdspace release brings its updates. The weekly check of the pins now counts a shell pin as old when its commit is more than 30 days old.
 
 ### Security

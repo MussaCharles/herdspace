@@ -40,6 +40,8 @@ AHEAD = 2  # The reader sends the images this many screens above and below to th
 HIDE, SHOW = "«", "»"  # The arrows at the bottom that hide and show the contents, as in the sidebar of Herdr.
 KEEP_DAYS = 30  # The reader removes its image copies and diagrams after this many days.
 MERMAID_TIME = 60  # mmdc stops after this many seconds.
+FRAME = 1 / 60  # The reader draws at most one frame in this many seconds.
+GLIDE = 0.5  # In each frame, a wheel scroll moves this share of the rows that are left, and at least one row.
 MATCH = "\033[7m"
 NO_MATCH = "\033[27m"
 
@@ -210,6 +212,7 @@ class Reader:
         self.show_images = False
         self.cell = CELL
         self.top = 0
+        self.target = None  # The line that a wheel scroll moves to, one frame at a time.
         self.toc = None  # None: shown when the terminal is wide enough.
         self.state_dir = os.path.join(home or "/tmp", ".cache", "herdspace", "reader")
         self.settings = self.load_settings()
@@ -308,6 +311,7 @@ class Reader:
         if old_total > 1:
             self.top = round(old_top * len(self.page.lines) / old_total)
         self.top = max(0, min(self.top, self.bottom()))
+        self.target = None
         if self.query:
             self.matches = find(self.page.plain, self.query)
 
@@ -436,6 +440,9 @@ class Reader:
     def draw(self):
         if self.show_images and self.term.notify:
             self.term.want([key for _, key in self.near()])
+        # While the text moves, a frame sends at most one new image, so that a
+        # large image does not hold up the frame. The last frame sends the rest.
+        self.sends = 1 if self.moving() else None
         out = ["\033[?2026h"]
         heads = self.page.headings
         current = self.current_heading() if heads else -1
@@ -516,8 +523,11 @@ class Reader:
         out, pos = [], 0
         for col, image, r in sorted(self.image_rows[k], key=lambda item: item[0]):
             key = (image.path, image.cols, image.rows)
-            loading = bool(self.term.notify) and key not in self.term.sent and not self.term.is_ready(key)
+            new = key not in self.term.sent
+            loading = bool(self.term.notify) and new and (not self.term.is_ready(key) or self.sends == 0)
             image_id = None if loading else self.term.image_id(*key)
+            if new and image_id and self.sends:
+                self.sends -= 1
             out.append(" " * max(0, col - pos))
             if image_id:
                 out.append(images.rows_of(image_id, image.cols, image.rows)[r])
@@ -551,6 +561,25 @@ class Reader:
 
     def scroll(self, lines):
         self.top = max(0, min(self.top + lines, self.bottom()))
+
+    def glide(self, lines):
+        """Start a wheel scroll of LINES. The text moves in the next frames."""
+        start = self.top if self.target is None else self.target
+        self.target = max(0, min(start + lines, self.bottom()))
+
+    def moving(self):
+        return self.target is not None and self.target != self.top
+
+    def step(self):
+        """Move the text one frame toward the target of the wheel: a large
+        share of the rows that are left, so that a fast scroll keeps up, and
+        then smaller steps, so that it stops softly."""
+        if not self.moving():
+            self.target = None
+            return
+        left = self.target - self.top
+        move = max(1, int(abs(left) * GLIDE + 0.5))
+        self.top += move if left > 0 else -move
 
     def go_line(self, line):
         self.top = max(0, min(line - 1, self.bottom()))
@@ -631,6 +660,8 @@ class Reader:
         """Act on KEY. Returns False to quit."""
         page = max(1, self.height - 2)
         self.message = ""
+        if not (isinstance(key, tuple) and key[0] == "wheel"):
+            self.target = None  # A key stops a wheel scroll where it is.
         if isinstance(key, tuple):
             self.mouse(key)
             return True
@@ -741,7 +772,7 @@ class Reader:
         Drag the line beside the contents to change their width."""
         kind, *where = key
         if kind == "wheel":
-            self.scroll(where[0])
+            self.glide(where[0])
             return
         row, col = where
         divider = self.side + 2
@@ -811,28 +842,39 @@ class Reader:
             self.layout()
             self.go_place()
             self.draw()
+            last, dirty = time.monotonic(), False
             while True:
-                ahead = self.unsent() if self.show_images and not self.pending else []
-                key = self.next_key(0.02 if ahead else 1.0)
+                due = self.moving() or dirty
+                ahead = self.unsent() if self.show_images and not self.pending and not due else []
+                if due:
+                    timeout = max(0.0, last + FRAME - time.monotonic())
+                else:
+                    timeout = 0.02 if ahead else 1.0
+                key = self.next_key(timeout)
                 if key is None:
-                    if ahead:
+                    if due:
+                        # Draw a frame at a steady rate. The keys that came
+                        # since the last frame are all in it.
+                        self.step()
+                        self.draw()
+                        last, dirty = time.monotonic(), False
+                    elif ahead:
                         self.term.image_id(*ahead[0])  # Send one image ahead of the scroll, then look for keys again.
                     elif self.changed():
                         self.load()
                         self.layout()
                         self.draw()
+                        last = time.monotonic()
                     continue
                 if key == "image":
-                    if not self.pending:
-                        self.draw()
+                    dirty = True
                     continue
                 if key in ("resize", "diagram"):
                     self.layout()
                 elif not self.handle(key):
                     self.keep_place()
                     break
-                if not self.pending:
-                    self.draw()
+                dirty = True
         finally:
             self.stop()
             signal.signal(signal.SIGWINCH, previous)
