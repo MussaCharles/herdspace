@@ -10,7 +10,8 @@
 #        herdspace keys [normal|herdr]     Show or change the Ghostty keys (client).
 #        herdspace editor [reader|normal]  Show or change the Neovim defaults (server).
 #        herdspace prefix [KEY|default]    Show or change the Herdr prefix key (server).
-#        herdspace theme [NAME|random|default]  Show or change the Herdr theme (server).
+#        herdspace mode [auto|light|dark]  Show or change the light or dark mode of Herdr (server).
+#        herdspace theme [NAME|random|default]  Show or change the Herdr theme of a mode (server).
 #        herdspace color [NAME|#rrggbb|random|default]  Show or change the Herdr accent color.
 #        herdspace add [TOOL]              Add an optional tool (lazydocker, btop, ncdu, mermaid-cli), or list them (server).
 #        herdspace remove TOOL             Remove an optional tool that herdspace added.
@@ -71,6 +72,7 @@ case "${1:-help}" in
   keys) shift; cmd_keys "$@" ;;
   editor) shift; cmd_editor "$@" ;;
   prefix) shift; cmd_prefix "$@" ;;
+  mode) shift; cmd_mode "$@" ;;
   theme) shift; cmd_theme "$@" ;;
   color | colour) shift; cmd_color "$@" ;;
   add) shift; cmd_add "$@"; exit $? ;;
@@ -84,7 +86,7 @@ case "${1:-help}" in
     # As git and GNU tools do: the error, a suggestion, and where the help is.
     printf "herdspace: '%s' is not a herdspace command.\n" "$1" >&2
     case "${1#"${1%%[!-]*}"}" in
-      update | version | help | keys | editor | prefix | theme | color | add | remove | uninstall) printf "Did you mean 'herdspace %s'?\n" "${1#"${1%%[!-]*}"}" >&2 ;;
+      update | version | help | keys | editor | prefix | mode | theme | color | add | remove | uninstall) printf "Did you mean 'herdspace %s'?\n" "${1#"${1%%[!-]*}"}" >&2 ;;
     esac
     printf "Run 'herdspace help' for the usage.\n" >&2
     exit 2

@@ -243,13 +243,13 @@ contains "$(hs prefix ctrl+a)" 'no Herdr configuration yet' 'prefix with no conf
 rm -f "$tmp/bin/herdr" "$HOME/.config/herdspace/prefix"
 
 # theme and color: the same saved choices, in the [theme] and [theme.custom]
-# tables. The stub herdr names three themes.
+# tables. The stub herdr names five themes, two of them light.
 cat >"$tmp/bin/herdr" <<'STUB'
 #!/usr/bin/env bash
 echo "herdr $*" >>"$HOME/herdr.log"
 case "$*" in
   "config check")
-    if grep -q 'herdspace-no-theme' "$HERDR_CONFIG_PATH"; then printf 'config: issues found\nunknown theme name; valid themes: catppuccin, dracula, nord\n'; exit 1; fi
+    if grep -q 'herdspace-no-theme' "$HERDR_CONFIG_PATH"; then printf 'config: issues found\nunknown theme name; valid themes: catppuccin, catppuccin-latte, dracula, nord, one-light\n'; exit 1; fi
     echo 'config: ok' ;;
   "session list --json") echo '{"sessions":[{"name":"work","running":true}]}' ;;
   *) exit 0 ;;
@@ -260,9 +260,9 @@ cp "$ROOT/config/herdr/config.toml" "$conf"
 printf '%s\t%s\n' "$conf" "$(sha "$conf")" >"$HOME/.local/share/herdspace/manifest.tsv"
 grep -qx 'name = "dracula"' "$conf" && pass 'the repository theme is dracula, as THEME_DEFAULT' || fail 'the repository theme is dracula, as THEME_DEFAULT'
 out="$(hs theme)"
-contains "$out" 'The theme of Herdr: dracula.' 'theme shows the theme'
-contains "$out" 'The themes: catppuccin dracula nord' 'theme lists the themes of the installed Herdr'
-contains "$(hs theme Nord)" 'The theme: nord. An update keeps it.' 'theme nord changes the theme'
+contains "$out" 'The mode: dark. The theme of the dark mode: dracula. The theme of the light mode: catppuccin-latte.' 'theme shows the mode and the themes'
+contains "$out" 'The themes: catppuccin catppuccin-latte dracula nord one-light' 'theme lists the themes of the installed Herdr'
+contains "$(hs theme Nord)" 'The theme: nord, for the dark mode. An update keeps it.' 'theme nord changes the theme'
 grep -qx 'name = "nord"' "$conf" && pass 'theme writes the [theme] table' || fail 'theme writes the [theme] table'
 [ "$(cat "$HOME/.config/herdspace/theme" 2>/dev/null)" = nord ] && pass 'theme saves the choice' || fail 'theme saves the choice'
 out="$(hs theme fancy 2>&1)"; rc=$?
@@ -270,9 +270,40 @@ contains "$out" "'fancy' is not a theme of Herdr" 'theme with a wrong name says 
 [ "$rc" -eq 2 ] && pass 'theme with a wrong name exits 2' || fail "theme with a wrong name exits 2: ${rc}"
 hs theme random >/dev/null
 new_theme="$(cat "$HOME/.config/herdspace/theme" 2>/dev/null || echo dracula)"
-case "$new_theme" in catppuccin | dracula) pass 'theme random picks another theme' ;; *) fail "theme random picks another theme: ${new_theme}" ;; esac
+case "$new_theme$(cat "$HOME/.config/herdspace/theme-light" 2>/dev/null)" in nord) fail 'theme random picks another theme: nord' ;; *) pass 'theme random picks another theme' ;; esac
 hs theme default >/dev/null
 [ ! -e "$HOME/.config/herdspace/theme" ] && grep -qx 'name = "dracula"' "$conf" && pass 'theme default goes back to dracula' || fail 'theme default goes back to dracula'
+hs mode default >/dev/null
+cmp -s "$ROOT/config/herdr/config.toml" "$conf" && pass 'theme default gives back the file of the repository' || { fail 'theme default gives back the file of the repository'; diff "$ROOT/config/herdr/config.toml" "$conf"; }
+
+# mode: auto lets Herdr follow the terminal of the client, with a theme for
+# each mode. The dark row color goes to [theme.custom.dark].
+table_line() { awk -v t="[$1]" '/^\[/{inside = ($0 == t); next} inside && $0 ~ "^"k" *=" {print}' k="$2" "$conf"; }
+contains "$(hs mode)" 'The mode: dark.' 'mode shows the dark mode by default'
+contains "$(hs mode auto)" 'The mode: auto, with dracula in the dark and catppuccin-latte in the light. An update keeps it.' 'mode auto changes the mode'
+[ "$(cat "$HOME/.config/herdspace/mode" 2>/dev/null)" = auto ] && pass 'mode auto saves the choice' || fail 'mode auto saves the choice'
+[ "$(table_line theme auto_switch)" = 'auto_switch = true' ] && pass 'mode auto turns on auto_switch, with no quotes' || fail "mode auto turns on auto_switch: [$(table_line theme auto_switch)]"
+[ "$(table_line theme dark_name)" = 'dark_name = "dracula"' ] && [ "$(table_line theme light_name)" = 'light_name = "catppuccin-latte"' ] && pass 'mode auto names a theme for each mode' || fail 'mode auto names a theme for each mode'
+[ -z "$(table_line theme.custom active_row_bg)" ] && [ -n "$(table_line theme.custom.dark active_row_bg)" ] && pass 'mode auto keeps the dark row color for the dark mode only' || fail 'mode auto keeps the dark row color for the dark mode only'
+contains "$(hs theme one-light)" 'The theme: one-light, for the light mode.' 'theme with a light theme changes the light theme'
+[ "$(table_line theme light_name)" = 'light_name = "one-light"' ] && [ "$(cat "$HOME/.config/herdspace/mode")" = auto ] && pass 'in auto, a light theme keeps the mode' || fail 'in auto, a light theme keeps the mode'
+hs mode light >/dev/null
+[ "$(table_line theme name)" = 'name = "one-light"' ] && [ "$(table_line theme auto_switch)" = 'auto_switch = false' ] && [ -z "$(table_line theme dark_name)" ] && pass 'mode light uses the light theme' || fail "mode light uses the light theme: $(table_line theme name)"
+[ -z "$(table_line theme.custom active_row_bg)" ] && [ -z "$(table_line theme.custom.dark active_row_bg)" ] && pass 'mode light uses the row color of the theme' || fail 'mode light uses the row color of the theme'
+hs theme nord >/dev/null
+[ "$(table_line theme name)" = 'name = "nord"' ] && [ "$(cat "$HOME/.config/herdspace/mode" 2>/dev/null || echo dark)" = dark ] && pass 'in light, a dark theme changes the mode to dark' || fail 'in light, a dark theme changes the mode to dark'
+contains "$(hs mode dark)" 'Nothing to change' 'mode dark in the dark mode changes nothing'
+out="$(hs mode fancy 2>&1)"; rc=$?
+contains "$out" "'fancy' is not a mode" 'mode with a wrong word says so'
+[ "$rc" -eq 2 ] && pass 'mode with a wrong word exits 2' || fail "mode with a wrong word exits 2: ${rc}"
+# An older herdspace saved a light theme in the file theme: the mode is light.
+rm -f "$HOME/.config/herdspace/theme-light" "$HOME/.config/herdspace/mode"
+echo catppuccin-latte >"$HOME/.config/herdspace/theme"
+contains "$(hs mode)" 'The mode: light. The theme of the dark mode: dracula. The theme of the light mode: catppuccin-latte.' 'a light theme of an older herdspace means the light mode'
+hs mode dark >/dev/null
+[ "$(table_line theme name)" = 'name = "dracula"' ] && pass 'mode dark after an older light theme uses the dark theme' || fail "mode dark after an older light theme: $(table_line theme name)"
+hs theme default >/dev/null
+hs mode default >/dev/null
 contains "$(hs color)" 'the color of the theme' 'color shows the color of the theme by default'
 contains "$(hs color pink)" 'The accent color: pink (#ec4899). An update keeps it.' 'color pink changes the accent'
 [ "$(awk '/^\[theme.custom\]/{t=1;next} /^\[/{t=0} t && /^accent/' "$conf")" = 'accent = "#ec4899"' ] && pass 'color writes the [theme.custom] table' || fail 'color writes the [theme.custom] table'
@@ -287,7 +318,7 @@ hs color default >/dev/null
 [ ! -e "$HOME/.config/herdspace/accent" ] && ! grep -q '^accent' "$conf" && pass 'color default removes the accent' || fail 'color default removes the accent'
 sha_now="$(sha "$conf")"
 grep -qF "${conf}	${sha_now}" "$HOME/.local/share/herdspace/manifest.tsv" && pass 'theme and color keep the manifest up to date' || fail 'theme and color keep the manifest up to date'
-cmp -s "$ROOT/config/herdr/config.toml" "$conf" && pass 'the defaults give back the file of the repository' || fail 'the defaults give back the file of the repository'
+cmp -s "$ROOT/config/herdr/config.toml" "$conf" && pass 'the defaults give back the file of the repository' || { fail 'the defaults give back the file of the repository'; diff "$ROOT/config/herdr/config.toml" "$conf"; ls "$HOME/.config/herdspace"; }
 rm -f "$tmp/bin/herdr"
 
 echo "RESULT failures=${failures}"
