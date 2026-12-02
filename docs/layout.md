@@ -21,6 +21,18 @@ An ordinary pane closes with no question, and its program stops.
 | Rename pane | `alt+space`, `shift+p` |
 | Close pane | `alt+space`, `x` |
 
+## Change the text size
+
+Ghostty on your computer draws the text, so the text size belongs to Ghostty, not to Herdr. Ghostty takes these keys before Herdr:
+
+| Action | Keys on a Mac | Keys on Linux |
+|--------|---------------|---------------|
+| Make the text bigger | `Cmd+=` | `Ctrl+=` |
+| Make the text smaller | `Cmd+-` | `Ctrl+-` |
+| Reset the text size | `Cmd+0` | `Ctrl+0` |
+
+The palette has "Change the text size" in the Layout group. On the Mac that shows Ghostty, it changes the size until you press Esc. It uses the AppleScript support of Ghostty, so it needs Ghostty 1.3 or later. The first time, macOS asks for the Automation permission. Over SSH, the server cannot reach Ghostty, so the action shows the keys.
+
 ## Swap panes
 
 A swap moves the focused pane, with its program, to the place of its neighbor. The neighbor moves to the old place. The programs keep running.

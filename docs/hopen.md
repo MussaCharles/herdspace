@@ -238,7 +238,7 @@ The palette shows only the actions that fit the place. For example, the Git acti
 | Files | Quick open, in Herdr. Find a file (`ff`), outside Herdr. Search in the files (`fif`): in Herdr, the result opens like quick open, at its line. Open this folder in the editor. Read a Markdown file, rendered. Choose folders, and search them with the ignored files. |
 | Git | lazygit over the pane, or in a new tab. A new worktree for an agent, on a new branch. Open, show, or remove a worktree. |
 | Agents | Go to an agent: the blocked and done agents come first. Explain the state of an agent. Start an agent program in a new pane. Show the Herdr integrations, add one for an agent, or remove one. |
-| Layout | Split the tab with a template. Split right or down. Zoom the pane. Show every template. |
+| Layout | Split the tab with a template. Split right or down. Zoom the pane. Show every template. Change the text size. |
 | Workspace and tabs | A new tab or workspace. Rename the workspace, the tab, or the pane. Close the tab. |
 | Sessions | Show the sessions. Stop a session. |
 | Network | Show the ports that your programs listen on. |
