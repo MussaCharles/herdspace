@@ -304,6 +304,11 @@ hs mode dark >/dev/null
 [ "$(table_line theme name)" = 'name = "dracula"' ] && pass 'mode dark after an older light theme uses the dark theme' || fail "mode dark after an older light theme: $(table_line theme name)"
 hs theme default >/dev/null
 hs mode default >/dev/null
+# The setup says which choices stay, in the order of older releases.
+mkdir -p "$HOME/.config/herdspace" && echo ctrl+a >"$HOME/.config/herdspace/prefix" && echo nord >"$HOME/.config/herdspace/theme" && echo auto >"$HOME/.config/herdspace/mode" && echo '#ec4899' >"$HOME/.config/herdspace/accent"
+list="$(bash -c 'source "$1/lib/herdspace/common.sh"; source "$1/lib/herdspace/herdrconf.sh"; source "$1/lib/herdspace/prefix.sh"; hc_saved_list' _ "$ROOT")"
+[ "$list" = 'prefix Ctrl+A, mode auto, theme nord, accent #ec4899' ] && pass 'the list of saved choices keeps its order' || fail "the list of saved choices keeps its order: ${list}"
+rm -f "$HOME/.config/herdspace/prefix" "$HOME/.config/herdspace/theme" "$HOME/.config/herdspace/mode" "$HOME/.config/herdspace/accent"
 contains "$(hs color)" 'the color of the theme' 'color shows the color of the theme by default'
 contains "$(hs color pink)" 'The accent color: pink (#ec4899). An update keeps it.' 'color pink changes the accent'
 [ "$(awk '/^\[theme.custom\]/{t=1;next} /^\[/{t=0} t && /^accent/' "$conf")" = 'accent = "#ec4899"' ] && pass 'color writes the [theme.custom] table' || fail 'color writes the [theme.custom] table'
