@@ -94,7 +94,7 @@ curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/in
 
 ## Change the prefix key, the theme, or the accent color
 
-On a server, `herdspace prefix KEY` changes the prefix key of Herdr, for example `herdspace prefix ctrl+a`. `herdspace theme NAME` changes the Herdr theme, and `herdspace color NAME` changes the accent color, the color of the headers. Each takes `random` and `default` too, and shows the current value with no argument. The palette has the same three actions in the herdspace group. Do not edit these values in `~/.config/herdr/config.toml` by hand: the commands save the choice, so that an update keeps it and asks no question.
+On a server, `herdspace prefix KEY` changes the prefix key of Herdr, for example `herdspace prefix ctrl+a`. `herdspace mode auto|light|dark` chooses the light or dark mode: `auto` follows the light or dark mode of the computer of the person. `herdspace theme NAME` changes the Herdr theme of a mode: a light theme is the theme of the light mode, and a dark theme the theme of the dark mode. `herdspace color NAME` changes the accent color, the color of the headers. theme and color take `random` and `default` too, and each command shows the current value with no argument. The palette has the same four actions in the herdspace group. Do not edit these values in `~/.config/herdr/config.toml` by hand: the commands save the choice, so that an update keeps it and asks no question.
 
 ## Optional tools
 

@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `herdspace mode auto|light|dark` chooses the light or dark mode of Herdr. `auto` follows the light or dark mode of the computer that you type on, with Herdr's own `auto_switch`. Each mode has its own theme: `herdspace theme` with a light theme sets the theme of the light mode. The menus of `hopen`, the results of the palette, the reader, and `herdspace` get colors for each mode, with enough contrast on light themes. The palette has "Change the light or dark mode" in the herdspace group. See docs/look.md.
+
 ## [0.25.1] - 2026-12-02
 
 ### Added
