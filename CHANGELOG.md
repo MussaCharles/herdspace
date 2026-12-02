@@ -8,6 +8,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 - `herdspace mode auto|light|dark` chooses the light or dark mode of Herdr. `auto` follows the light or dark mode of the computer that you type on, with Herdr's own `auto_switch`. Each mode has its own theme: `herdspace theme` with a light theme sets the theme of the light mode. The menus of `hopen`, the results of the palette, the reader, and `herdspace` get colors for each mode, with enough contrast on light themes. The palette has "Change the light or dark mode" in the herdspace group. See docs/look.md.
 
+### Changed
+
+- The pinned tools: git-delta 0.22.0, Auto Title 0.25.0, Oh My Zsh, and 13 Neovim plugins of the lock file, each at the newest release or commit that is at least 7 days old. A new setup uses the new plugin lock file. An existing Neovim keeps its own, because Neovim changes the file.
+
 ### Fixed
 
 - Oh My Zsh no longer asks to update when a shell starts. Newer Oh My Zsh reads the update mode from a zstyle first, so the herdspace shell now sets `zstyle ':omz:update' mode disabled`, also when `~/.zshrc` set another mode before it. herdspace pins Oh My Zsh, and a herdspace release brings its updates. The weekly check of the pins now counts a shell pin as old when its commit is more than 30 days old.
