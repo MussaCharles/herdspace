@@ -1,9 +1,14 @@
 {
   "name": "herdspace-mermaid-cli",
   "private": true,
-  "description": "mermaid-cli for the Markdown reader of herdspace. Puppeteer 24 is the last version for Node.js 18.",
+  "description": "mermaid-cli for the Markdown reader of herdspace. Puppeteer 24 is the last version for Node.js 18. The overrides take the fixed versions of packages with security alerts.",
   "dependencies": {
     "@mermaid-js/mermaid-cli": "11.17.1",
     "puppeteer": "24.43.1"
+  },
+  "overrides": {
+    "basic-ftp": "6.2.6",
+    "zod": "4.6.7",
+    "katex": "0.18.11"
   }
 }
