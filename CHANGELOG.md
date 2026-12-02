@@ -11,6 +11,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 ### Changed
 
 - The mouse wheel in `hopen --read` moves the text in even steps at 60 frames each second: large steps first, then smaller steps until it stops. While the text moves, a frame sends at most one new image, so that a large image does not hold up the scroll.
+- The pinned tools: git-delta 0.22.0, Auto Title 0.25.0, Oh My Zsh, and 13 Neovim plugins of the lock file, each at the newest release or commit that is at least 7 days old. A new setup uses the new plugin lock file. An existing Neovim keeps its own, because Neovim changes the file.
 
 ### Fixed
 
