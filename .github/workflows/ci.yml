@@ -98,6 +98,7 @@ jobs:
           command -v zsh >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh >/dev/null; }
           tests/test-extras-keys.sh
           tests/test-extras-ls.sh
+          tests/test-omz-update.sh
       - name: Shell extras with zsh 5.8 (ubuntu:22.04)
         run: >-
           docker run --rm -v "$PWD:/src:ro" ubuntu:22.04 sh -c
