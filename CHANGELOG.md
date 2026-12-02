@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Security
+
+- mermaid-cli takes the fixed versions of basic-ftp (6.2.6), zod (4.6.7), and KaTeX (0.18.11), which had security alerts. herdspace stays on Puppeteer 24 and mermaid-cli 11, because the newer majors need Node.js 22 and Debian 12 and Ubuntu 24.04 have Node.js 18. `herdspace update` installs the new lockfile when mermaid-cli is added.
+
 ## [0.25.1] - 2026-12-02
 
 ### Added
