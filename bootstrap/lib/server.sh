@@ -457,7 +457,7 @@ setup_optional_tools() {
     cp "${REPO_ROOT}/tools/versions.tsv" "${STATE_DIR}/versions.tsv"
   fi
   run_part "Optional tools" optional_tools_ready tools_keep_current
-  [ "$MODE" = "check" ] || tools_offer "${RELEASE:-}"
+  [ "$MODE" = "check" ] || tools_offer "${HS_RELEASE:-}"
 }
 
 setup_server_common() {
