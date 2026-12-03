@@ -29,7 +29,7 @@ log="tests/.work/rollback-${new}-${old}.log"
 docker run --rm --name "${tag_name}-$$" ${APT_CACHE[@]+"${APT_CACHE[@]}"} "$tag_name" \
   tests/test-rollback.sh "$new" "$old" --skip-login-service --skip-nvim-tools >"$log" 2>&1
 rc=$?
-grep -E '^(PASS|FAIL|RESULT)' "$log" | cut -c1-200
+log_summary "$log"
 echo "${new} to ${old} and back: exit ${rc}"
 remove_images "$tag_name"
 exit "$rc"

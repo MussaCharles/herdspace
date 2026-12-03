@@ -34,3 +34,17 @@ remove_images() {
   [ "${NO_CACHE:-0}" = "1" ] || return 0
   docker rmi -f "$@" >/dev/null 2>&1 || true
 }
+
+# log_summary LOG prints what a person needs from the log of a sandbox run:
+# each RESULT line, each FAIL line in full (at most 1000 characters), and the
+# next lines of the message of a failure, up to the next PASS, FAIL, RESULT, or
+# "==" line, at most 20. A failure with a message of more than one line, for
+# example the output of a setup, then shows its cause in a CI log.
+log_summary() {
+  awk '
+    /^(PASS|FAIL|RESULT)/ || /^== / { more = 0 }
+    more > 0 && more <= 20 { print substr($0, 1, 1000); more++; next }
+    /^FAIL/ { print substr($0, 1, 1000); more = 1; next }
+    /^RESULT/ || /^  (screen|before|ls):/ { print substr($0, 1, 200) }
+  ' "$1"
+}
