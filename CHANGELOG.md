@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-03
+
 ### Added
 
 - The palette has "Change the text size" in the Layout group. On the Mac that shows Ghostty 1.3 or later, it makes the text bigger, smaller, or the default size, until Esc. Over SSH, it shows the keys of Ghostty: `Cmd+=`, `Cmd+-`, and `Cmd+0` (Ctrl on Linux). "Help: the keys" lists them too. See docs/layout.md.
@@ -523,7 +525,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.26.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.26.1...HEAD
+[0.26.1]: https://github.com/MussaCharles/herdspace/compare/0.26.0...0.26.1
 [0.26.0]: https://github.com/MussaCharles/herdspace/compare/0.25.1...0.26.0
 [0.25.1]: https://github.com/MussaCharles/herdspace/compare/0.25.0...0.25.1
 [0.25.0]: https://github.com/MussaCharles/herdspace/compare/0.24.1...0.25.0
