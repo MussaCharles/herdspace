@@ -4,6 +4,8 @@
 set -uo pipefail
 PLATFORM="${1:?linux or macos}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# hjson FIELD [OPTIONS] reads one field of the JSON of herdr on its input (tests/herdr_json.py).
+hjson() { python3 -I "$ROOT/tests/herdr_json.py" "$@"; }
 export PATH="${HOME}/.local/bin:${PATH}"
 failures=0
 pass() { printf 'PASS %s\n' "$1"; }
@@ -241,7 +243,7 @@ cat >"$work/list/t.code-workspace" <<JSON
   "folders": [ { "name": "first", "path": "./one" }, { "path": "./two" }, { "path": "./gone" }, ],
 }
 JSON
-labels() { HERDR_SESSION=hb-test herdr workspace list | python3 -c 'import json,sys; print(",".join(w["label"] for w in json.load(sys.stdin)["result"]["workspaces"]))'; }
+labels() { HERDR_SESSION=hb-test herdr workspace list | hjson 'result.workspaces[].label'; }
 hopen hb-test --file "$work/list/t.code-workspace" --no-attach >/dev/null 2>&1
 one="$(labels)"
 hopen hb-test --file "$work/list/t.code-workspace" --no-attach >/dev/null 2>&1
@@ -267,7 +269,7 @@ contains "$listed" 'hb-all-one' 'hopen --list finds a list in the home folder'
 contains "$listed" 'hb-all-two' 'hopen --list finds a list in a project folder'
 contains "$listed" 'stopped' 'hopen --list shows a stopped session'
 hopen --all >/dev/null 2>&1
-labels_of() { HERDR_SESSION="$1" herdr workspace list | python3 -c 'import json,sys; print(",".join(w["label"] for w in json.load(sys.stdin)["result"]["workspaces"]))'; }
+labels_of() { HERDR_SESSION="$1" herdr workspace list | hjson 'result.workspaces[].label'; }
 contains "$(labels_of hb-all-one)" 'hb-all-one,x' 'hopen --all opens the first list'
 contains "$(labels_of hb-all-two)" 'hb-all-two,app' 'hopen --all opens the second list'
 first="$(labels_of hb-all-one)"
@@ -331,17 +333,17 @@ contains "$pal" 'Help: Show the keys' 'the palette has a help group'
 lacks "$pal" 'Layout: Split right' 'outside Herdr, the palette has no Herdr layout actions'
 mkdir -p "$work/hb-pal" && git -C "$work/hb-pal" init -q
 pal_ws_json="$(herdr workspace create --cwd "$work/hb-pal" --label hb-pal --no-focus)"
-pal_ws="$(printf '%s' "$pal_ws_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["workspace"]["workspace_id"])')"
-pal_tab="$(printf '%s' "$pal_ws_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["tab"]["tab_id"])')"
-pal_pane="$(printf '%s' "$pal_ws_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["root_pane"]["pane_id"])')"
+pal_ws="$(printf '%s' "$pal_ws_json" | hjson result.workspace.workspace_id)"
+pal_tab="$(printf '%s' "$pal_ws_json" | hjson result.tab.tab_id)"
+pal_pane="$(printf '%s' "$pal_ws_json" | hjson result.root_pane.pane_id)"
 in_pal() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 16 "$1" env TERM=dumb HERDR_ACTIVE_PANE_ID="$pal_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$pal_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --palette 2>&1); }
 pal="$(cd "$work/hb-pal" && HERDR_ACTIVE_PANE_ID="$pal_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" hopen --palette --print)"
 contains "$pal" 'Git: New worktree for an agent' 'in a git folder in Herdr, the palette has the git actions'
 contains "$pal" 'Layout: Split right' 'in Herdr, the palette has the layout actions'
 nogit="$(mktemp -d)"
 lacks "$(cd "$nogit" && HERDR_ACTIVE_PANE_ID="$pal_pane" hopen --palette --print)" 'Git: New worktree' 'outside a git folder, the palette has no git actions'
-panes_in() { herdr pane list | python3 -c 'import json,sys; print(sum(1 for p in json.load(sys.stdin)["result"]["panes"] if p["tab_id"] == sys.argv[1]))' "$1"; }
-tabs_in() { herdr tab list --workspace "$1" | python3 -c 'import json,sys; print(",".join(t["label"] for t in json.load(sys.stdin)["result"]["tabs"]))'; }
+panes_in() { herdr pane list | hjson "result.panes[tab_id=$1].pane_id" --count; }
+tabs_in() { herdr tab list --workspace "$1" | hjson 'result.tabs[].label'; }
 in_pal 'split-right\r' >/dev/null
 [ "$(panes_in "$pal_tab")" = 2 ] && pass 'the palette splits the pane' || fail "the palette splits the pane: $(panes_in "$pal_tab") panes"
 in_pal 'close-pane\r\r' >/dev/null
@@ -365,9 +367,9 @@ for _ in $(seq 1 20); do case "$(tabs_in "$pal_ws")" in *edit*) break ;; esac; s
 contains "$(tabs_in "$pal_ws")" 'edit' 'edit tab opens the editor in a new tab'
 # Close the two editors again, so that their first start does not slow the
 # next checks.
-edit_tab="$(herdr tab list --workspace "$pal_ws" | python3 -c 'import json,sys; print(next((t["tab_id"] for t in json.load(sys.stdin)["result"]["tabs"] if t["label"] == "edit"), ""))')"
+edit_tab="$(herdr tab list --workspace "$pal_ws" | hjson 'result.tabs[label=edit].tab_id' --first)"
 [ -z "$edit_tab" ] || herdr tab close "$edit_tab" >/dev/null 2>&1
-herdr pane list | python3 -c 'import json,sys; ps=[p["pane_id"] for p in json.load(sys.stdin)["result"]["panes"] if p["tab_id"] == sys.argv[1] and p["pane_id"] != sys.argv[2]]; print(ps[-1] if ps else "")' "$pal_tab" "$pal_pane" | while read -r p; do [ -z "$p" ] || herdr pane close "$p" >/dev/null 2>&1; done
+herdr pane list | hjson "result.panes[tab_id=$pal_tab][pane_id!=$pal_pane].pane_id" --last | while read -r p; do [ -z "$p" ] || herdr pane close "$p" >/dev/null 2>&1; done
 grep -qx edit "${XDG_CACHE_HOME:-$HOME/.cache}/herdspace/palette-recent" && pass 'the recent list keeps the action without the place' || fail 'the recent list keeps the action without the place'
 # Read a Markdown file: the menu lists the .md files, and the file opens in a
 # new tab with its name.
@@ -377,8 +379,8 @@ in_pal 'read-md\r1\r' >/dev/null
 for _ in $(seq 1 20); do case "$(tabs_in "$pal_ws")" in *NOTES.md*) break ;; esac; sleep 0.25; done
 contains "$(tabs_in "$pal_ws")" 'NOTES.md' 'read-md opens the Markdown file in a new tab'
 # The tab runs the reader of hopen: the heading, rendered, and the status line.
-notes_tab="$(herdr tab list --workspace "$pal_ws" | python3 -c 'import json,sys; print(next((t["tab_id"] for t in json.load(sys.stdin)["result"]["tabs"] if t["label"] == "NOTES.md"), ""))')"
-notes_pane="$(herdr pane list | python3 -c 'import json,sys; print(next((p["pane_id"] for p in json.load(sys.stdin)["result"]["panes"] if p["tab_id"] == sys.argv[1]), ""))' "$notes_tab")"
+notes_tab="$(herdr tab list --workspace "$pal_ws" | hjson 'result.tabs[label=NOTES.md].tab_id' --first)"
+notes_pane="$(herdr pane list | hjson "result.panes[tab_id=$notes_tab].pane_id" --first)"
 for _ in $(seq 1 40); do herdr pane read "$notes_pane" 2>/dev/null | grep -q 'q: quit' && break; sleep 0.25; done
 notes_screen="$(herdr pane read "$notes_pane" 2>/dev/null)"
 contains "$notes_screen" 'Notes' 'the reader shows the Markdown file'
@@ -391,13 +393,13 @@ contains "$notes_screen" 'q: quit' 'the reader shows its keys'
 printf 'second\n' >"$work/hb-pal/second.txt"
 printf 'notes\n' >"$work/hb-pal/notes.txt"
 qo_json="$(herdr tab create --workspace "$pal_ws" --cwd "$work/hb-pal" --label qo --focus)"
-qo_tab="$(printf '%s' "$qo_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["tab"]["tab_id"])')"
-qo_pane="$(printf '%s' "$qo_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["root_pane"]["pane_id"])')"
+qo_tab="$(printf '%s' "$qo_json" | hjson result.tab.tab_id)"
+qo_pane="$(printf '%s' "$qo_json" | hjson result.root_pane.pane_id)"
 # quick FILE PANE runs quick open from PANE, and chooses FILE. pty_run.py ends
 # when hopen ends, so the limit of 20 seconds costs nothing on a fast machine.
 quick() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 20 '' env TERM=xterm-256color FZF_DEFAULT_OPTS="--query $1 --select-1" HERDR_ACTIVE_PANE_ID="$2" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --quick-open >/dev/null 2>&1); }
-focused_in() { herdr pane layout --pane "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["layout"]["focused_pane_id"])'; }
-fg_of() { herdr pane process-info --pane "$1" 2>/dev/null | python3 -c 'import json,sys; print(" ".join(p.get("name","") for p in json.load(sys.stdin)["result"]["process_info"]["foreground_processes"]))'; }
+focused_in() { herdr pane layout --pane "$1" | hjson result.layout.focused_pane_id; }
+fg_of() { herdr pane process-info --pane "$1" 2>/dev/null | hjson 'result.process_info.foreground_processes[].name' --join ' '; }
 # shows PANE TEXT waits at most 30 seconds until PANE shows TEXT. A slow
 # runner can take that long to start Neovim or the reader.
 shows() { for _ in $(seq 1 120); do herdr pane read "$1" 2>/dev/null | grep -q "$2" && return 0; sleep 0.25; done; return 1; }
@@ -473,7 +475,7 @@ printf 'unique-text-for-names\n' >"$work/hb-pal/"'x:$(touch pwned):y.txt'
 grep_pop unique-text-for-names
 sleep 3
 [ ! -e "$work/hb-pal/pwned" ] && pass 'a file name with colons runs no command from a search result' || fail 'a file name with colons ran a command from a search result'
-for p in $(herdr pane list | python3 -c 'import json,sys; [print(p["pane_id"]) for p in json.load(sys.stdin)["result"]["panes"] if p["tab_id"] == sys.argv[1] and p["pane_id"] != sys.argv[2]]' "$qo_tab" "$qo_pane"); do herdr pane close "$p" >/dev/null 2>&1; done
+for p in $(herdr pane list | hjson "result.panes[tab_id=$qo_tab][pane_id!=$qo_pane].pane_id" --lines); do herdr pane close "$p" >/dev/null 2>&1; done
 herdr pane send-keys "$qo_pane" ctrl+c >/dev/null 2>&1 || true
 # The Herdr integrations in the palette.
 pal="$(cd "$work/hb-pal" && HERDR_ACTIVE_PANE_ID="$pal_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" hopen --palette --print)"
@@ -547,25 +549,16 @@ cat >"$HOME/hb-tpl/hb-tpl.code-workspace" <<'JSON'
   "settings": { "hopen.template": "agent", "hopen.templates": { "one": "code", "three": "plain", "hb-tpl": "plain" } }
 }
 JSON
-pane_labels() {
-  HERDR_SESSION=hb-tpl herdr pane list | python3 -c '
-import json, sys
-ws = {w["label"]: w["workspace_id"] for w in json.load(open(sys.argv[2]))["result"]["workspaces"]}
-print(",".join(sorted(p.get("label") or "-" for p in json.load(sys.stdin)["result"]["panes"] if p["workspace_id"] == ws[sys.argv[1]])))
-' "$1" <(HERDR_SESSION=hb-tpl herdr workspace list)
-}
+tpl_ws() { HERDR_SESSION=hb-tpl herdr workspace list | hjson "result.workspaces[label=$1].workspace_id" --first; }
+pane_labels() { HERDR_SESSION=hb-tpl herdr pane list | hjson "result.panes[workspace_id=$(tpl_ws "$1")].label" --default - --sort; }
 hopen hb-tpl --no-attach >/dev/null 2>&1
 # Auto Title starts with the session and renames panes it thinks are its own.
 sleep 15
 contains "$(pane_labels one)" 'agent,editor,git' 'template code makes three named panes'
 contains "$(pane_labels two)" 'agent,shell' 'the default template applies to the other folders'
 if [ "$(pane_labels three)" = '-' ] || [ "$(pane_labels three | tr ',' '\n' | wc -l | tr -d ' ')" = 1 ]; then pass 'plain keeps one pane'; else fail "plain keeps one pane: $(pane_labels three)"; fi
-git_pane() { HERDR_SESSION=hb-tpl herdr pane list | python3 -c '
-import json, sys
-ws = {w["label"]: w["workspace_id"] for w in json.load(open(sys.argv[1]))["result"]["workspaces"]}
-print([p["pane_id"] for p in json.load(sys.stdin)["result"]["panes"] if p["workspace_id"] == ws["one"] and p.get("label") == "git"][0])
-' <(HERDR_SESSION=hb-tpl herdr workspace list); }
-fg_of() { HERDR_SESSION=hb-tpl herdr pane process-info --pane "$1" | python3 -c 'import json,sys; print(" ".join(p["name"] for p in json.load(sys.stdin)["result"]["process_info"]["foreground_processes"]))'; }
+git_pane() { HERDR_SESSION=hb-tpl herdr pane list | hjson "result.panes[workspace_id=$(tpl_ws one)][label=git].pane_id" --first; }
+fg_of() { HERDR_SESSION=hb-tpl herdr pane process-info --pane "$1" | hjson 'result.process_info.foreground_processes[].name' --join ' '; }
 sleep 2
 contains "$(fg_of "$(git_pane)")" 'lazygit' 'template starts lazygit'
 hopen hb-tpl --no-attach >/dev/null 2>&1
@@ -589,7 +582,7 @@ sleep 12
 contains "$(pane_labels one)" 'agent,editor,git' 'pane names stay after a stop'
 contains "$(hopen hb-tpl --template nope --no-attach 2>&1)" 'No template named nope' 'unknown template is refused'
 # --apply runs inside a pane. A new workspace with one pane stands in for it.
-newroot="$(HERDR_SESSION=hb-tpl herdr workspace create --cwd "$HOME/hb-tpl" --label applied --no-focus | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["root_pane"]["pane_id"])')"
+newroot="$(HERDR_SESSION=hb-tpl herdr workspace create --cwd "$HOME/hb-tpl" --label applied --no-focus | hjson result.root_pane.pane_id)"
 HERDR_SESSION=hb-tpl HERDR_ENV=1 HERDR_PANE_ID="$newroot" hopen --apply grid >/dev/null 2>&1
 sleep 8
 contains "$(pane_labels applied)" 'agent-1,agent-2,shell,tests' 'apply splits the current tab'
@@ -627,7 +620,7 @@ contains "$(hopen --list 2>&1)" 'hb-named' 'hopen.session names the session'
 contains "$(labels_of hb-named)" 'web' 'the session has the project'
 if [ "$(labels_of hb-named)" = "web" ]; then pass 'hopen.parentWorkspace false adds no parent workspace'; else fail "hopen.parentWorkspace false adds no parent workspace: $(labels_of hb-named)"; fi
 contains "$set_out" 'each tab needs a name' 'a tab with no name gives a clear message'
-tabs_of() { HERDR_SESSION="$1" herdr tab list --workspace "$(HERDR_SESSION="$1" herdr workspace list | python3 -c 'import json,sys; print([w["workspace_id"] for w in json.load(sys.stdin)["result"]["workspaces"] if w["label"] == sys.argv[1]][0])' "$2")" | python3 -c 'import json,sys; print(",".join(t["label"] for t in json.load(sys.stdin)["result"]["tabs"]))'; }
+tabs_of() { HERDR_SESSION="$1" herdr tab list --workspace "$(HERDR_SESSION="$1" herdr workspace list | hjson "result.workspaces[label=$2].workspace_id" --first)" | hjson 'result.tabs[].label'; }
 # Herdr can show the first tab names for a moment before hopen renames the
 # tabs, so wait up to 10 seconds for the names.
 for _ in $(seq 1 40); do case "$(tabs_of hb-named web)" in *logs,side*) break ;; esac; sleep 0.25; done
@@ -635,18 +628,18 @@ contains "$(tabs_of hb-named web)" 'logs,side' 'hopen.tabs adds the named tabs'
 sleep 3
 contains "$(cat "$HOME/hb-set/web/opened.txt" 2>/dev/null)" 'from-env from-file' 'hopen.onOpen runs with the hopen.env values and the env file, and env wins'
 contains "$(cat "$HOME/hb-set/web/tab-ran.txt" 2>/dev/null)" 'from-env' 'a tab runs its command with the hopen.env values' 
-contains "$(HERDR_SESSION=hb-named herdr pane list | python3 -c 'import json,sys; print(",".join(sorted(p.get("label") or "" for p in json.load(sys.stdin)["result"]["panes"])))')" 'agent' 'a tab gets its template'
+contains "$(HERDR_SESSION=hb-named herdr pane list | hjson 'result.panes[].label' --sort)" 'agent' 'a tab gets its template'
 before_tabs="$(tabs_of hb-named web)"
 hopen hb-named --no-attach --trust >/dev/null 2>&1
 if [ "$(tabs_of hb-named web)" = "$before_tabs" ]; then pass 'a second run adds no tab'; else fail 'a second run adds no tab'; fi
 
 # hopen --task runs a task of the project in a new pane below the current pane.
-web_pane="$(HERDR_SESSION=hb-named herdr pane list | python3 -c 'import json,sys; print([p["pane_id"] for p in json.load(sys.stdin)["result"]["panes"] if p["cwd"].endswith("/hb-set/web")][0])')"
+web_pane="$(HERDR_SESSION=hb-named herdr pane list | hjson 'result.panes[cwd$=/hb-set/web].pane_id' --first)"
 task_out="$(cd "$HOME/hb-set/web" && HERDR_SESSION=hb-named HERDR_ENV=1 HERDR_PANE_ID="$web_pane" hopen --task mark --trust 2>&1)"
 contains "$task_out" 'runs in a new pane' 'hopen --task opens a pane for the task'
 sleep 2
 contains "$(cat "$HOME/hb-set/web/task-ran.txt" 2>/dev/null)" 'from-env' 'the task runs in the project folder with the project values'
-contains "$(HERDR_SESSION=hb-named herdr pane list | python3 -c 'import json,sys; print(",".join(p.get("label") or "" for p in json.load(sys.stdin)["result"]["panes"]))')" 'mark' 'the task pane has the name of the task'
+contains "$(HERDR_SESSION=hb-named herdr pane list | hjson 'result.panes[].label')" 'mark' 'the task pane has the name of the task'
 
 # hopen --ports shows a port, its program, and its project.
 # A random port, so that a program that holds a fixed port cannot break the test.
@@ -694,7 +687,7 @@ mkdir -p "$HOME/hb-bad/w"
 printf '{ "folders": [ { "name": "w", "path": "./w" } ], "settings": { "hopen.templates": { "w": "../../tmp/evil" }, "hopen.onOpen": { "w": "echo \\u001b[2Jhidden" } } }\n' >"$HOME/hb-bad/hb-bad.code-workspace"
 bad_out="$(hopen hb-bad --no-attach 2>&1 </dev/null)"
 contains "$bad_out" 'is not valid. hopen uses the default' 'a template name with a path is refused'
-contains "$(HERDR_SESSION=hb-bad herdr pane list | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]["panes"]))')" '2' 'the workspaces open with one pane each'
+contains "$(HERDR_SESSION=hb-bad herdr pane list | hjson 'result.panes[].pane_id' --count)" '2' 'the workspaces open with one pane each'
 contains "$(printf 'n\n' | python3 "$ROOT/tests/pty_run.py" 6 'n\r' hopen hb-bad --no-attach 2>&1 | cat -v)" 'echo ?[2Jhidden' 'the approval question shows a control character as ?'
 herdr session stop hb-bad >/dev/null 2>&1
 sleep 1

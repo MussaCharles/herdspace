@@ -91,7 +91,7 @@ tests/test-install.sh
 ```
 
 ```bash
-tests/test-hopen-list.sh
+python3 -B -m unittest discover -s tests/python
 ```
 
 ```bash

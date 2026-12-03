@@ -22,9 +22,7 @@ The Linux tests use throwaway Docker containers. The macOS test runs on a Mac wi
 | `tools/known-hashes.sh --check` | `bootstrap/known-hashes.tsv` lists each older version of each installed file. CI runs it in the fast checks. |
 | `tests/test-verify-release.sh` | `tools/verify-release.sh` accepts release files that match the build, and finds a changed script, a changed or new file in an archive, an extra file, and a file that does not match `SHA256SUMS`. It needs no network. |
 | `tests/run-prereqs.sh` | The prerequisites step finds and installs a missing locale, stops with a fix when `sudo` is missing, works as root, and reports a server with no SSH. |
-| `tests/test-hopen-list.sh` | `hopen` reads each list setting, refuses crafted lists, and keeps session names safe. It needs no Herdr, and it runs in a second. |
-| `tests/python/` | Unit tests for the Python modules, with `unittest` from the standard library. `test_lists.py` reads lists in a temporary folder with `lib/hopen/lists.py`: the lines of each list, the refused template names, comments in a VS Code file, control characters, and the rules of `find_lists` for two lists with one session. They need no Herdr and no network. |
-| `tests/test-palette-groups.sh` | Each action of the command palette, in Herdr and outside it, has exactly one group in `lib/hopen/palette/` that runs it, and `bin/hopen` loads each group. It uses a temporary home folder and a stub `herdr`, and it needs no network. |
+| `tests/python/` | Unit tests for the Python modules, with `unittest` from the standard library. `test_lists.py` reads lists in a temporary folder with `lib/hopen/lists.py`: the lines of each list, the refused template names, comments in a VS Code file, control characters, and the rules of `find_lists` for two lists with one session. `test_hopen_list.py` reads each list setting, refuses crafted lists, and keeps session names safe. It also runs `bin/hopen` with a temporary home folder for `--task`, `--convert`, `--find`, `--grep`, the message of a missing list, and the completion scripts. `test_palette_groups.py` runs `hopen --palette --print` in Herdr and outside it, with stub commands, and checks that each action has exactly one group in `lib/hopen/palette/` that runs it. `test_herdr_json.py` tests `tests/herdr_json.py`, the helper that `tests/verify-server.sh` uses to read the JSON of `herdr`. They need no Herdr and no network. |
 | `tests/bench-hopen.sh` | Measures how long `hopen` takes with 20 projects. `tests/run-linux.sh` runs it after the server setup. See [Benchmark](#benchmark). |
 | `tests/test-nvim-plugins.sh` | After a failed plugin download, the Neovim plugin step warns, and the next run tries again. It uses a stub `nvim`, and it runs in a second. |
 | `tests/test-ci-changes.sh` | `tools/ci-changes.sh` finds a pull request that changes only docs, in a temporary git repository. |
@@ -109,14 +107,6 @@ tests/test-wait-release-files.sh
 
 ```bash
 tests/run-prereqs.sh
-```
-
-```bash
-tests/test-hopen-list.sh
-```
-
-```bash
-tests/test-palette-groups.sh
 ```
 
 ```bash
