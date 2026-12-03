@@ -8,6 +8,25 @@
 # NO_CACHE=1 builds each image from the start, removes it after the run, and
 # downloads every package again.
 
+# A git worktree has a .git file that points to a path on the host, so git
+# does not work in a container that copies the repository. Then this file
+# makes a normal clone at the same commit in a temporary folder, copies the
+# changed and the new files of the worktree into it, removes the deleted ones,
+# and runs the script again from there. A normal clone, as in CI, skips this.
+# The scripts that source this file run from the root of the repository.
+if [ -f .git ] && [ -z "${HS_STAGED:-}" ]; then
+  hs_stage="$(mktemp -d)/repo"
+  git clone -q "$PWD" "$hs_stage" && git -C "$hs_stage" checkout -q "$(git rev-parse HEAD)" || {
+    echo "FAIL could not clone the worktree to ${hs_stage}"
+    exit 1
+  }
+  git ls-files -z -m -o --exclude-standard | tar --null -T - -cf - | tar -xf - -C "$hs_stage"
+  git ls-files -z -d | (cd "$hs_stage" && xargs -0 rm -f)
+  echo "  A git worktree: the test runs from a clone in ${hs_stage}. Its logs are in ${hs_stage}/tests/.work."
+  cd "$hs_stage" || exit 1
+  HS_STAGED=1 exec "$hs_stage/tests/$(basename "$0")" "$@"
+fi
+
 # build_flags prints the extra options for docker build. APT_MIRROR_UBUNTU and
 # APT_MIRROR_DEBIAN name a mirror that apt tries before the default one. If
 # the mirror fails, apt uses the default mirror. tests/apt-mirror.sh does it.
