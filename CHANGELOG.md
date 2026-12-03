@@ -6,6 +6,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Added
 
+- The links of `hopen --read` open: a click, or `o` and the letter on a link. A link to a Markdown file opens it in the reader, at its heading if the link names one. A heading link goes to the heading, and a link to another file opens in the editor. A web link opens in the browser on your computer, and over SSH the reader copies it to your clipboard. `Alt+Left` (or `Backspace`) and `Alt+Right` go back and forward, as `‹` and `›` on the status line and the side buttons of a mouse do.
 - `+` and `-` in `hopen --read` make the images and the Mermaid diagrams bigger or smaller, in steps from 50% to 400%. At a large size, a tall diagram is taller than the screen, and the scroll moves through it. The reader keeps the size for all files.
 
 ### Fixed

@@ -88,9 +88,13 @@ The reader keeps the place where you stopped in each file, and opens the file th
 | Make the contents narrower, or wider | `<`, `>`, or drag the line beside the contents with the mouse |
 | Show the text at most 100 cells wide, or fill the window again | `w` |
 | Make the images and diagrams bigger, or smaller | `+` (or `=`), `-` |
+| Follow a link | Click it, or press `o`, then the letter on the link |
+| Go back, or forward again, after a link | `Alt+Left` or `Backspace`, `Alt+Right`, a click on `‹` or `›` on the status line, or the back and forward buttons of a mouse |
 | Open the file in the editor | `e` |
 | Show the keys | `?` |
 | Quit | `q` |
+
+A link opens where it points. A link to a Markdown file of the project, for example `docs/setup.md#update`, opens that file in the same reader, at the heading. A link to a heading of the same file, for example `#update`, goes to the heading. A link to another file, for example a script, opens in the editor, as quick open does. A web link opens in the browser when the reader runs on your computer. Over SSH, the server has no browser, so the reader copies the link to your clipboard, and you paste it in your browser. Herdr does not pass a web link on to Ghostty, so a `Cmd` click on a link does not work inside Herdr. The reader keeps the files that you left, as a browser does: back and forward go through them, and a new link drops the forward steps.
 
 The images use the Kitty graphics protocol. Ghostty and Kitty support it, and Herdr passes it on to Ghostty. The reader sends each image to the terminal once. After that, the image moves like text when you scroll, so the scroll stays fast. PNG files go as they are. For a JPEG, GIF, or WebP file, the reader makes a PNG copy with `sips` on macOS, or ImageMagick (`magick`, or `convert` of ImageMagick 6) on Linux. The Linux setup installs ImageMagick. Without them, and for an image on the web, the reader shows the name of the image. To read with no images, run `hopen --read FILE --no-images`.
 
