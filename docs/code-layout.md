@@ -60,7 +60,7 @@ The setup installs the modules before the command, so that a new command never r
 1. Open the file of its group in `lib/hopen/palette/`.
 2. In `items(ctx)`, add a line `ctx.add(ID, GROUP, TEXT, HINT)`. The ID must be new, and it must stay the same later, because the recent list saves the IDs.
 3. In the table `ACTIONS`, add the ID and the function that runs it. An ID that ends with `:` matches each ID that starts with it, for example `open:` for `open:work`.
-4. Run `tests/test-palette-groups.sh` and `python3 -B -m unittest discover -s tests/python`. If an action has no group that runs it, the test fails.
+4. Run `python3 -B -m unittest discover -s tests/python`. The test `test_palette_groups.py` fails if an action has no group that runs it.
 
 A new group needs a new file with `items` and `ACTIONS`, and its name in `GROUPS` in `__init__.py`.
 
@@ -121,4 +121,4 @@ shellcheck reads the modules through the main file of each command, with `extern
 shellcheck -S warning bin/hopen bin/herdr-update-check bin/herdspace bootstrap.sh bootstrap/lib/*.sh bootstrap/platforms/*.sh tests/*.sh tools/*.sh install.sh
 ```
 
-A unit test imports a module of the package, and calls its functions with no Herdr. A stub `herdr` in the PATH answers like Herdr and records each call. Run the unit tests with `python3 -B -m unittest discover -s tests/python`. `tests/test-hopen-list.sh` runs `bin/hopen` and the `internal` commands of the package. The [testing guide](testing.md) lists each test.
+A unit test imports a module of the package, and calls its functions with no Herdr. A stub `herdr` in the PATH answers like Herdr and records each call. Run the unit tests with `python3 -B -m unittest discover -s tests/python`. `tests/python/test_hopen_list.py` also runs `bin/hopen` for the cases of the launcher. The [testing guide](testing.md) lists each test.

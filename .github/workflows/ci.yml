@@ -53,10 +53,6 @@ jobs:
         run: shellcheck -S warning bin/hopen bin/herdr-update-check bin/herdspace bootstrap.sh bootstrap/lib/*.sh bootstrap/platforms/*.sh tests/*.sh tools/*.sh install.sh lib/herdspace/*.sh
       - name: Skills
         run: tests/test-skills.sh
-      - name: hopen list reader
-        run: tests/test-hopen-list.sh
-      - name: Palette groups
-        run: tests/test-palette-groups.sh
       - name: Python unit tests
         run: python3 -B -m unittest discover -s tests/python
       - name: Release build and install
