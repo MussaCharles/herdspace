@@ -463,6 +463,36 @@ class ReaderTest(unittest.TestCase):
         order = [os.path.basename(key[0]) for _, key in r.near()]
         self.assertEqual(order[:2], ["p2.png", "p3.png"], "the image on the screen, then the next one below")
 
+    def test_plus_and_minus_change_the_size_of_the_images(self):
+        text = "![d](d.png)\n\n" + "line\n\n" * 40
+        r = self.reader(text, rows=20, cols=100)
+        with open(os.path.join(r.folder, "d.png"), "wb") as f:
+            f.write(png(400, 800))  # A tall diagram: the height limit makes it small.
+        r.show_images = True
+        r.write = lambda text: None
+        r.layout()
+        small = (r.page.images[0].cols, r.page.images[0].rows)
+        self.assertEqual(small[1], int(19 * reader.IMAGE_SHARE), "at 100%, at most 60% of the screen")
+        r.handle("+")
+        r.handle("+")
+        big = (r.page.images[0].cols, r.page.images[0].rows)
+        self.assertEqual(r.zoom, 2)
+        self.assertGreater(big[1], 19, "at 200%, a tall diagram is taller than the screen")
+        self.assertAlmostEqual(big[0] / big[1], small[0] / small[1], delta=0.1, msg="the shape stays")
+        self.assertIn("Images at 200%", r.message)
+        self.assertEqual(self.again(r).zoom, 2, "the size is kept for the next start")
+        for _ in range(10):
+            r.handle("-")
+        self.assertEqual(r.zoom, reader.ZOOMS[0])
+        self.assertIn("smallest", r.message)
+        r.handle("=")
+        self.assertEqual(r.zoom, reader.ZOOMS[1], "= works as +, with no Shift")
+
+    def test_a_huge_image_keeps_its_shape(self):
+        cols, rows = images.box((100, 10000), 80, 10000, (10, 20))
+        self.assertEqual(rows, len(images.DIACRITICS))
+        self.assertLess(cols, 80)
+
     def test_a_click_on_a_heading_goes_there(self):
         text = "# A\n\n" + "x\n\n" * 40 + "## B\n\ny\n" + "z\n\n" * 40
         r = self.reader(text, cols=120)
