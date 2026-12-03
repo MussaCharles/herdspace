@@ -89,6 +89,8 @@ jobs:
         run: tests/test-linux-packages.sh
       - name: Wait for the release files
         run: tests/test-wait-release-files.sh
+      - name: The log summary of the sandbox tests
+        run: tests/test-lib-docker.sh
       - name: Shell extras and the fzf keys
         run: |
           command -v zsh >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh >/dev/null; }

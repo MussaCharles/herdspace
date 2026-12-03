@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- The Mermaid diagrams of `hopen --read` follow `herdspace mode`. Before, the reader always drew them with the dark theme of Mermaid, which is hard to read on a light theme. The light mode now uses the default theme of Mermaid, and the auto mode draws a white card that reads on both kinds of theme.
+
 ## [0.27.0] - 2026-12-03
 
 ### Added

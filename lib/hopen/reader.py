@@ -26,7 +26,7 @@ import time
 import tty
 import urllib.parse
 
-from . import core, editor, images, markdown, paint, panes, ui
+from . import core, editor, images, markdown, mode, paint, panes, ui
 
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   "
         "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   "
@@ -47,6 +47,9 @@ AHEAD = 2  # The reader sends the images this many screens above and below to th
 HIDE, SHOW = "«", "»"  # The arrows at the bottom that hide and show the contents, as in the sidebar of Herdr.
 KEEP_DAYS = 30  # The reader removes its image copies and diagrams after this many days.
 MERMAID_TIME = 60  # mmdc stops after this many seconds.
+# The theme and background of mmdc for each mode of herdspace mode. In auto,
+# the pane can be light or dark, so a diagram is a light card on white.
+MERMAID_LOOK = {"dark": ("dark", "transparent"), "light": ("default", "transparent"), "auto": ("default", "white")}
 FRAME = 1 / 60  # The reader draws at most one frame in this many seconds.
 GLIDE = 0.5  # In each frame, a wheel scroll moves this share of the rows that are left, and at least one row.
 MATCH = "\033[7m"
@@ -298,7 +301,9 @@ class Reader:
         thread of the images, and the reader keeps the picture, so the next
         start shows it at once."""
         folder = os.path.join(self.state_dir, "diagrams")
-        key = hashlib.sha256(("dark\n" + source).encode("utf-8", "replace")).hexdigest()[:24]
+        theme, background = MERMAID_LOOK.get(mode.current(self.home), MERMAID_LOOK["dark"])
+        look = "dark" if theme == "dark" else f"{theme}-{background}"  # dark keeps the pictures of older releases.
+        key = hashlib.sha256((look + "\n" + source).encode("utf-8", "replace")).hexdigest()[:24]
         picture = os.path.join(folder, key + ".png")
         if os.path.isfile(picture):
             return picture, ""
@@ -309,7 +314,7 @@ class Reader:
             return None, "Run herdspace add mermaid-cli to see this diagram as a picture."
         if key not in self.drawing:
             self.drawing.add(key)
-            self.term.job(lambda: draw_diagram(mmdc, source, picture))
+            self.term.job(lambda: draw_diagram(mmdc, source, picture, theme, background))
         return None, "Drawing the diagram…"
 
     def layout(self):
@@ -1083,16 +1088,17 @@ def prune(folder, days=KEEP_DAYS):
                 pass
 
 
-def draw_diagram(mmdc, source, picture):
-    """Draw the Mermaid SOURCE to the PNG file PICTURE with mmdc. If mmdc
-    fails, write PICTURE.failed, so that the reader does not try again."""
+def draw_diagram(mmdc, source, picture, theme="dark", background="transparent"):
+    """Draw the Mermaid SOURCE to the PNG file PICTURE with mmdc, with the
+    Mermaid THEME and BACKGROUND. If mmdc fails, write PICTURE.failed, so that
+    the reader does not try again."""
     os.makedirs(os.path.dirname(picture), exist_ok=True)
     work = f"{picture}.{os.getpid()}"
     try:
         with open(work + ".mmd", "w", encoding="utf-8") as f:
             f.write(source)
         # The mmdc of herdspace add gives Puppeteer its settings for this machine.
-        command = [mmdc, "-q", "-i", work + ".mmd", "-o", work + ".png", "-t", "dark", "-b", "transparent", "-s", "2"]
+        command = [mmdc, "-q", "-i", work + ".mmd", "-o", work + ".png", "-t", theme, "-b", background, "-s", "2"]
         subprocess.run(command,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        timeout=MERMAID_TIME, check=True)
