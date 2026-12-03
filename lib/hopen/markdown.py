@@ -19,7 +19,12 @@ from . import ui
 
 RESET = "\033[0m"
 BOLD, ITALIC, UNDERLINE, STRIKE = "\033[1m", "\033[3m", "\033[4m", "\033[9m"
-CODES = re.compile(r"\033\[[0-9;:]*m")
+CODES = re.compile(r"\033\[[0-9;:]*m|\033\]8;[^\033\x07]*(?:\033\\|\x07)")
+# A link carries its URL in an OSC 8 code around its text: the terminal makes
+# a web link clickable, and Page.add finds the place of each link.
+LINK = re.compile(r"\033\]8;;([^\033\x07]*)(?:\033\\|\x07)")
+LINK_END = "\033]8;;\033\\"
+WEB = ("http://", "https://", "mailto:")
 # The control characters of a file, also as an entity such as &#27;. The
 # renderer removes them, so that a file cannot send its own terminal codes.
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
@@ -48,15 +53,43 @@ def bg(color):
     return "\033[48;2;%d;%d;%dm" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
+def link_open(url):
+    """The OSC 8 code that starts a link to URL, with no control characters."""
+    return "\033]8;;" + CONTROL.sub("", url)[:2000].replace("\033", "") + "\033\\"
+
+
 class Page:
     """The rendered file. LINES are the lines to draw. PLAIN has the same
     lines with no codes. HEADINGS holds (level, title, line). IMAGES holds
-    Image objects. Each line of an image is an empty line in LINES."""
+    Image objects. Each line of an image is an empty line in LINES. LINKS maps
+    a line to its links: (first cell, cell after the end, URL)."""
 
     def __init__(self):
         self.lines, self.plain, self.headings, self.images = [], [], [], []
+        self.links = {}
 
     def add(self, line=""):
+        """Add LINE. Record the place of each link, and keep the OSC 8 code
+        only for a web link: the terminal cannot open a file of the server."""
+        spans, out, pos, cells, url, start = [], [], 0, 0, None, 0
+        for m in LINK.finditer(line):
+            text = line[pos:m.start()]
+            cells += width_of(text)
+            out.append(text)
+            if url:
+                spans.append((start, cells, url))
+                out.append(LINK_END if url.startswith(WEB) else "")
+            url, start = m.group(1), cells
+            if url:
+                out.append(m.group(0) if url.startswith(WEB) else "")
+            pos = m.end()
+        out.append(line[pos:])
+        if url:
+            spans.append((start, cells + width_of(line[pos:]), url))
+            out.append(LINK_END if url.startswith(WEB) else "")
+        if spans:
+            self.links[len(self.lines)] = spans
+            line = "".join(out)
         self.lines.append(line)
         self.plain.append(CODES.sub("", line))
 
@@ -130,11 +163,11 @@ def inline(text, style=""):
         elif m.group("img_src") is not None:
             pieces.append(("", ("img", m.group("img_src").strip("<>"), m.group("img_alt"), 0)))
         elif m.group("link_text") is not None:
-            pieces += inline(m.group("link_text"), here + ui.sgr(CYAN) + UNDERLINE)
+            pieces += inline(m.group("link_text"), here + ui.sgr(CYAN) + UNDERLINE + link_open(m.group("link_url")))
         elif m.group("ref_text") is not None:
             pieces += inline(m.group("ref_text"), here + ui.sgr(CYAN) + UNDERLINE)
         elif m.group("auto"):
-            pieces.append((m.group("auto"), here + ui.sgr(CYAN) + UNDERLINE))
+            pieces.append((m.group("auto"), here + ui.sgr(CYAN) + UNDERLINE + link_open(m.group("auto"))))
         elif m.group("html"):
             tag = m.group("html")
             name = re.match(r"</?(\w+)", tag).group(1).lower()
@@ -156,7 +189,7 @@ def inline(text, style=""):
             elif name in ("code", "kbd"):
                 tag_style.append(ui.sgr(ORANGE) + bg(CODE_BG))
             elif name == "a":
-                tag_style.append(ui.sgr(CYAN) + UNDERLINE)
+                tag_style.append(ui.sgr(CYAN) + UNDERLINE + link_open(attrs(tag).get("href", "")))
             elif name in ("span", "sub", "sup"):
                 tag_style.append("")
         elif m.group("strong"):
@@ -172,6 +205,11 @@ def inline(text, style=""):
     if pos < len(text):
         pieces.append((unescape(text[pos:]), style + "".join(tag_style)))
     return pieces
+
+
+def end(line):
+    """The code that closes a link, when LINE has one."""
+    return LINK_END if "\033]8;;" in line else ""
 
 
 def wrap(pieces, width, first="", rest="", base=""):
@@ -196,7 +234,7 @@ def wrap(pieces, width, first="", rest="", base=""):
     previous = None
     for text, style, space_before in words:
         if text == "\n":
-            lines.append(line + RESET)
+            lines.append(line + end(line) + RESET)
             line, used = rest, width_of(rest)
             start = used
             previous = None
@@ -204,16 +242,16 @@ def wrap(pieces, width, first="", rest="", base=""):
         size = width_of(text)
         gap = 1 if space_before and used > start else 0
         if used + gap + size > width and used > start:
-            lines.append(line + RESET)
+            lines.append(line + end(line) + RESET)
             line, used, gap = rest, width_of(rest), 0
             start = used
             previous = None
         while used + size > width and size > 1:
             room = max(1, width - used)
             head = cut(text, room) or text[0]
-            line += RESET + base + style + head
+            line += end(line) + RESET + base + style + head
             previous = None
-            lines.append(line + RESET)
+            lines.append(line + end(line) + RESET)
             text = text[len(head):]
             size = width_of(text)
             line, used = rest, width_of(rest)
@@ -221,11 +259,11 @@ def wrap(pieces, width, first="", rest="", base=""):
         if gap and style == previous:
             line += " " + text
         else:
-            line += RESET + base + (" " if gap else "") + style + text
+            line += end(line) + RESET + base + (" " if gap else "") + style + text
         previous = style
         used += gap + size
     if used > start or not lines:
-        lines.append(line + RESET)
+        lines.append(line + end(line) + RESET)
     return lines
 
 
@@ -479,8 +517,12 @@ class Renderer:
         lines = inner.page.lines
         while lines and not CODES.sub("", lines[-1]).strip():
             lines.pop()
-        for line in lines:
+        shift = width_of(pad + "▎ ")
+        for k, line in enumerate(lines):
             self.add(pad + ui.sgr(DIM) + "▎ " + RESET + ui.sgr(DIM) + ITALIC + line + RESET)
+            if k in inner.page.links:  # The inner page knows each link, also a link to a file.
+                self.page.links[len(self.page.lines) - 1] = [(a + shift, b + shift, url)
+                                                             for a, b, url in inner.page.links[k]]
         for image in inner.page.images:
             image.line += start
             self.page.images.append(image)

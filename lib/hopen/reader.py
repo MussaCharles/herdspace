@@ -8,6 +8,7 @@ so that you can read the file while an agent writes it.
 When the output is not a terminal, the reader prints the rendered text and
 exits, as cat does.
 """
+import base64
 import errno
 import fcntl
 import hashlib
@@ -23,12 +24,14 @@ import sys
 import termios
 import time
 import tty
+import urllib.parse
 
-from . import core, editor, images, markdown, paint, ui
+from . import core, editor, images, markdown, paint, panes, ui
 
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   "
         "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   "
-        "+ -: image size   e: edit   q: quit")
+        "+ -: image size   o: open a link   Alt+Left Alt+Right or Backspace: back, forward   e: edit   q: quit")
+HINTS = "asdfghjklqwertyuiopzxcvbnm"  # The labels of the links on the screen, after o.
 IMAGE_SHARE = 0.6  # An image takes at most this share of the height of the screen.
 # The steps of + and -: each scales the size of the images and their height
 # limit, so that a big diagram can be taller than the screen.
@@ -161,12 +164,22 @@ def keys_of(data):
                     keys.append(("drag", row, col))
                 elif button == 0 and final == "m":
                     keys.append(("release", row, col))
+                elif button == 128 and final == "M":
+                    keys.append("back")  # The back button on the side of a mouse.
+                elif button == 129 and final == "M":
+                    keys.append("forward")
+            elif lead == "" and final in "CD" and params.endswith(";3"):
+                keys.append("back" if final == "D" else "forward")  # Alt+Left, Alt+Right.
             elif lead == "" and final in names:
                 keys.append(names[final])
             elif lead == "" and final == "~":
                 keys.append(tilde.get(params.split(";")[0], ""))
             elif lead == "" and final == "Z":
                 keys.append("backtab")
+            continue
+        if text.startswith("\033b", i) or text.startswith("\033f", i):
+            keys.append("back" if text[i + 1] == "b" else "forward")  # Alt+Left, Alt+Right on a Mac.
+            i += 2
             continue
         keys.append("esc")
         i += 1
@@ -206,6 +219,13 @@ def heading_at(text, line, headings):
     return min(len(titles), len(headings)) - 1
 
 
+def slug(title):
+    """The anchor of a heading, as GitHub makes it: lower case, no
+    punctuation, and a dash for each space."""
+    title = markdown.CODES.sub("", title).strip().lower()
+    return re.sub(r"[^\w\- ]", "", title).replace(" ", "-")
+
+
 class Reader:
     def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1, line="", query=""):
         self.path, self.home = path, home
@@ -235,6 +255,8 @@ class Reader:
         self.drawing = set()  # The Mermaid diagrams that mmdc draws now.
         self.wake_r, self.wake_w = os.pipe()
         self.pending = []
+        self.back, self.forward = [], []  # (path, top) of the files that a link left.
+        self.hints = {}  # The label and URL of each link on the screen, after o.
 
     # Output ----------------------------------------------------------------
 
@@ -484,6 +506,8 @@ class Reader:
                     out.append(mark(self.page.lines[k], spans.get(k)))
         if not self.side and self.page.headings and self.cols >= 60 and self.left > 1:
             out.append(f"\033[{self.height};1H" + ui.sgr(ui.UI_DIM) + SHOW + markdown.RESET)
+        for label, (k, start, _) in self.hints.items():
+            out.append(f"\033[{k - self.top + 1};{self.left + 1 + start}H\033[7m" + markdown.BOLD + label + markdown.RESET)
         out.append(self.status())
         out.append("\033[?2026l")
         self.write("".join(out))
@@ -563,6 +587,8 @@ class Reader:
         shown = min(total, self.top + self.height)
         share = 100 if self.top >= self.bottom() else int(100 * shown / max(1, total))
         left = f" {self.name} "
+        if self.back or self.forward:  # A click on an arrow goes back or forward.
+            left = f" {'‹' if self.back else ' '} {'›' if self.forward else ' '} {self.name} "
         middle = f" {share}% "
         if self.message:
             right = self.message
@@ -679,6 +705,15 @@ class Reader:
         """Act on KEY. Returns False to quit."""
         page = max(1, self.height - 2)
         self.message = ""
+        if self.hints:
+            hint = self.hints.get(key) if isinstance(key, str) else None
+            self.hints = {}
+            if hint:
+                self.follow(hint[2])
+            return True
+        if key in ("back", "forward", "\x7f", "\x08"):
+            self.go_history("forward" if key == "forward" else "back")  # Backspace goes back.
+            return True
         if not (isinstance(key, tuple) and key[0] == "wheel"):
             self.target = None  # A key stops a wheel scroll where it is.
         if isinstance(key, tuple):
@@ -689,6 +724,9 @@ class Reader:
                 self.message = "The file has no headings."
             else:
                 self.resize_side((self.side or self.side_width() or SIDE_MIN) + (SIDE_STEP if key == ">" else -SIDE_STEP))
+            return True
+        if key == "o" and self.focus == "text":
+            self.show_hints()
             return True
         if key in ("+", "=", "-"):
             self.change_zoom(1 if key != "-" else -1)
@@ -798,6 +836,14 @@ class Reader:
             return
         row, col = where
         divider = self.side + 2
+        if kind == "click" and row == self.rows and (self.back or self.forward) and col in (2, 4):
+            self.go_history("back" if col == 2 else "forward")
+            return
+        if kind == "click" and row <= self.height and col > self.left:
+            url = self.link_at(self.top + row - 1, col - self.left - 1)
+            if url:
+                self.follow(url)
+                return
         if kind == "click" and row == self.height and self.side and self.side - 2 <= col <= self.side + 1:
             self.toc, self.focus = False, "text"
             self.layout()
@@ -817,6 +863,122 @@ class Reader:
             if 0 <= n < len(heads):
                 self.go_line(heads[n][2])
                 self.focus, self.selected = "toc", n  # Then j and k go on from this heading.
+
+    # Links -------------------------------------------------------------------
+
+    def link_at(self, k, cell):
+        """The URL of the link at CELL of line K, or ""."""
+        for start, end, url in self.page.links.get(k, []):
+            if start <= cell < end:
+                return url
+        return ""
+
+    def show_hints(self):
+        """Label each link on the screen. The next key opens its link."""
+        found = [(k, start, url) for k in range(self.top, min(self.top + self.height, len(self.page.lines)))
+                 for start, _, url in self.page.links.get(k, [])]
+        if not found:
+            self.message = "No link on the screen."
+            return
+        self.hints = dict(zip(HINTS, found))
+        self.message = "Press the letter of a link. Another key cancels."
+
+    def follow(self, url):
+        """Open the link URL: a web page in the browser, a heading of this
+        file, a Markdown file in this reader, or another file in the editor."""
+        if url.startswith(markdown.WEB):
+            self.open_web(url)
+            return
+        path, _, anchor = url.partition("#")
+        path = urllib.parse.unquote(path)
+        if not path:
+            self.go_anchor(anchor)
+            return
+        full = os.path.normpath(path if os.path.isabs(path) else os.path.join(self.folder, path))
+        if not os.path.isfile(full):
+            self.message = f"No such file: {path}"
+            return
+        if editor.is_markdown(full):
+            self.visit(full, anchor)
+        else:
+            self.open_other(full)
+
+    def go_anchor(self, anchor):
+        want = slug(urllib.parse.unquote(anchor))
+        for _, title, line in self.page.headings:
+            if slug(title) == want:
+                self.go_line(line)
+                return
+        if anchor:
+            self.message = f"No heading #{anchor} in this file."
+
+    def visit(self, path, anchor="", top=None, record=True):
+        """Open the Markdown file PATH in this reader, at ANCHOR or line TOP.
+        RECORD keeps the file that it leaves for back."""
+        self.keep_place()
+        if record:
+            self.back.append((self.path, self.top))
+            self.forward = []
+        self.path = path
+        self.folder = os.path.dirname(os.path.abspath(path))
+        self.name = markdown.CONTROL.sub("", os.path.basename(path))
+        self.query, self.matches, self.match = "", [], -1
+        self.focus, self.target = "text", None
+        self.page = markdown.Page()
+        self.top = 0
+        self.load()
+        self.layout()
+        if anchor:
+            self.go_anchor(anchor)
+        elif top is not None:
+            self.top = max(0, min(top, self.bottom()))
+
+    def go_history(self, way):
+        """Go back to the file that a link left, or forward again."""
+        source, other = (self.back, self.forward) if way == "back" else (self.forward, self.back)
+        if not source:
+            self.message = "No file to go back to." if way == "back" else "No file to go forward to."
+            return
+        path, top = source.pop()
+        other.append((self.path, self.top))
+        if not os.path.isfile(path):
+            self.message = f"The file is gone: {path}"
+            return
+        self.visit(path, top=top, record=False)
+
+    def open_web(self, url):
+        """Open URL in the browser of this computer. Over SSH, the server has
+        no browser: copy the link with OSC 52, which Herdr passes on to the
+        terminal. Herdr 0.9.5 does not pass the URL of an OSC 8 link on, so a
+        Cmd click works only outside Herdr."""
+        local = not os.environ.get("SSH_CONNECTION")
+        opener = "open" if sys.platform == "darwin" else "xdg-open"
+        if local and shutil.which(opener) and (sys.platform == "darwin" or os.environ.get("DISPLAY")
+                                              or os.environ.get("WAYLAND_DISPLAY")):
+            try:
+                subprocess.Popen([opener, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+                self.message = f"Opened in the browser: {url}"
+                return
+            except OSError:
+                pass
+        self.write("\033]52;c;" + base64.b64encode(url.encode()).decode() + "\a")
+        if os.environ.get("HERDR_PANE_ID") or os.environ.get("HERDR_ENV"):
+            self.message = f"Copied the link. Paste it in your browser: {url}"
+        else:
+            self.message = "Copied the link. Cmd+click it (Ctrl+click on Linux) to open it in your browser."
+
+    def open_other(self, path):
+        """Open a file that is not Markdown in the editor, as quick open does:
+        in Herdr, the Neovim pane of the tab or a new split."""
+        if not (os.environ.get("HERDR_PANE_ID") or os.environ.get("HERDR_ACTIVE_PANE_ID")):
+            self.message = f"Not a Markdown file. Open it in the editor: {path}"
+            return
+        try:
+            panes.open_target(panes.Place.active(), path, self.folder, "", self.home, read=False)
+            self.message = f"Opened in the editor: {os.path.basename(path)}"
+        except Exception:  # The reader must keep running.
+            self.message = f"Could not open {path}"
 
     # Start and end -------------------------------------------------------------
 
