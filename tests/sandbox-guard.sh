@@ -11,3 +11,11 @@ if [ ! -f /.dockerenv ]; then
     exit 2
   fi
 fi
+
+# A Herdr pane has HERDR_SOCKET_PATH, and Herdr uses it before HOME. Remove
+# every inherited HERDR_* variable, so that the test cannot reach the Herdr
+# server of the person. A test sets the ones that it needs after this line.
+while IFS= read -r guard_var; do
+  unset "$guard_var"
+done < <(env | sed -n 's/^\(HERDR_[A-Za-z0-9_]*\)=.*/\1/p')
+unset guard_var
