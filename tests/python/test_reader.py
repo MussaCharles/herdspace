@@ -193,6 +193,14 @@ class ImageTest(unittest.TestCase):
         self.assertTrue(all(term.is_ready(key) for key in keys))
         self.assertTrue(term.image_id(*keys[0], wait=False))
 
+    def test_imagemagick_6_makes_the_copies_on_linux(self):
+        def which(name):
+            return "/usr/bin/convert" if name == "convert" else None
+        with mock.patch("shutil.which", which):
+            command = images.tool_command("in.jpg", "out.png", (400, 200))
+            self.assertEqual(command, ["convert", "in.jpg[0]", "-resize", "400x200!", "out.png"])
+            self.assertTrue(images.can_show(os.path.join(self.tmp, "missing.jpg")) is False)
+
     def test_a_format_with_no_converter_is_not_sent(self):
         path = os.path.join(self.tmp, "pic.jpg")
         with open(path, "wb") as f:

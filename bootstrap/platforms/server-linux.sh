@@ -17,7 +17,10 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export REPO_ROOT
 SKIP_NVIM_TOOLS=0
 SKIP_LOGIN_SERVICE=0
-PACKAGES="ca-certificates curl git zsh python3 tar gzip unzip ripgrep fd-find bat build-essential nodejs npm"
+# imagemagick makes the smaller copies of the images of hopen --read. Herdr
+# sends each image to the terminal as raw pixels, so a full-size image made a
+# scroll jump.
+PACKAGES="ca-certificates curl git zsh python3 tar gzip unzip ripgrep fd-find bat build-essential nodejs npm imagemagick"
 
 # shellcheck source=bootstrap/lib/common.sh
 source "${REPO_ROOT}/bootstrap/lib/common.sh"

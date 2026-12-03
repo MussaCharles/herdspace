@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- A scroll through images in `hopen --read` on Linux sends about five times less data. Herdr sends each image to the terminal as raw pixels, and on Linux the reader sent each image at full size, because it made its smaller copy only with the `magick` command of ImageMagick 7. The reader now also uses `convert` of ImageMagick 6, and the Linux server setup installs the `imagemagick` package when neither command exists. JPEG, GIF, and WebP images now show on such a server too.
+
 ## [0.26.1] - 2026-12-03
 
 ### Added
