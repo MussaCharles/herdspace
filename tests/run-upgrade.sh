@@ -28,7 +28,7 @@ for tag in "$@"; do
   docker run --rm --name "${tag_name}-${tag//./-}-$$" ${APT_CACHE[@]+"${APT_CACHE[@]}"} "$tag_name" \
     tests/test-upgrade.sh "$tag" --skip-login-service --skip-nvim-tools >"$log" 2>&1
   rc=$?
-  grep -E '^(PASS|FAIL|RESULT)' "$log" | cut -c1-200
+  log_summary "$log"
   echo "${tag}: exit ${rc}"
   [ "$rc" -eq 0 ] || status=1
   # The client: an older setup saved --server, and the update drops it.
@@ -36,7 +36,7 @@ for tag in "$@"; do
   docker run --rm --name "${tag_name}-client-${tag//./-}-$$" ${APT_CACHE[@]+"${APT_CACHE[@]}"} "$tag_name" \
     tests/test-upgrade-client.sh "$tag" >"$log" 2>&1
   rc=$?
-  grep -E '^(PASS|FAIL|RESULT)' "$log" | cut -c1-200
+  log_summary "$log"
   echo "${tag} client: exit ${rc}"
   [ "$rc" -eq 0 ] || status=1
 done
