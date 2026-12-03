@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-03
+
 ### Added
 
 - The links of `hopen --read` open: a click, or `o` and the letter on a link. A link to a Markdown file opens it in the reader, at its heading if the link names one. A heading link goes to the heading, and a link to another file opens in the editor. A web link opens in the browser on your computer, and over SSH the reader copies it to your clipboard. `Alt+Left` (or `Backspace`) and `Alt+Right` go back and forward, as `‹` and `›` on the status line and the side buttons of a mouse do.
@@ -534,7 +536,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.26.1...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.27.0...HEAD
+[0.27.0]: https://github.com/MussaCharles/herdspace/compare/0.26.1...0.27.0
 [0.26.1]: https://github.com/MussaCharles/herdspace/compare/0.26.0...0.26.1
 [0.26.0]: https://github.com/MussaCharles/herdspace/compare/0.25.1...0.26.0
 [0.25.1]: https://github.com/MussaCharles/herdspace/compare/0.25.0...0.25.1
