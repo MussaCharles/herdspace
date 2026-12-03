@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `hopen --terminal` shows or hides a terminal below the editor, like `Cmd+J` in VS Code. In Herdr, press `Cmd+J` on a Mac, `Ctrl+Shift+J` on Linux, or the prefix, then `T`. The first press splits the current pane down in its folder. The next press moves the terminal to its own tab, with the label `terminal`, and its shell keeps running. The press after that brings it back below the same pane, with the same height. The other panes of the tab keep their places. The command palette has the action "Show or hide the terminal below". On Linux, `Ctrl+Alt+Shift+J` keeps the Ghostty action of `Ctrl+Shift+J`.
+
 ## [0.27.1] - 2026-12-03
 
 ### Fixed

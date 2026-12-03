@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-from . import completion, convert, core, lists, mode, palette, ports, prefix, quickopen, reader, search, sessions, tasks, templates, ui
+from . import completion, convert, core, lists, mode, palette, panes, ports, prefix, quickopen, reader, search, sessions, tasks, templates, terminal, ui
 
 USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] [--trust]
        hopen            (in a terminal: choose a list from a menu)
@@ -28,6 +28,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --grep TEXT
        hopen --find | --quick-open | --grep TEXT --with-ignored FOLDER...
        hopen --ports
+       hopen --terminal
        hopen --read FILE [--line N] [--search TEXT] [--no-images]
        hopen --palette
        hopen --version"""
@@ -78,7 +79,7 @@ def parse(argv, version):
             o.action = "task"
             if args and not args[0].startswith("-"):
                 o.task = args.pop(0)
-        elif arg in ("--find", "--ports", "--palette", "--all", "--list", "--templates"):
+        elif arg in ("--find", "--ports", "--palette", "--all", "--list", "--templates", "--terminal"):
             o.action = arg[2:]
         elif arg == "--quick-open":
             o.action = "quick"
@@ -239,6 +240,8 @@ def main(version, self_path, argv):
         return tasks.run_task(o.task, home, run.state_dir, o.trust)
     if action == "ports":
         return ports.print_ports(home)
+    if action == "terminal":
+        return terminal.toggle(home, panes.Place.active(), here())
     if action == "read":
         return reader.read(o.read, home, o.images, o.read_line, o.read_search)
     if action == "palette":

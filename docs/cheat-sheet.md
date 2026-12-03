@@ -109,6 +109,7 @@ These keys work only inside Herdr. In a plain Ghostty window, the `Cmd` keys and
 | Previous or next workspace | `Ctrl+Up`, `Ctrl+Down` | The same |
 | Next or previous pane in the tab | `Alt+Up`, `Alt+Down` | The same |
 | Open lazygit over the pane | `Cmd+Shift+G` | `Ctrl+Shift+G` |
+| Show or hide the terminal below the editor (`hopen --terminal`) | `Cmd+J` | `Ctrl+Shift+J`, or `Alt+Space`, then `T` |
 | Open the command palette (`hopen --palette`): every action, in groups | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 | Quick open a file of the project in the editor of the tab (`hopen --quick-open`) | `Cmd+P` | `Alt+Space`, then `F` |
 | Search the files that `.gitignore` names, in the folders that you choose: the palette action "Files: Choose folders" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
