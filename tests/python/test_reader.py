@@ -432,6 +432,34 @@ class ReaderTest(unittest.TestCase):
         self.assertNotIn("graph TD", "\n".join(r.page.plain))
         self.assertEqual(r.page.images[0].alt, "Mermaid diagram")
 
+    def test_a_mermaid_diagram_follows_the_mode(self):
+        text = "```mermaid\ngraph TD\n  A --> B\n```\n"
+        r = self.reader(text, cols=120)
+        r.show_images = True
+        r.image_box = lambda path, width, px: (10, 4)
+        commands = []
+
+        def fake_mmdc(command, **kwargs):
+            commands.append(command)
+            with open(command[command.index("-o") + 1], "wb") as f:
+                f.write(png(200, 100))
+        pictures = {}
+        for look in ("dark", "light", "auto"):
+            jobs = []
+            r.term.job = jobs.append
+            with mock.patch.object(reader.mode, "current", lambda home, look=look: look), \
+                    mock.patch.object(reader.shutil, "which", lambda name: "/bin/mmdc"):
+                r.layout()
+                self.assertEqual(len(jobs), 1, f"{look}: a new picture for each mode")
+                with mock.patch.object(reader.subprocess, "run", fake_mmdc):
+                    jobs[0]()
+                r.layout()
+            pictures[look] = r.page.images[0].path
+        self.assertEqual(commands[0][commands[0].index("-t") + 1:commands[0].index("-t") + 4], ["dark", "-b", "transparent"])
+        self.assertEqual(commands[1][commands[1].index("-t") + 1:commands[1].index("-t") + 4], ["default", "-b", "transparent"])
+        self.assertEqual(commands[2][commands[2].index("-t") + 1:commands[2].index("-t") + 4], ["default", "-b", "white"])
+        self.assertEqual(len(set(pictures.values())), 3, "each mode has its own picture")
+
     def test_a_failed_diagram_is_not_drawn_again(self):
         text = "```mermaid\nnot a diagram\n```\n"
         r = self.reader(text)
