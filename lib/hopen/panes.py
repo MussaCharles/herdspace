@@ -87,12 +87,21 @@ def new_tab_run(place, label, folder, command):
     run_in(pane, command)
 
 
+# Herdr splits only right and down. A split on the left or above is a split
+# on the other side, and then a swap of the two panes.
+FLIP = {"left": "right", "up": "down"}
+
+
 def split_run(place, direction, folder, command=""):
-    """Split the current pane, and run COMMAND in the new pane."""
-    pane = herdr_json("pane.pane_id", "pane", "split", "--pane", place.pane, "--direction", direction,
-                      "--cwd", folder, "--focus")
+    """Split the current pane on the side DIRECTION (right, down, left, or up),
+    and run COMMAND in the new pane, which gets the focus."""
+    pane = herdr_json("pane.pane_id", "pane", "split", "--pane", place.pane, "--direction",
+                      FLIP.get(direction, direction), "--cwd", folder, "--focus")
     if not pane:
         raise core.Fail("Herdr did not split the pane.")
+    if direction in FLIP:
+        # The focus follows the source pane of a swap.
+        herdr_run("pane", "swap", "--source-pane", pane, "--target-pane", place.pane)
     if command:
         pane_ready(pane)
         run_in(pane, command)
@@ -208,12 +217,12 @@ def open_target(place, path, root, line, home, query="", read=True):
 
 def run_at(place, default, label, folder, command=""):
     """Run COMMAND in the place that the person chose (place.where), or in
-    DEFAULT: here, right, down, or tab. "here" runs COMMAND in the place of
+    DEFAULT: here, right, down, left, up, or tab. "here" runs COMMAND in the place of
     this process. Outside Herdr, only "here" works."""
     where = place.where or default
     if not place.pane:
         where = "here"
-    if where in ("right", "down"):
+    if where in ("right", "down", "left", "up"):
         split_run(place, where, folder, command)
     elif where == "tab":
         if command:

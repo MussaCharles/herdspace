@@ -107,6 +107,8 @@ class RunToolTest(unittest.TestCase):
 
     class Ctx:
         dir = "/"
+        # No Herdr pane: the menu "Where?" does not show.
+        pane = ""
 
     def ctx(self, where=""):
         ctx = self.Ctx()

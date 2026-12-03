@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- The command palette asks where a live program opens: btop, the live GPU view, ncdu, lazydocker, and the logs of a container. Choose the popup, a new pane on the right, on the left, below, or above the current pane, or a new tab. The place that you chose last time for that program comes first, so Enter keeps it. `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` in the palette still open the program on the right, below, or in a new tab, with no question.
+
 ## [0.27.1] - 2026-12-03
 
 ### Fixed

@@ -52,14 +52,78 @@ class Context:
         self.items.append((action, group, line, color))
 
 
+# The places of a live program, for the menu "Where?".
+PLACES = [
+    ("popup", "Here, in this popup"),
+    ("right", "In a new pane on the right"),
+    ("left", "In a new pane on the left"),
+    ("down", "In a new pane below"),
+    ("up", "In a new pane above"),
+    ("tab", "In a new tab"),
+]
+
+
+def places_file(home):
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(home or "", ".cache")
+    return os.path.join(cache, "herdspace", "palette-places")
+
+
+def last_places(path):
+    """The last place of each program: {program: place}."""
+    found = {}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line in handle.read().split("\n"):
+                name, _, where = line.partition("\t")
+                if name and where in dict(PLACES):
+                    found[name] = where
+    except OSError:
+        pass
+    return found
+
+
+def save_place(path, name, where):
+    found = last_places(path)
+    found[name] = where
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".new", "w", encoding="utf-8") as handle:
+            handle.write("".join(f"{k}\t{v}\n" for k, v in sorted(found.items())))
+        os.replace(path + ".new", path)
+    except OSError:
+        pass
+
+
+def choose_place(ctx, name):
+    """Ask where the program NAME opens, and return the place, or "" when the
+    person presses Esc. The place of the last time comes first, so that Enter
+    keeps it."""
+    path = places_file(ctx.home)
+    last = last_places(path).get(name, "popup")
+    rows = sorted(PLACES, key=lambda row: row[0] != last)
+    try:
+        where = ui.choose("Where", "\n".join(f"{key}\t{text}" for key, text in rows))
+    except ui.NoItem:
+        return ""
+    if where:
+        save_place(path, name, where)
+    return where
+
+
 def run_tool(ctx, label, command, default="tab"):
     """Run the full-screen program COMMAND, for example btop. In a popup with
-    no place chosen, it runs in the popup: a new tab or pane would move each
-    window of the session, because Herdr has one focus for all of them. When
-    the program ends, Enter closes the popup and Esc goes back. With Ctrl+V,
+    no place chosen, a menu asks where: in the popup, in a new pane on a side,
+    or in a new tab. Esc goes back to the palette. In the popup, when the
+    program ends, Enter closes the popup and Esc goes back. With Ctrl+V,
     Ctrl+S, or Ctrl+T, or outside a popup, it opens in DEFAULT or the chosen
-    place."""
+    place, with no menu."""
     import signal
+    if panes.in_popup() and not ctx.place.where and ctx.pane:
+        where = choose_place(ctx, label.split(" ")[0])
+        if not where:
+            return BACK
+        if where != "popup":
+            ctx.place.where = where
     if not (panes.in_popup() and not ctx.place.where):
         panes.run_at(ctx.place, default, label, ctx.dir, command)
         return 0
@@ -169,7 +233,7 @@ def menu(ctx, recent_path, read=None):
             key = prefix.now(ctx.home)
             header += (f"\nThis palette: Cmd+Shift+P, or {key}, then A. On Linux, Cmd keys are Ctrl+Shift"
                        f" (Cmd+P is {key}, then F).")
-            header += "\nA program opens: Ctrl+V on the right, Ctrl+S below, Ctrl+T in a new tab."
+            header += "\nA live program asks where it opens. Or press Ctrl+V (right), Ctrl+S (below), Ctrl+T (tab)."
         field = "4" if ui.ui_color() else "3"
         text = "\n".join("\t".join(row) for row in rows)
         out = ui.run_fzf("Command palette", text, "--ansi", "--delimiter", "\t", "--with-nth", field, "--prompt",
@@ -188,12 +252,12 @@ def menu(ctx, recent_path, read=None):
             last = row[1]
         print("  %3d) %s" % (number, row[2]), file=sys.stderr)
     if ctx.pane:
-        print("\n  A word after the action opens a program in another place: right, down, or tab.", end="",
+        print("\n  A word after the action opens a program in another place: right, down, left, up, or tab.", end="",
               file=sys.stderr)
     print("\n  Action? Type a number or a name: ", end="", file=sys.stderr, flush=True)
     answer = (read or ui._tty_line)()
     where = ""
-    for word in ("right", "down", "tab"):
+    for word in ("right", "down", "left", "up", "tab"):
         if answer.endswith(" " + word):
             where, answer = word, answer[: -len(word) - 1]
             break
