@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-03
+
 ### Fixed
 
 - The Mermaid diagrams of `hopen --read` follow `herdspace mode`. Before, the reader always drew them with the dark theme of Mermaid, which is hard to read on a light theme. The light mode now uses the default theme of Mermaid, and the auto mode draws a white card that reads on both kinds of theme.
@@ -540,7 +542,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.27.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.27.1...HEAD
+[0.27.1]: https://github.com/MussaCharles/herdspace/compare/0.27.0...0.27.1
 [0.27.0]: https://github.com/MussaCharles/herdspace/compare/0.26.1...0.27.0
 [0.26.1]: https://github.com/MussaCharles/herdspace/compare/0.26.0...0.26.1
 [0.26.0]: https://github.com/MussaCharles/herdspace/compare/0.25.1...0.26.0
