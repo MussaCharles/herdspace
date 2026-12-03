@@ -7,7 +7,8 @@ text, and Herdr passes them on like text. The reader never sends an image
 again while you scroll. Ghostty and Kitty support this.
 
 PNG goes to the terminal as it is. Another format (JPEG, GIF, WebP) needs a
-PNG copy: sips makes it on macOS, and ImageMagick (magick) on Linux. Without
+PNG copy: sips makes it on macOS, and ImageMagick on Linux (magick of version
+7, or convert of version 6, which Debian and Ubuntu have). Without
 them, the reader shows the name of the image. An image that is much larger
 than its place on the screen gets a smaller copy, so that less data goes to
 the terminal.
@@ -91,7 +92,7 @@ def can_show(path):
                 return True
     except OSError:
         return False
-    return bool(shutil.which("sips") or shutil.which("magick"))
+    return bool(shutil.which("sips") or shutil.which("magick") or shutil.which("convert"))
 
 
 def png_copy(path, cache):
@@ -126,6 +127,8 @@ def tool_command(source, target, size=None):
         return command + [source, "--out", target]
     if shutil.which("magick"):
         return ["magick", source + "[0]"] + (["-resize", f"{size[0]}x{size[1]}!"] if size else []) + [target]
+    if shutil.which("convert"):
+        return ["convert", source + "[0]"] + (["-resize", f"{size[0]}x{size[1]}!"] if size else []) + [target]
     return None
 
 

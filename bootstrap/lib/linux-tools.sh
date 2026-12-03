@@ -97,6 +97,7 @@ package_commands() {
     bat) echo 'bat|batcat' ;;
     nodejs) echo node ;;
     build-essential) echo 'cc|gcc make' ;;
+    imagemagick) echo 'magick|convert' ;;
     git | curl | zsh | python3 | tar | gzip | unzip | npm) echo "$1" ;;
   esac
 }

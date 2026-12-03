@@ -234,6 +234,7 @@ Each machine runs one role:
 | zsh, Oh My Zsh, and Powerlevel10k, with a different color on each side | yes | yes | yes |
 | fzf, zoxide, eza, bat, and fd | yes | yes | yes |
 | ripgrep and Node.js, for Neovim and its language tools |  | yes | yes |
+| ImageMagick on Linux, for the image copies of `hopen --read` (macOS has `sips`) |  | yes | yes |
 | Herdr, with keys, colors, and sidebar |  | yes | yes |
 | Auto Title plugin |  | yes | yes |
 | Agent skill and integration for each agent program that it finds. See [Agent programs and integrations](agents.md#agent-programs-and-integrations) |  | yes | yes |

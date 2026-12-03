@@ -15,7 +15,7 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 contains() { case " $1 " in *" $2 "*) pass "$3" ;; *) fail "$3: wanted [$2] in [$1]" ;; esac; }
 lacks() { case " $1 " in *" $2 "*) fail "$3: found [$2] in [$1]" ;; *) pass "$3" ;; esac; }
 
-LIST="ca-certificates curl git zsh python3 ripgrep fd-find bat build-essential nodejs npm"
+LIST="ca-certificates curl git zsh python3 ripgrep fd-find bat build-essential nodejs npm imagemagick"
 
 # packages INSTALLED HELD COMMANDS...: the list that apt gets. dpkg-query
 # reports each package in INSTALLED as installed and in HELD as held. Only the
@@ -82,6 +82,11 @@ chmod 755 "$tmp/held/dpkg-query"
 ln -s "$(command -v grep)" "$tmp/held/grep"
 held="$(PATH="$tmp/held" "$BASH" -c 'source "$1/bootstrap/lib/common.sh"; source "$1/bootstrap/lib/linux-tools.sh"; apt_ready zsh && echo yes || echo no' _ "$ROOT" 2>/dev/null)"
 [ "$held" = yes ] && pass "apt_ready sees a held package as installed" || fail "apt_ready sees a held package as installed: [$held]"
+
+out="$(packages '' '' convert)"
+lacks "$out" imagemagick "convert of ImageMagick 6 works: apt gets no imagemagick package"
+out="$(packages '' '')"
+contains "$out" imagemagick "no ImageMagick: apt gets the imagemagick package"
 
 # apt_install runs apt-get with NEEDRESTART_SUSPEND=1, so that needrestart of
 # Ubuntu shows no screen (a pending kernel, the services to restart) for the
