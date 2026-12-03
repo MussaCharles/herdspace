@@ -27,8 +27,12 @@ import tty
 from . import core, editor, images, markdown, paint, ui
 
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   "
-        "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   e: edit   q: quit")
+        "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   "
+        "+ -: image size   e: edit   q: quit")
 IMAGE_SHARE = 0.6  # An image takes at most this share of the height of the screen.
+# The steps of + and -: each scales the size of the images and their height
+# limit, so that a big diagram can be taller than the screen.
+ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3, 4]
 CELL = (10, 21)  # The size of a cell in pixels when the terminal does not say it.
 CSI = re.compile(r"\033\[([<?]?)([0-9;:]*)([@-~])")
 TEXT_WIDTH = 100  # The width of the text after w, for long lines that are easy to read.
@@ -218,6 +222,7 @@ class Reader:
         self.settings = self.load_settings()
         self.side_cols = self.settings.get("side") if isinstance(self.settings.get("side"), int) else 0
         self.narrow = self.settings.get("narrow") is True  # True: the text is at most TEXT_WIDTH wide.
+        self.zoom = self.settings.get("zoom") if self.settings.get("zoom") in ZOOMS else 1  # + and -.
         self.dragging = False
         self.start_line, self.start_query = line, query
         self.focus = "text"
@@ -263,7 +268,8 @@ class Reader:
         if not images.can_show(path):
             return None
         size = images.size_of(path)
-        return images.box(size, width, max(4, int((self.rows - 1) * IMAGE_SHARE)), self.cell, px_width)
+        return images.box(size, width, max(4, int((self.rows - 1) * IMAGE_SHARE * self.zoom)), self.cell, px_width,
+                          self.zoom)
 
     def diagram(self, source):
         """The (picture, note) of a Mermaid diagram. mmdc draws it in the
@@ -314,6 +320,19 @@ class Reader:
         self.target = None
         if self.query:
             self.matches = find(self.page.plain, self.query)
+
+    def change_zoom(self, step):
+        """Make the images one step bigger (STEP 1) or smaller (STEP -1), and
+        keep the size for the next start."""
+        at = ZOOMS.index(self.zoom) + step
+        if not 0 <= at < len(ZOOMS):
+            self.message = f"The images are at {int(self.zoom * 100)}%, the {'largest' if step > 0 else 'smallest'} size."
+            return
+        self.zoom = ZOOMS[at]
+        self.settings["zoom"] = self.zoom
+        self.save_settings()
+        self.layout()
+        self.message = f"Images at {int(self.zoom * 100)}%   + -: change"
 
     def side_width(self):
         """The width of the contents: the width that the person chose with
@@ -670,6 +689,9 @@ class Reader:
                 self.message = "The file has no headings."
             else:
                 self.resize_side((self.side or self.side_width() or SIDE_MIN) + (SIDE_STEP if key == ">" else -SIDE_STEP))
+            return True
+        if key in ("+", "=", "-"):
+            self.change_zoom(1 if key != "-" else -1)
             return True
         if key == "w":
             self.narrow = not self.narrow

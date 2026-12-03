@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `+` and `-` in `hopen --read` make the images and the Mermaid diagrams bigger or smaller, in steps from 50% to 400%. At a large size, a tall diagram is taller than the screen, and the scroll moves through it. The reader keeps the size for all files.
+
 ## [0.26.1] - 2026-12-03
 
 ### Added

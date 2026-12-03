@@ -182,24 +182,29 @@ def encoded(path, cache, place=None):
         return None
 
 
-def box(size, width, max_rows, cell, px_width=0):
+def box(size, width, max_rows, cell, px_width=0, scale=1):
     """The (cols, rows) of an image of SIZE pixels in a space WIDTH cells wide,
     at most MAX_ROWS high. CELL is the (width, height) of a cell in pixels.
-    PX_WIDTH is the width that the HTML asks for, if any."""
+    PX_WIDTH is the width that the HTML asks for, if any. SCALE makes the
+    image bigger or smaller, as + and - of the reader do."""
     if not size or not size[0] or not size[1]:
         return None
     px_w, px_h = size
     if px_width and px_width < px_w:
         px_w, px_h = px_width, px_h * px_width / px_w
+    px_w, px_h = px_w * scale, px_h * scale
     cell_w, cell_h = cell
     cols = max(1, min(width, round(px_w / cell_w)))
     rows = max(1, round(cols * cell_w * px_h / px_w / cell_h))
+    # A placeholder names its row with a mark, so an image has at most
+    # len(DIACRITICS) rows. A large size keeps its shape inside that limit.
+    max_rows = min(max_rows, len(DIACRITICS))
     if rows > max_rows:
         rows = max_rows
         cols = max(1, min(width, round(rows * cell_h * px_w / px_h / cell_w)))
     if cols > len(DIACRITICS):
         return None
-    return cols, min(rows, len(DIACRITICS))
+    return cols, rows
 
 
 def rows_of(image_id, cols, rows):
