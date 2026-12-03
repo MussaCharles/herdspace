@@ -114,7 +114,7 @@ tests/run-release-check.sh --version 0.5.0
 - In a Tart VM, host names can fail because the DNS proxy of the host refuses the VM. Set a public DNS server in the VM. Do not start the base image. Clone it.
 - Apple allows two macOS VMs at a time on one Mac.
 - `tests/verify-server.sh` runs before `tests/test-idempotent.sh`. A check that imports `lib/hopen` from the repository must run `python3 -B`. Else Python writes `__pycache__` into `lib/`, the next setup copies it, and "complete: says that it is done" fails.
-- A git worktree does not work inside the containers of `tests/run-linux.sh`: its `.git` file points to a path on the host, and "release build" fails. Run the sandbox tests from a normal clone.
+- The `.git` of a git worktree is a file that points to a path on the host, so git fails in a container. `tests/lib-docker.sh` then runs the script again from a clone in a temporary folder, with the changes of the worktree, and prints where its logs are. `tests/test-lib-docker.sh` tests it.
 - Two `tests/run-linux.sh` runs at the same time share the apt cache, and one can fail with "Could not get lock /var/cache/apt/archives/lock". Run them one after another.
 - Herdr stops in a terminal with no size. `tests/pty_run.py` gives its terminal a size. A test window must have a size before Herdr starts in it.
 - If the Ghostty window of a client test does not open, the test must stop with the Ghostty log. A test that waits for a window can wait forever. A window can also close after the test found it, so `open_ghostty` checks it again after its wait.
