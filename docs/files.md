@@ -87,13 +87,14 @@ The reader keeps the place where you stopped in each file, and opens the file th
 | Go back to the text | `l`, `Enter`, `Tab`, or `Esc` |
 | Make the contents narrower, or wider | `<`, `>`, or drag the line beside the contents with the mouse |
 | Show the text at most 100 cells wide, or fill the window again | `w` |
+| Make the images and diagrams bigger, or smaller | `+` (or `=`), `-` |
 | Open the file in the editor | `e` |
 | Show the keys | `?` |
 | Quit | `q` |
 
 The images use the Kitty graphics protocol. Ghostty and Kitty support it, and Herdr passes it on to Ghostty. The reader sends each image to the terminal once. After that, the image moves like text when you scroll, so the scroll stays fast. PNG files go as they are. For a JPEG, GIF, or WebP file, the reader makes a PNG copy with `sips` on macOS, or ImageMagick (`magick`) on Linux. Without them, and for an image on the web, the reader shows the name of the image. To read with no images, run `hopen --read FILE --no-images`.
 
-The reader loads the images ahead of the scroll. A background thread reads them, the images near the screen first, and the reader sends the images of the next two screens to the terminal while you read. An image that is still loading shows "Loading" and its name, so that the scroll never waits for a large file. An image that is much larger than its place on the screen goes to the terminal as a smaller copy, made with `sips` or `magick`.
+The reader loads the images ahead of the scroll. A background thread reads them, the images near the screen first, and the reader sends the images of the next two screens to the terminal while you read. An image that is still loading shows "Loading" and its name, so that the scroll never waits for a large file. An image that is much larger than its place on the screen goes to the terminal as a smaller copy, made with `sips` or `magick`. An image takes at most the width of the text and 60% of the height of the screen. `+` and `-` change the size in steps from 50% to 400%, and at a large size a tall diagram is taller than the screen, so you scroll through it. The reader keeps the size for all files.
 
 The mouse wheel moves the text in steps at 60 frames each second: large steps first, and then smaller steps until it stops. A fast scroll therefore has steps of the same size each time. While the text moves, each frame sends at most one new image to the terminal, and the frame at the end sends the rest.
 
