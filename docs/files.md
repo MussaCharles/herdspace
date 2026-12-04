@@ -9,7 +9,7 @@ Scope: quick open, find and search in the files, Neovim, Markdown, and the code 
 | Action | Mac | Linux |
 |--------|-----|-------|
 | Quick open a file of the project: in the Neovim of the tab, or else in the [code viewer](#view-a-file-of-code) | `Cmd+P` | `alt+space`, `f` |
-| Go to a folder of the project, or open a shell there (`hopen --quick-folder`). See [Quick open a folder](hopen.md#quick-open-a-folder). | `Cmd+Shift+O` | `Ctrl+Shift+O`, or `alt+space`, `shift+f` |
+| Quick open a folder: view it, or open a shell there (`hopen --quick-folder`). See [Quick open a folder](hopen.md#quick-open-a-folder). | `Cmd+Shift+O` | `Ctrl+Shift+O`, or `alt+space`, `shift+f` |
 | Find a file in the shell, and open it | `ff` | `ff` |
 | Search in the files, and open a result | `fif TEXT` | `fif TEXT` |
 
@@ -145,6 +145,32 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 | Quit | `q` |
 
 A long line goes past the right side of the window, and a `›` at its end shows that it goes on. The viewer colors at most the first 5,000 characters of a line, so that a file with one very long line, such as minified JavaScript, stays fast. It does not open a file larger than 256 MB. When the output is a pipe or a file, `hopen --view FILE` prints the file with no pager, as `cat` does.
+
+### View a folder
+
+`hopen --view FOLDER` lists the files and the folders of a folder, with the folders first. `Enter` shows the chosen file in the viewer, with all the keys of the viewer. `q` or `Backspace` in the viewer comes back to the list, at the same place. `Enter` on a folder goes into it, and `h`, `Backspace`, or `-` goes up to the folder above, with the cursor on the folder that you came from.
+
+In a git repository, the marks on the left show the changes: a green bar for a new file, a cyan bar for a changed file or a folder with changes inside, and a red line for a removed file. The list leaves out the `.git` folder and the entries that `.gitignore` names, as quick open does. `i` shows the ignored entries, dimmed, and `i` again hides them. When a file is added or removed, or after `git add` or a commit, the list shows the change.
+
+The list shows at once, also for a large folder. It reads only one level of the folder, and it reads the size of a file only when its row shows. git runs in the background: the first frame waits at most 30 ms for it.
+
+Quick open for folders shows the chosen folder in this list by default. See [Quick open a folder](hopen.md#quick-open-a-folder). The palette action "Files: View the files of this folder, with their git changes" shows the current folder, and asks where the list opens.
+
+| Action | Keys |
+|--------|------|
+| Move the cursor | `j`, `k`, the arrow keys, or the mouse wheel |
+| Move a page, or half a page | `Space` and `b`, or `d` and `u` |
+| Go to the first, or the last entry | `g`, `G` |
+| Show a file, or go into a folder | `Enter`, `l`, the right arrow key, or a click on the chosen entry |
+| Go up to the folder above | `h`, `Backspace`, `-`, the left arrow key, or the back button of a mouse |
+| Search the names, and go to the next or the previous match | `/`, then `n` or `N`. `Esc` clears the search. |
+| Show or hide the ignored entries | `i` |
+| Open the chosen file, or the folder, in the editor | `e` |
+| Read the folder again | `r` |
+| Show the keys | `?` |
+| Quit | `q` |
+
+When the output is a pipe or a file, `hopen --view FOLDER` prints the names, one on each line.
 
 ## References
 

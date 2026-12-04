@@ -18,9 +18,16 @@ PANES = [
 # The places of a live program, for the menu "Where?" of the palette.
 PLACES = [("popup", "Here, in this popup")] + PANES
 
-# The places of a folder of quick open for folders. "here" is there only when
-# the current pane shows a shell at its prompt.
+# The places of a folder of quick open for folders: the folder list of the
+# viewer (hopen --view FOLDER) first, then a shell. "view-here" and "here" are
+# there only when the current pane shows a shell at its prompt.
 FOLDERS = [
+    ("view-here", "View it in the current pane"),
+    ("view-right", "View it in a new pane on the right"),
+    ("view-left", "View it in a new pane on the left"),
+    ("view-down", "View it in a new pane below"),
+    ("view-up", "View it in a new pane above"),
+    ("view-tab", "View it in a new tab"),
     ("here", "Go there in the current pane"),
     ("right", "Open a shell there, in a new pane on the right"),
     ("left", "Open a shell there, in a new pane on the left"),

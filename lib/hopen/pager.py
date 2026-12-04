@@ -377,6 +377,15 @@ class Pager:
         self.write(LEAVE)
         termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self.saved)
 
+    def close(self):
+        """Close the pipe that wakes the loop, when the pager ends and the
+        process goes on, as when the folder list shows a file."""
+        for fd in (self.wake_r, self.wake_w):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
     def idle_timeout(self):
         """The seconds to wait for a key when no frame is due."""
         return 1.0

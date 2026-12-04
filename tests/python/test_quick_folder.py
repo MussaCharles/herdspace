@@ -44,8 +44,20 @@ class GoFolderTest(unittest.TestCase):
     def test_the_menu_has_here_only_for_a_shell(self):
         self.go("/work/src", answer="right")
         self.go("/work/src", shell=False, answer="right")
-        self.assertEqual(self.shown[0], ["here", "right", "left", "down", "up", "tab"])
+        self.assertEqual(self.shown[0], ["view-here", "view-right", "view-left", "view-down", "view-up", "view-tab",
+                                         "here", "right", "left", "down", "up", "tab"])
         self.assertNotIn("here", self.shown[1])
+        self.assertNotIn("view-here", self.shown[1])
+        self.assertEqual(self.shown[0][0], "view-here", "the viewer comes first")
+
+    def test_the_viewer_shows_the_folder(self):
+        with mock.patch.dict(os.environ, {"HOPEN_SELF": "/b/hopen"}):
+            self.go("/work/a b", answer="view-here")
+            self.assertEqual(self.ran, [("w1:p1", "/b/hopen --view '/work/a b'")])
+            for side in ("right", "left", "down", "up", "tab"):
+                self.opened = []
+                self.go("/work/src", answer="view-" + side)
+                self.assertEqual(self.opened, [(side, side, "src", "/work/src")])
 
     def test_a_new_pane_or_tab_opens_a_shell_there(self):
         for side in ("right", "left", "down", "up", "tab"):
@@ -67,7 +79,7 @@ class GoFolderTest(unittest.TestCase):
         self.go("/work/src", answer="tab")
         self.assertEqual(self.shown[1][0], "tab")
         # The places of the palette programs stay apart.
-        self.assertEqual(places.last_places(places.places_file(self.home), places.ALL), {"folder": "tab"})
+        self.assertEqual(places.last_places(places.places_file(self.home), places.ALL), {"folder-view": "tab"})
 
 
 class QuickFolderTest(unittest.TestCase):

@@ -20,6 +20,7 @@ KEYS = '''  Herdr (Mac / Linux)
   Shell
     Find a file, search text     ff, fif TEXT
     View a file of code          hopen --view FILE
+    View a folder                hopen --view FOLDER
     Jump to a folder             z NAME, zi
   Ghostty
     Text bigger, smaller, reset  Cmd+=, Cmd+-, Cmd+0 / Ctrl+=, Ctrl+-, Ctrl+0
