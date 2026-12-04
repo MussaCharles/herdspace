@@ -49,6 +49,15 @@ def files_command(search_in):
     return ["find", ".", "-type", "f", "!", "-path", "*/.git/*"]
 
 
+def folders_command():
+    """The command that prints the folders of the current folder, as quick
+    open lists the files: with .gitignore, and with no .git folder."""
+    fd = fd_command()
+    if fd:
+        return [fd, "--type", "d", "--hidden", "--exclude", ".git"]
+    return ["find", ".", "-mindepth", "1", "-type", "d", "!", "-path", "*/.git", "!", "-path", "*/.git/*"]
+
+
 def list_folders():
     """The folders of the current folder, with the folders that .gitignore
     names, but not the folders of SKIP_DIRS."""

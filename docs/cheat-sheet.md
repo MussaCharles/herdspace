@@ -112,6 +112,7 @@ These keys work only inside Herdr. In a plain Ghostty window, the `Cmd` keys and
 | Show or hide the terminal below the editor (`hopen --terminal`) | `Cmd+J` | `Ctrl+Shift+J`, or `Alt+Space`, then `T` |
 | Open the command palette (`hopen --palette`): every action, in groups | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 | Quick open a file of the project in the editor of the tab (`hopen --quick-open`) | `Cmd+P` | `Alt+Space`, then `F` |
+| Go to a folder of the project, or open a shell there (`hopen --quick-folder`) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
 | Search the files that `.gitignore` names, in the folders that you choose: the palette action "Files: Choose folders" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 
 ## Configuration

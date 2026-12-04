@@ -9,6 +9,7 @@ Scope: quick open, find and search in the files, Neovim, and Markdown.
 | Action | Mac | Linux |
 |--------|-----|-------|
 | Quick open a file of the project in the editor of the tab | `Cmd+P` | `alt+space`, `f` |
+| Go to a folder of the project, or open a shell there (`hopen --quick-folder`). See [Quick open a folder](hopen.md#quick-open-a-folder). | `Cmd+Shift+O` | `Ctrl+Shift+O`, or `alt+space`, `shift+f` |
 | Find a file in the shell, and open it | `ff` | `ff` |
 | Search in the files, and open a result | `fif TEXT` | `fif TEXT` |
 

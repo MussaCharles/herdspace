@@ -115,6 +115,7 @@ A template splits a project into named panes, and it starts a program in each pa
 |--------|-----|-------|
 | Every action, in groups: the command palette | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 | Quick open a file of the project | `Cmd+P` | `Alt+Space`, then `F` |
+| Go to a folder of the project | `Cmd+Shift+O` | `Ctrl+Shift+O` |
 | Go to any workspace, tab, or agent | `Cmd+K` | `Ctrl+Shift+K` |
 | New tab, close tab | `Cmd+T`, `Cmd+W` | `Ctrl+Shift+T`, `Ctrl+Shift+W` |
 | Next or previous pane | `Alt+Up`, `Alt+Down` | The same |
@@ -133,6 +134,7 @@ Each command runs in a shell on the server. In Herdr, the palette and the keys a
 |---------|--------|
 | `hopen --palette` | The command palette: every action, in groups. In Herdr, `Cmd+Shift+P`. |
 | `hopen --quick-open` | Choose a file of the project, and open it in the editor of the tab, with the focus on it. In Herdr, `Cmd+P`. |
+| `hopen --quick-folder` | Choose a folder of the project, and go there, or open a shell there in a new pane or tab. In Herdr, `Cmd+Shift+O`. |
 | `ff` | Find a file in the current folder, and open it. |
 | `fif TEXT` | Search in the files, and open a result at its line. |
 | `hopen --task test` | Run the task `test` of the current project. With no name, choose from a menu. See [Tasks](docs/hopen.md#tasks). |

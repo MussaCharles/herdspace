@@ -32,6 +32,7 @@ These commands are for the person, in their own terminal. They open a menu or an
 
 | Command | What it does |
 |---------|--------------|
+| `hopen --quick-folder` | Choose a folder of the project, and `cd` there in the current shell, or open a shell there in a new pane on any side or in a new tab. In Herdr, `Cmd+Shift+O` (Mac) or `Ctrl+Shift+O` (Linux). Outside Herdr, it prints the folder. |
 | `hopen --quick-open` | Like Quick Open of VS Code. In Herdr, `Cmd+P` (Mac) or `Alt+Space`, then `F` (Linux) opens it. The chosen file opens in the focused Neovim or shell first. Else it opens in the Neovim pane of the tab, or in a new split on the right. The focus moves to the file. In Neovim, `Ctrl+Q` closes the file. With no other file open, `Ctrl+Q` closes Neovim. |
 | `ff`, or `hopen --find` | Choose a file with fzf, and open it in the editor. |
 | `fif TEXT`, or `hopen --grep TEXT` | Search the files, and open a result at its line. From the palette in Herdr, the result opens like quick open. |

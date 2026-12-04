@@ -17,6 +17,8 @@ def items(ctx):
         ctx.add("find", "Files", "Find a file, and open it", "ff")
     if ctx.pane and fzf:
         ctx.add("quick", "Files", "Quick open: a file in the editor of this tab", f"Cmd+P, {prefix.now(ctx.home)} F")
+        ctx.add("quick-folder", "Files", "Go to a folder of the project, or open a shell there",
+                f"Cmd+Shift+O, {prefix.now(ctx.home)} Shift+F")
     if shutil.which("rg"):
         ctx.add("grep", "Files", "Search in the files, and open a result", "fif TEXT")
         ctx.add("ignored", "Files", "Choose folders, and search them with the ignored files", "hopen --with-ignored")
@@ -35,6 +37,10 @@ def find(ctx, action):
 
 def quick(ctx, action):
     return quickopen.quick_open(ctx.dir, [], ctx.home)
+
+
+def quick_folder(ctx, action):
+    return quickopen.quick_folder(ctx.dir, ctx.home)
 
 
 def ignored(ctx, action):
@@ -106,6 +112,7 @@ def read_md(ctx, action):
 ACTIONS = {
     "find": find,
     "quick": quick,
+    "quick-folder": quick_folder,
     "ignored": ignored,
     "grep": grep,
     "edit": edit,
