@@ -31,7 +31,7 @@ A task gives a `K` line after its `R` or `P` line. `hopen --task` finds the proj
 2. The focused pane is a shell at its prompt. `herdr pane run` starts the editor there.
 3. Another pane of the tab runs Neovim.
 4. A new split on the right, with `exec env EDITOR`, so that the split closes with Neovim.
- `pane_runs(pane, "editor")` and `pane_runs(pane, "shell")` read `herdr pane process-info`. `place.where` (`right`, `down`, or `tab`) skips the order and asks `run_at` for a new editor in that place. The palette sets it from `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` (fzf `--expect`), or from a word after the action in the numbered menu.
+ `pane_runs(pane, "editor")` and `pane_runs(pane, "shell")` read `herdr pane process-info`. `place.where` (`right`, `down`, `left`, `up`, or `tab`) skips the order and asks `run_at` for a new editor in that place. The palette sets it from `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` (fzf `--expect`), or from a word after the action in the numbered menu.
 
 The fourth argument of `ctx.add` is the hint at the right of an action: the direct key first, then the prefix key or the command, for example `Cmd+T, Alt+Space C`. A hint or a message that names the prefix gets it from `prefix.now(ctx.home)`, never as fixed text, because `herdspace prefix` can change it. `ctx.add` stores four fields for each action: the ID, the group, the plain line, and the line with colors. fzf shows the line with colors, and the numbered menu the plain line.
 
