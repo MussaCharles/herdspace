@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from .. import core, editor, panes, prefix, quickopen, search, ui
-from . import then_wait
+from . import open_place, then_wait
 
 
 def items(ctx):
@@ -87,7 +87,7 @@ def grep(ctx, action):
 
 
 def edit(ctx, action):
-    panes.run_at(ctx.place, "tab", "edit", ctx.dir, f"{editor.editor_command(ctx.home)} .")
+    return open_place(ctx, "edit", "edit", ctx.dir, f"{editor.editor_command(ctx.home)} .")
 
 
 def read_md(ctx, action):
@@ -105,8 +105,8 @@ def read_md(ctx, action):
         stop(1)
     if not pick:
         stop(0)
-    panes.run_at(ctx.place, "tab", os.path.basename(pick), ctx.dir,
-                 f"{shlex.quote(ctx.self_path)} --read {shlex.quote(pick)}")
+    return open_place(ctx, "read-md", os.path.basename(pick), ctx.dir,
+                      f"{shlex.quote(ctx.self_path)} --read {shlex.quote(pick)}", popup=True)
 
 
 ACTIONS = {

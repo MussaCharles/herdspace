@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from .. import core, paint, panes, prefix, ui
-from . import then_wait
+from . import open_place, then_wait
 
 
 def worktrees(folder):
@@ -26,7 +26,7 @@ def items(ctx):
     if shutil.which("lazygit"):
         ctx.add("git", "Git", "Git status (lazygit)", f"Cmd+Shift+G, {prefix.now(ctx.home)} D")
         if ctx.pane:
-            ctx.add("git-tab", "Git", "Open lazygit in a new tab", "lazygit")
+            ctx.add("git-tab", "Git", "Open lazygit in a new pane or tab", "lazygit")
     if ctx.pane:
         ctx.add("wt-new", "Git", "New worktree for an agent, on a new branch", f"{prefix.now(ctx.home)} Shift+G")
         ctx.add("wt-open", "Git", "Open a worktree", "herdr worktree open")
@@ -74,7 +74,7 @@ def wt_list(ctx, action):
 
 ACTIONS = {
     "git": lambda ctx, action: panes.run_at(ctx.place, "here", "git", ctx.dir, "lazygit"),
-    "git-tab": lambda ctx, action: panes.run_at(ctx.place, "tab", "git", ctx.dir, "lazygit"),
+    "git-tab": lambda ctx, action: open_place(ctx, "lazygit", "git", ctx.dir, "lazygit"),
     "wt-new": wt_new,
     "wt-open": wt_pick,
     "wt-remove": wt_pick,

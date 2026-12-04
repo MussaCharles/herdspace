@@ -17,8 +17,8 @@ import sys
 
 from . import core, editor, panes, places, search, ui
 
-KEYS = {"ctrl-v": "right", "ctrl-s": "down", "ctrl-t": "tab"}
-EXPECT = "ctrl-v,ctrl-s,ctrl-t,ctrl-e"
+KEYS = {"ctrl-v": "right", "ctrl-s": "down", "alt-v": "left", "alt-s": "up", "ctrl-t": "tab"}
+EXPECT = ",".join(KEYS) + ",ctrl-e"
 MARKDOWN_HELP = "A Markdown file opens in the reader. Ctrl+E opens it in the editor."
 
 
@@ -54,7 +54,7 @@ def quick_open(folder, search_in, home):
     place = panes.Place.active()
     header = "Type to filter. Enter opens the file. Esc closes. In Neovim, Ctrl+Q closes the file."
     if place.pane:
-        header += "\nCtrl+V opens a new editor on the right, Ctrl+S below, Ctrl+T in a new tab."
+        header += "\nCtrl+V opens a new editor on the right, Alt+V on the left, Ctrl+S below, Alt+S above, Ctrl+T in a new tab."
     header += "\n" + MARKDOWN_HELP
     out = ui.run_fzf_from("Quick open", search.files_command(search_in), root, dimmed, "--ansi", "--prompt",
                           "Open file > ", "--header", header, "--expect", EXPECT,
@@ -92,10 +92,10 @@ def quick_folder(folder, home):
     place = panes.Place.active()
     header = "Type to filter. Enter chooses the folder. Esc closes."
     if place.pane:
-        header += "\nCtrl+V opens a shell there on the right, Ctrl+S below, Ctrl+T in a new tab."
+        header += "\nCtrl+V opens a shell there on the right, Alt+V on the left, Ctrl+S below, Alt+S above, Ctrl+T in a new tab."
     out = ui.run_fzf_from("Quick open a folder", search.folders_command(), root,
                           lambda line: ui.dim_folders([folder_line(line)])[0], "--ansi", "--prompt", "Folder > ",
-                          "--header", header, "--expect", "ctrl-v,ctrl-s,ctrl-t", "--preview", folder_preview(),
+                          "--header", header, "--expect", ",".join(KEYS), "--preview", folder_preview(),
                           "--height", "100%", "--reverse")
     lines = out.split("\n")
     key, name = (lines + ["", ""])[:2]
@@ -157,7 +157,8 @@ def grep_files(folder, text, search_in, home):
     place = panes.Place(env("HERDR_ACTIVE_PANE_ID") or "", env("HERDR_ACTIVE_WORKSPACE_ID") or "",
                         env("HERDR_ACTIVE_TAB_ID") or "")
     out = ui.run_fzf_from("Search", command, folder, lambda line: line, *args, "--header",
-                          "Enter opens the result. Ctrl+V opens a new editor on the right, Ctrl+S below, Ctrl+T in a new tab.\n"
+                          "Enter opens the result. Ctrl+V opens a new editor on the right, Alt+V on the left, Ctrl+S below, Alt+S above,"
+                          " Ctrl+T in a new tab.\n"
                           + MARKDOWN_HELP, "--expect", EXPECT, "--preview", preview, "--preview-window", "+{2}-5",
                           "--height", "100%", "--reverse")
     lines = out.split("\n")

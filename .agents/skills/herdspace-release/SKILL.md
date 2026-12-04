@@ -95,6 +95,8 @@ Read the file before the edit. Change one release first, and look at its page.
 - The hopen archive of 0.21.0 held `__pycache__` folders: a test run of Python in the release clone made them, and `release.sh` copied all of `lib/hopen`. `release.sh` now copies only the files that git tracks. Run the Python checks in a second clone, not in the clone that makes the release, and read the job "Release files match the tag" after each release.
 - CodeQL can stop a pull request with an alert. Only the owner dismisses an alert. Write the reason, and wait.
 
+- In 0.28.0, a fix merged into the release branch after the changelog commit. `tools/known-hashes.sh` ran before the merge commit, so the list missed the two files of the fix: the check "Fast checks" failed, and the upgrade with no manifest asked about `lib/hopen/system.py`. After each merge into a release branch, commit the merge first, then run `tools/known-hashes.sh`, and commit the list. The script reads only committed files.
+
 ## Rules
 
 - Do not change a published tag. If a release is wrong, publish a new one. `--publish` stops when the tag already has a release.

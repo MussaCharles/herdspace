@@ -4,6 +4,11 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The palette actions that opened a new tab now ask where they open: a new pane on the right, on the left, below, or above the current pane, or a new tab. These are "Files: Open this folder in the editor", "Files: Read a Markdown file, rendered" (also in the popup), "Git: Open lazygit in a new pane or tab", "Agents: Start an agent", and the herdspace actions `update` and `keys`. The place of the last time comes first, so a person who works in panes chooses once and then presses Enter.
+- `Alt+V` and `Alt+S` open a file, a folder, or a program on the left or above, next to `Ctrl+V` (right), `Ctrl+S` (below), and `Ctrl+T` (tab). They work in the palette, quick open, quick open for folders, and the search.
+
 ## [0.28.0] - 2026-12-04
 
 ### Added

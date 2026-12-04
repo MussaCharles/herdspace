@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from .. import core, look, mode, panes, prefix, system, ui
-from . import then_wait
+from . import open_place, then_wait
 
 
 # The optional tools of herdspace add, as in lib/herdspace/tools.sh.
@@ -78,8 +78,7 @@ def run_here(*args):
 
 def update(ctx, action):
     if ctx.pane:
-        panes.new_tab_run(ctx.place, "update", ctx.home, "herdspace update")
-        return 0
+        return open_place(ctx, "hs-update", "update", ctx.home, "herdspace update", default="down")
     run_here("herdspace", "update")
 
 
@@ -98,8 +97,7 @@ def keys(ctx, action):
     if not pick:
         raise SystemExit(0)
     if ctx.pane:
-        panes.new_tab_run(ctx.place, "keys", ctx.home, f"herdspace keys {pick}")
-        return 0
+        return open_place(ctx, "hs-keys", "keys", ctx.home, f"herdspace keys {pick}", default="down")
     run_here("herdspace", "keys", pick)
 
 
