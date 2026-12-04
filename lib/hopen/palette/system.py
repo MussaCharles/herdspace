@@ -17,7 +17,7 @@ def items(ctx):
     ctx.add("system-uptime", GROUP, "Show the uptime and the last start", "uptime")
     if system.has("nvidia-smi"):
         ctx.add("system-gpu", GROUP, "Show the GPU use", "nvidia-smi")
-        ctx.add("system-gpu-watch", GROUP, "Watch the GPU live, in a new pane", system.gpu_watch_command())
+        ctx.add("system-gpu-watch", GROUP, "Watch the GPU live", system.gpu_watch_command())
     ctx.add("system-folders", GROUP, "Show the largest folders here", "du -d 1 | sort")
     ctx.add("system-files", GROUP, "Show the largest files here", "find -size")
     ctx.add("system-ip", GROUP, "Show the IP addresses", "ifconfig" if mac else "ip -brief address")

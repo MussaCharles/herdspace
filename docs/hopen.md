@@ -282,7 +282,7 @@ When `docker` is installed, the palette has a Docker group. Type `docker` to see
 
 The output is a table in the popup. Enter closes it, and Esc goes back to the palette.
 
-The logs, lazydocker, btop, ncdu, and the live GPU view run in the popup, so they change only the window where you opened the palette. When the program ends, for example with `q` or `Ctrl+C`, Enter closes the popup, and Esc goes back to the palette. To open one of them in a pane or a tab, press `Ctrl+V` (right), `Ctrl+S` (below), or `Ctrl+T` (new tab) in place of Enter. A new pane or tab can move the other windows of the same session too, because Herdr has one focus for all windows of a session. If Docker does not answer, the action says how to start it.
+The logs, lazydocker, btop, ncdu, and the live GPU view are live programs. After you choose one, a short menu asks where it opens: in the popup, in a new pane on the right, on the left, below, or above the current pane, or in a new tab. The place that you chose last time for that program comes first, so Enter keeps it. The first time, the popup comes first. Esc goes back to the palette. In the popup, the program changes only the window where you opened the palette. When it ends, for example with `q` or `Ctrl+C`, Enter closes the popup, and Esc goes back to the palette. To skip the menu, press `Ctrl+V` (right), `Ctrl+S` (below), or `Ctrl+T` (new tab) in place of Enter in the palette. A new pane or tab can move the other windows of the same session too, because Herdr has one focus for all windows of a session. If Docker does not answer, the action says how to start it.
 
 ### System
 
