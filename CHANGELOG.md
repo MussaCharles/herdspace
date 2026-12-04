@@ -9,12 +9,17 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 - The palette actions that opened a new tab now ask where they open: a new pane on the right, on the left, below, or above the current pane, or a new tab. These are "Files: Open this folder in the editor", "Files: Read a Markdown file, rendered" (also in the popup), "Git: Open lazygit in a new pane or tab", "Agents: Start an agent", and the herdspace actions `update` and `keys`. The place of the last time comes first, so a person who works in panes chooses once and then presses Enter.
 - `Alt+V` and `Alt+S` open a file, a folder, or a program on the left or above, next to `Ctrl+V` (right), `Ctrl+S` (below), and `Ctrl+T` (tab). They work in the palette, quick open, quick open for folders, and the search.
 
+## [0.28.0] - 2026-12-04
+
 ### Added
 
 - `hopen --quick-folder` is quick open for folders: choose a folder of the project, and go there in the current shell, or open a shell there in a new pane on the right, on the left, below, or above, or in a new tab. In Herdr, press `Cmd+Shift+O` on a Mac, `Ctrl+Shift+O` on Linux, or the prefix, then `Shift+F`. The palette has the action "Files: Go to a folder of the project, or open a shell there". On Linux, `Ctrl+Alt+Shift+O` keeps the Ghostty split of `Ctrl+Shift+O`.
-
 - `hopen --terminal` shows or hides a terminal below the editor, like `Cmd+J` in VS Code. In Herdr, press `Cmd+J` on a Mac, `Ctrl+Shift+J` on Linux, or the prefix, then `T`. The first press splits the current pane down in its folder. The next press moves the terminal to its own tab, with the label `terminal`, and its shell keeps running. The press after that brings it back below the same pane, with the same height. The other panes of the tab keep their places. The command palette has the action "Show or hide the terminal below". On Linux, `Ctrl+Alt+Shift+J` keeps the Ghostty action of `Ctrl+Shift+J`.
 - The command palette asks where a live program opens: btop, the live GPU view, ncdu, lazydocker, and the logs of a container. Choose the popup, a new pane on the right, on the left, below, or above the current pane, or a new tab. The place that you chose last time for that program comes first, so Enter keeps it. `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` in the palette still open the program on the right, below, or in a new tab, with no question.
+
+### Fixed
+
+- The palette action "System: Watch the GPU live" closes with `q` or `Esc`, and its first line names the keys. Before, it ran `watch -n 1 nvidia-smi`, which stops only with `Ctrl+C`, so the popup looked stuck.
 
 ## [0.27.1] - 2026-12-03
 
@@ -554,7 +559,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.27.1...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.28.0...HEAD
+[0.28.0]: https://github.com/MussaCharles/herdspace/compare/0.27.1...0.28.0
 [0.27.1]: https://github.com/MussaCharles/herdspace/compare/0.27.0...0.27.1
 [0.27.0]: https://github.com/MussaCharles/herdspace/compare/0.26.1...0.27.0
 [0.26.1]: https://github.com/MussaCharles/herdspace/compare/0.26.0...0.26.1
