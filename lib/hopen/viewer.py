@@ -1,0 +1,732 @@
+"""hopen --view FILE[:LINE]: read a file of code in the terminal, with syntax
+colors and the git changes of the file.
+
+The viewer never changes the file. Press e to open it in the editor at the
+line. It loads the file again when the file changes, and it reads the git
+changes again when the file or the git index changes, so that you can watch a
+file while an agent writes it.
+
+It is built to start at once, also for a large file:
+
+- It reads the file, and colors only the lines on the screen (syntax.py).
+  The state of a block comment or a long string at the start of each line
+  comes from a smaller scan, and the viewer keeps it.
+- git runs in a background thread after the first frame. The marks show when
+  git is done.
+- It imports only the small modules of hopen: not the Markdown renderer, the
+  images, or the palette. bin/hopen starts it before the rest of hopen.
+
+When the output is not a terminal, the viewer prints the file, as cat does.
+"""
+import os
+import re
+import signal
+import sys
+import time
+
+from . import cells, core, mode, pager, syntax, ui
+
+TAB = 4  # The viewer shows a tab as spaces to the next multiple of TAB.
+CAP = 5000  # The viewer colors only the first CAP characters of a line.
+MAX_BYTES = 256 * 1024 * 1024  # A larger file is refused.
+BAT_BYTES = 4 * 1024 * 1024  # bat colors a file with no table of syntax.py only below this size.
+PLACES = 200  # The viewer keeps the place of this many files.
+MARGIN = 3  # A jump puts its line this many rows below the top.
+HSTEP = 8  # h and l move the text this many cells.
+CACHE = 8192  # The viewer keeps the colors of at most this many lines.
+CHECK = 1.0  # The viewer looks for a change of the file or of git after this many idle seconds.
+GIT_TIME = 10  # git stops after this many seconds.
+REPLACEMENT = "�"
+GLYPHS = {"add": "▎", "chg": "▎", "del": "▁"}
+MARK_STYLES = {"add": "mark_add", "chg": "mark_change", "del": "mark_delete"}
+CHANGES = {"head": "since the last commit", "unstaged": "not staged yet"}
+BAT_THEMES = {"dark": "Dracula", "light": "OneHalfLight", "auto": "ansi"}
+FG_RESET = "\033[39m"
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
+SGR = re.compile(r"\033\[([0-9;]*)m")
+HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   "
+        "c: changes since the commit or not staged   : line   / n N: search   Backspace: back   "
+        "click: choose a line   e: edit at the line   r: load again   q: quit")
+USAGE = "Usage: hopen --view FILE[:LINE] [--line N] [--search TEXT]"
+
+
+# The file -------------------------------------------------------------------
+
+def read_lines(path):
+    """(lines, binary) of the file PATH. The lines have no tabs and no control
+    characters: a control character shows as U+FFFD, so that a file cannot
+    send its own terminal codes."""
+    with open(path, "rb") as f:
+        data = f.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise core.Fail(f"{path} is larger than {MAX_BYTES // (1024 * 1024)} MB.")
+    binary = b"\0" in data[:8192]
+    text = data.decode("utf-8", "replace")
+    if "\r" in text:
+        text = text.replace("\r\n", "\n")
+    if "\t" in text:
+        text = text.expandtabs(TAB)
+    text = cells.CONTROL.sub(REPLACEMENT, text)
+    lines = text.split("\n")
+    if len(lines) > 1 and lines[-1] == "":
+        lines.pop()
+    return lines, binary
+
+
+def split_target(target):
+    """(path, line) of FILE or FILE:LINE. A file whose name ends with ":N"
+    keeps its name."""
+    if not os.path.exists(target):
+        path, sep, line = target.rpartition(":")
+        if sep and path and line.isdigit():
+            return path, int(line)
+    return target, 0
+
+
+# git ------------------------------------------------------------------------
+
+def parse_diff(out):
+    """{line: "add" | "chg" | "del"} from the output of git diff -U0. "del" is
+    on the line above the removed lines, or on line 1 for a removal at the
+    top."""
+    marks = {}
+    for m in HUNK.finditer(out):
+        old_n = int(m.group(2)) if m.group(2) is not None else 1
+        start = int(m.group(3))
+        new_n = int(m.group(4)) if m.group(4) is not None else 1
+        if new_n == 0:
+            marks.setdefault(max(start, 1), "del")
+        else:
+            kind = "add" if old_n == 0 else "chg"
+            for n in range(start, start + new_n):
+                marks[n] = kind
+    return marks
+
+
+def git_marks(path, changes="head"):
+    """(marks, git_dir) of the file PATH. MARKS is a dict as parse_diff
+    returns it, "untracked" for a new file that git does not know, or None
+    outside a repository. CHANGES is "head" (the changes since the last
+    commit) or "unstaged" (the changes that are not staged yet). GIT_DIR is
+    the absolute path of the .git folder, or ""."""
+    import subprocess  # Only in the thread of git, after the first frame.
+    folder, name = os.path.split(os.path.abspath(path))
+    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C", GIT_TERMINAL_PROMPT="0")
+
+    def git(*args):
+        try:
+            return subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, errors="replace",
+                                  env=env, stdin=subprocess.DEVNULL, timeout=GIT_TIME)
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+    top = git("rev-parse", "--absolute-git-dir")
+    if not top or top.returncode != 0:
+        return None, ""
+    git_dir = top.stdout.strip()
+    new = git("ls-files", "--others", "--exclude-standard", "-z", "--", name)
+    if new and new.returncode == 0 and new.stdout:
+        return "untracked", git_dir
+    args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-U0"]
+    if changes == "head":
+        head = git("rev-parse", "--verify", "-q", "HEAD")
+        # A repository with no commit yet: the changes since the index.
+        args += ["HEAD"] if head and head.returncode == 0 else ["--cached"]
+    out = git(*args, "--", name)
+    if not out or out.returncode != 0:
+        return {}, git_dir
+    return parse_diff(out.stdout), git_dir
+
+
+def bat_spans(path, theme, lines):
+    """The spans of each line, colored by bat, for a file with no table of
+    syntax.py. A span holds the SGR code of bat as its style. A line whose
+    text does not match LINES gets no colors. None when bat is missing."""
+    import shutil
+    import subprocess
+    exe = shutil.which("bat") or shutil.which("batcat")  # Debian names it batcat.
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe, "--no-config", "--color=always", "--style=plain", "--paging=never",
+                              "--wrap=never", f"--tabs={TAB}", "--theme", theme, "--", path],
+                             capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIME)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    found = []
+    for n, line in enumerate(out.stdout.decode("utf-8", "replace").split("\n")[:len(lines)]):
+        spans, plain, pos, style, start = [], [], 0, "", 0
+        for m in SGR.finditer(line):
+            text = line[pos:m.start()]
+            plain.append(text)
+            here = start + len(text)
+            if style and here > start:
+                spans.append((start, here, style))
+            start = here
+            params = m.group(1)
+            if params in ("", "0"):
+                style = ""
+            elif params.startswith("0;"):
+                style = "\033[" + params[2:] + "m"
+            else:
+                style += m.group(0)
+            pos = m.end()
+        text = line[pos:]
+        plain.append(text)
+        if style and text:
+            spans.append((start, start + len(text), style))
+        found.append(spans if "".join(plain) == lines[n] else [])
+    return found
+
+
+# The viewer -----------------------------------------------------------------
+
+class Viewer(pager.Pager):
+    WAKE_KEYS = ((b"r", "resize"), (b"g", "git"), (b"b", "bat"))
+
+    def __init__(self, path, home, fd_in=0, fd_out=1, line=0, query="", look="dark"):
+        super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "viewer"), fd_in, fd_out)
+        self.path, self.home = path, home
+        self.key = os.path.abspath(path)
+        self.name = cells.CONTROL.sub("", os.path.basename(path))
+        self.look = look
+        self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
+        self.changes = self.settings.get("changes") if self.settings.get("changes") in CHANGES else "head"
+        self.start_line, self.start_query = line, query
+        self.left = 0  # The first cell of the text on the screen: h and l move it.
+        self.line = 0  # The chosen line: a jump or a click chooses it, and e opens the editor there.
+        self.back, self.forward = [], []
+        self.marks, self.starts, self.in_repo = {}, [], False
+        self.git_dir, self.git_seen = "", None
+        self.git_busy = self.git_again = False
+        self.git_result = None
+        self.bat, self.bat_busy = None, False
+        self.checked = 0.0
+        self.load()
+
+    # The file ----------------------------------------------------------------
+
+    def load(self):
+        st = os.stat(self.path)
+        self.lines, self.binary = read_lines(self.path)
+        self.seen = (st.st_mtime_ns, st.st_size)
+        lang = syntax.language_of(self.path, self.lines[0] if self.lines else "") if not self.binary else None
+        self.lang = lang
+        self.lexer = syntax.lexer(lang) if lang else None
+        self.states = [None]
+        self.spans_cache = {}
+        self.rows_cache = {}
+        self.bat = None
+        self.number_width = len(str(len(self.lines)))
+        if self.query:
+            self.set_query(self.query)
+        if self.git_result is not None or self.in_repo:
+            self.apply_marks()
+
+    def changed(self):
+        try:
+            st = os.stat(self.path)
+        except OSError:
+            return False
+        return (st.st_mtime_ns, st.st_size) != self.seen
+
+    def total(self):
+        return len(self.lines)
+
+    def state_at(self, k):
+        """The state of the lexer at the start of line K."""
+        states, lines, lexer = self.states, self.lines, self.lexer
+        while len(states) <= k:
+            i = len(states) - 1
+            states.append(lexer.state_after(lines[i][:CAP], states[i]))
+        return states[k]
+
+    def spans(self, k):
+        """The colored spans of line K: (start, end, style)."""
+        found = self.spans_cache.get(k)
+        if found is not None:
+            return found
+        if self.bat is not None:
+            found = self.bat[k] if k < len(self.bat) else []
+        elif self.lexer:
+            state = self.state_at(k) if self.lexer.has_state else None
+            found = self.lexer.line(self.lines[k][:CAP], state)[0]
+        else:
+            found = []
+        if len(self.spans_cache) >= CACHE:
+            self.spans_cache.clear()
+        self.spans_cache[k] = found
+        return found
+
+    # Drawing -----------------------------------------------------------------
+
+    def layout(self):
+        self.rows, self.cols, _ = pager.terminal_size(self.fd_out)
+        self.height = max(1, self.rows - 1)
+        self.text_width = max(1, self.cols - self.number_width - 2)
+        self.top = max(0, min(self.top, self.bottom()))
+        self.target = None
+        self.rows_cache = {}
+
+    def window(self, text):
+        """(first, end) characters of TEXT in the cells left to left +
+        text_width. A wide character that does not fit is left out."""
+        left, width = self.left, self.text_width
+        if text.isascii():
+            return min(left, len(text)), min(left + width, len(text))
+        cell, first, n = 0, None, len(text)
+        for i, char in enumerate(text):
+            if first is None and cell >= left:
+                first, cell = i, 0
+            size = cells.char_width(char)
+            if first is not None and cell + size > width:
+                return first, i
+            cell += size
+        return (n if first is None else first), n
+
+    def row(self, k):
+        """The text of line K on the screen: the mark of git, the number, and
+        the colored text in the window."""
+        cached = self.rows_cache.get(k)
+        if cached is not None:
+            return cached
+        codes = self.codes
+        kind = self.marks.get(k + 1)
+        gutter = codes[MARK_STYLES[kind]] + GLYPHS[kind] + cells.RESET if kind else " "
+        number_code = (codes["head"] + cells.BOLD) if k + 1 == self.line else codes["number"]
+        out = [gutter, number_code, f"{k + 1:>{self.number_width}}", cells.RESET, " "]
+        text = self.lines[k]
+        first, end = self.window(text)
+        body, pos = [], first
+        for start, stop, style in self.spans(k):
+            if stop <= first:
+                continue
+            if start >= end:
+                break
+            start, stop = max(start, first), min(stop, end)
+            if start > pos:
+                body.append(text[pos:start])
+            body.append((codes.get(style) or style) + text[start:stop] + FG_RESET)
+            pos = stop
+        if pos < end:
+            body.append(text[pos:end])
+        line = "".join(body)
+        if self.matches and self.query:
+            spans = [(max(s, first) - first, min(e, end) - first) for n, s, e in self.matches_on(k)
+                     if e > first and s < end]
+            line = pager.mark(line, spans)
+        out.append(line)
+        if end < len(text):
+            out.append(cells.RESET + codes["number"] + "›")
+        out.append(cells.RESET)
+        found = "".join(out)
+        if len(self.rows_cache) >= CACHE:
+            self.rows_cache.clear()
+        self.rows_cache[k] = found
+        return found
+
+    def matches_on(self, k):
+        return self.match_lines.get(k, ())
+
+    def draw(self):
+        out = ["\033[?2026h"]
+        total = len(self.lines)
+        for y in range(self.height):
+            k = self.top + y
+            out.append(f"\033[{y + 1};1H\033[2K")
+            if k < total:
+                out.append(self.row(k))
+        out.append(self.status())
+        out.append("\033[?2026l")
+        self.write("".join(out))
+
+    def status(self):
+        total = len(self.lines)
+        shown = min(total, self.top + self.height)
+        share = 100 if self.top >= self.bottom() else int(100 * shown / max(1, total))
+        here = self.line if self.top < self.line <= self.top + self.height else self.top + 1
+        left = f" {self.name} "
+        middle = f" {here}/{total}  {share}% " + (f" {self.lang} " if self.lang else "")
+        if self.message:
+            right = self.message
+        elif self.query:
+            right = (f"{len(self.matches)} found for /{self.query}  n N: next" if self.matches
+                     else f"No match for /{self.query}")
+        elif self.binary:
+            right = "A binary file.   q: quit"
+        elif self.in_repo:
+            blocks = len(self.starts)
+            what = "change" if blocks == 1 else "changes"
+            right = (f"{blocks} {what} {CHANGES[self.changes]}   ] [: next   c: other changes   ?: keys   q: quit"
+                     if blocks else f"No change {CHANGES[self.changes]}   c: other changes   ?: keys   q: quit")
+        else:
+            right = "?: keys   q: quit"
+        return self.status_bar(left, middle, right)
+
+    # Moves -------------------------------------------------------------------
+
+    def jump(self, line):
+        """Go to LINE (from 1), MARGIN rows below the top, choose it, and keep
+        the place for Backspace."""
+        self.back.append(self.top)
+        self.forward = []
+        self.choose(line)
+        self.top = max(0, min(line - 1 - MARGIN, self.bottom()))
+
+    def choose(self, line):
+        old, self.line = self.line, line
+        self.rows_cache.pop(old - 1, None)
+        self.rows_cache.pop(line - 1, None)
+
+    def current(self):
+        """The chosen line when it is on the screen, else the line MARGIN rows
+        below the top."""
+        if self.line and self.top < self.line <= self.top + self.height:
+            return self.line
+        return self.top + 1 + MARGIN
+
+    def next_change(self, step):
+        if not self.starts:
+            self.message = "No change in this file." if self.in_repo else "Not in a git repository."
+            return
+        here = self.current()
+        if step > 0:
+            later = [n for n in self.starts if n > here]
+            target = later[0] if later else None
+        else:
+            earlier = [n for n in self.starts if n < here]
+            target = earlier[-1] if earlier else None
+        if target is None:
+            self.message = "No more changes below." if step > 0 else "No more changes above."
+            return
+        self.jump(target)
+
+    def next_match(self, step):
+        if not self.matches:
+            return
+        here = self.current()
+        lines = [n + 1 for n, _, _ in self.matches]
+        if step > 0:
+            later = [n for n in lines if n > here]
+            target = later[0] if later else lines[0]
+        else:
+            earlier = [n for n in lines if n < here]
+            target = earlier[-1] if earlier else lines[-1]
+        self.jump(target)
+
+    def set_query(self, query):
+        self.query = query
+        self.matches = pager.find(self.lines, query) if query else []
+        self.match_lines = {}
+        for n, s, e in self.matches:
+            self.match_lines.setdefault(n, []).append((n, s, e))
+        self.rows_cache = {}
+
+    def move_left(self, cells_count):
+        widest = max((len(self.lines[k]) for k in range(self.top, min(self.top + self.height, len(self.lines)))),
+                     default=0)
+        new = max(0, min(self.left + cells_count, max(0, widest - self.text_width + HSTEP)))
+        if new != self.left:
+            self.left = new
+            self.rows_cache = {}
+
+    def go_history(self, way):
+        source, other = (self.back, self.forward) if way == "back" else (self.forward, self.back)
+        if not source:
+            self.message = "No place to go back to." if way == "back" else "No place to go forward to."
+            return
+        other.append(self.top)
+        self.top = max(0, min(source.pop(), self.bottom()))
+
+    # Keys --------------------------------------------------------------------
+
+    def handle(self, key):
+        """Act on KEY. Returns False to quit."""
+        self.message = ""
+        if not (isinstance(key, tuple) and key[0] == "wheel"):
+            self.target = None  # A key stops a wheel scroll where it is.
+        if isinstance(key, tuple):
+            self.mouse(key)
+            return True
+        if key in ("q", "Q", "\x03"):
+            return False
+        if key in ("g", "home", "G", "end"):
+            self.back.append(self.top)
+            self.forward = []
+            self.move_key(key)
+        elif self.move_key(key):
+            pass
+        elif key in ("h", "left"):
+            self.move_left(-HSTEP)
+        elif key in ("l", "right"):
+            self.move_left(HSTEP)
+        elif key == "0":
+            self.move_left(-self.left)
+        elif key == "]":
+            self.next_change(1)
+        elif key == "[":
+            self.next_change(-1)
+        elif key == "c":
+            self.changes = "unstaged" if self.changes == "head" else "head"
+            self.settings["changes"] = self.changes
+            self.save_settings()
+            self.message = f"The marks show the changes {CHANGES[self.changes]}."
+            self.start_git()
+        elif key == ":":
+            answer = self.ask("Go to line: ")
+            if answer and answer.strip().isdigit():
+                self.jump(max(1, min(int(answer.strip()), len(self.lines))))
+        elif key == "/":
+            query = self.ask("/")
+            if query is not None:
+                self.set_query(query)
+                self.next_match(1)
+        elif key == "n":
+            self.next_match(1)
+        elif key == "N":
+            self.next_match(-1)
+        elif key == "esc":
+            self.set_query("")
+        elif key in ("back", "\x7f", "\x08"):
+            self.go_history("back")
+        elif key == "forward":
+            self.go_history("forward")
+        elif key == "r":
+            self.reload()
+            self.message = "Loaded again."
+        elif key == "e":
+            self.edit()
+        elif key == "?":
+            self.message = HELP
+        return True
+
+    def mouse(self, key):
+        kind, *where = key
+        if kind == "wheel":
+            self.glide(where[0])
+        elif kind == "hwheel":
+            self.move_left(where[0] * 2)
+        elif kind == "click":
+            row, _ = where
+            k = self.top + row - 1
+            if row <= self.height and k < len(self.lines):
+                self.choose(k + 1)
+                self.message = f"Line {k + 1}.   e: edit at this line"
+
+    # git and bat -------------------------------------------------------------
+
+    def start_git(self):
+        if self.git_busy:
+            self.git_again = True
+            return
+        import threading
+        self.git_busy, self.git_again = True, False
+        changes = self.changes
+
+        def job():
+            try:
+                self.git_result = git_marks(self.path, changes)
+            except Exception:  # The viewer must keep running.
+                self.git_result = (None, "")
+            self.git_busy = False
+            self.wake(b"g")
+
+        threading.Thread(target=job, daemon=True).start()
+
+    def apply_marks(self):
+        marks, git_dir = self.git_result if self.git_result else (None, "")
+        self.in_repo = marks is not None
+        self.git_dir = git_dir
+        if marks == "untracked":
+            marks = {n: "add" for n in range(1, len(self.lines) + 1)}
+        self.marks = marks or {}
+        self.starts = [n for n in sorted(self.marks) if self.marks.get(n - 1) != self.marks[n]]
+        self.git_seen = self.git_stamp()
+        self.rows_cache = {}
+
+    def git_stamp(self):
+        """The times of the index and HEAD of git: a commit or git add changes
+        them."""
+        if not self.git_dir:
+            return None
+        stamp = []
+        for name in ("index", "HEAD"):
+            try:
+                stamp.append(os.stat(os.path.join(self.git_dir, name)).st_mtime_ns)
+            except OSError:
+                stamp.append(0)
+        return tuple(stamp)
+
+    def start_bat(self):
+        if self.lexer or self.binary or self.bat_busy or self.seen[1] > BAT_BYTES or not self.lines:
+            return
+        import threading
+        self.bat_busy = True
+        path, theme, lines = self.path, BAT_THEMES.get(self.look, "Dracula"), self.lines
+
+        def job():
+            try:
+                self.bat_result = (lines, bat_spans(path, theme, lines))
+            except Exception:  # The viewer must keep running.
+                self.bat_result = (lines, None)
+            self.bat_busy = False
+            self.wake(b"b")
+
+        threading.Thread(target=job, daemon=True).start()
+
+    # The loop ----------------------------------------------------------------
+
+    def reload(self):
+        self.load()
+        self.layout()
+        self.start_git()
+        self.start_bat()
+
+    def idle(self):
+        now = time.monotonic()
+        if now - self.checked < CHECK:
+            return False
+        self.checked = now
+        if self.changed():
+            self.reload()
+            return True
+        if self.in_repo and not self.git_busy and self.git_stamp() != self.git_seen:
+            self.start_git()
+        return False
+
+    def event(self, key):
+        if key == "resize":
+            self.layout()
+            return True
+        if key == "git":
+            if self.git_again:
+                self.start_git()
+            self.apply_marks()
+            return True
+        if key == "bat":
+            lines, spans = getattr(self, "bat_result", (None, None))
+            if spans is not None and lines is self.lines:
+                self.bat = spans
+                self.spans_cache, self.rows_cache = {}, {}
+            return True
+        if not self.handle(key):
+            self.keep_place()
+            return False
+        return True
+
+    def go_start(self):
+        """Go to the start line, the first match of the start query, or the
+        place where the person stopped last time."""
+        if self.start_query:
+            self.set_query(self.start_query)
+        if self.start_line:
+            line = max(1, min(self.start_line, len(self.lines)))
+            self.choose(line)
+            self.top = max(0, min(line - 1 - MARGIN, self.bottom()))
+            return
+        if self.matches:
+            self.next_match(1)
+            self.back = []
+            return
+        place = self.settings.get("places", {}).get(self.key)
+        if isinstance(place, int):
+            self.top = max(0, min(place, self.bottom()))
+
+    def keep_place(self):
+        self.keep(self.key, self.top, PLACES)
+
+    def edit(self):
+        """Open the file in the editor at the chosen line, in the place of the
+        viewer."""
+        from . import editor
+        line = self.current() if self.line else self.top + 1
+        command = editor.editor_command(self.home)
+        name = os.path.basename(command.split()[-1]) if command.split() else ""
+        at = f"+{line} " if name in ("nvim", "vim", "vi", "nano", "emacs", "micro") else ""
+        self.keep_place()
+        self.leave()
+        core.exec_program(["sh", "-c", f'{command} {at}-- "$1"', "sh", self.path])
+
+    def run(self):
+        previous = signal.signal(signal.SIGWINCH, lambda *_: self.wake(b"r"))
+        self.enter()
+        try:
+            self.layout()
+            self.go_start()
+            self.draw()
+            # git and bat start after the first frame, so the frame never waits.
+            self.start_git()
+            self.start_bat()
+            self.loop()
+        finally:
+            self.leave()
+            signal.signal(signal.SIGWINCH, previous)
+        return 0
+
+    match_lines = {}
+
+
+def print_file(path, out=None):
+    """Print the file with no pager, for a pipe or a file."""
+    out = out or sys.stdout.write
+    lines, _ = read_lines(path)
+    for line in lines:
+        out(line + "\n")
+    return 0
+
+
+def view(path, home, line=0, query=""):
+    """hopen --view PATH. LINE (from 1) is the line to show and choose. QUERY
+    marks its matches, as / does."""
+    path, at = split_target(path)
+    line = line or at
+    if os.path.isdir(path):
+        raise core.Fail(f"{path} is a folder. hopen --view shows a file.")
+    if not os.path.isfile(path):
+        raise core.Fail(f"No file {path}.")
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return print_file(path)
+    look = mode.current(home)
+    mode.apply_ui(look)
+    sys.stdout.flush()
+    return Viewer(path, home, line=line, query=query, look=look).run()
+
+
+def main(args, home=None):
+    """The arguments after --view: FILE[:LINE] [--line N] [--search TEXT]."""
+    home = os.environ.get("HOME", "") if home is None else home
+    path, line, query = "", 0, ""
+    args = list(args)
+    while args:
+        arg = args.pop(0)
+        if arg in ("--line", "--search"):
+            if not args:
+                print(USAGE, file=sys.stderr)
+                return 2
+            value = args.pop(0)
+            if arg == "--line":
+                if not value.isdigit():
+                    print(USAGE, file=sys.stderr)
+                    return 2
+                line = int(value)
+            else:
+                query = value
+        elif arg in ("-h", "--help"):
+            print(USAGE)
+            return 0
+        elif arg == "--" and args and not path:
+            path = args.pop(0)
+        elif arg.startswith("-") or path:
+            print(USAGE, file=sys.stderr)
+            return 2
+        else:
+            path = arg
+    if not path:
+        print(USAGE, file=sys.stderr)
+        return 2
+    try:
+        return view(path, home, line, query)
+    except core.Fail as fail:
+        return fail.code

@@ -7,8 +7,6 @@ terminal, /dev/tty.
 """
 import os
 import re
-import shutil
-import subprocess
 import sys
 
 from . import core
@@ -66,6 +64,7 @@ def group_color(group):
 
 def has_fzf():
     """fzf draws nothing with no TERM, or with TERM=dumb."""
+    import shutil  # Here, so that the code viewer, which needs no menu, starts fast.
     term = os.environ.get("TERM", "")
     return bool(shutil.which("fzf")) and term not in ("", "dumb")
 
@@ -90,6 +89,7 @@ def fzf_command(label, *args):
 
 def run_fzf(label, items, *args):
     """Run fzf on the text ITEMS, and return what it prints. Esc returns ""."""
+    import subprocess
     result = core.run(fzf_command(label, *args), input=items + "\n", stdout=subprocess.PIPE, text=True)
     return result.stdout
 
@@ -185,6 +185,7 @@ def run_fzf_from(label, command, cwd, transform, *args):
     """Run fzf on the output of COMMAND in the folder CWD, one line at a time,
     each line changed by TRANSFORM, so that fzf shows the first lines of a
     long list at once. Return what fzf prints."""
+    import subprocess
     import threading
 
     source = core.popen(command, cwd=cwd, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,

@@ -18,7 +18,7 @@ tests/python/test_mode.py checks these contrasts.
 """
 import re
 
-from . import markdown, paint, prefix, ui
+from . import prefix, ui
 
 # The built-in light themes of Herdr 0.9.5, as LIGHT_THEMES in
 # lib/herdspace/herdrconf.sh.
@@ -66,6 +66,23 @@ PALETTES = {
 }
 
 
+# The palette color of each style of the code viewer (hopen --view): the
+# syntax colors of syntax.py, the line numbers, and the marks of the git
+# changes. They are colors of the palettes, so the contrast tests of the
+# palettes cover them.
+SYNTAX = {
+    "kw": "pink", "str": "yellow", "num": "accent", "com": "dim", "fn": "green", "type": "cyan", "var": "orange",
+    "head": "accent", "add": "green", "del": "red", "number": "dim",
+    "mark_add": "green", "mark_change": "cyan", "mark_delete": "red",
+}
+
+
+def syntax_colors(mode):
+    """The color of each style of SYNTAX in MODE."""
+    p = PALETTES.get(mode, PALETTES["dark"])
+    return {style: p[key] for style, key in SYNTAX.items()}
+
+
 def current(home):
     """The mode of the Herdr configuration: auto with auto_switch, light with a
     light theme, else dark."""
@@ -82,12 +99,21 @@ def current(home):
     return "light" if name and name.group(1) in LIGHT_THEMES else "dark"
 
 
-def apply(mode):
-    """Use the colors of MODE in the menus, the views, and the reader."""
+def apply_ui(mode):
+    """Use the colors of MODE in the menus and the status lines."""
     p = PALETTES.get(mode, PALETTES["dark"])
     ui.UI_BG, ui.UI_ROW, ui.UI_FG, ui.UI_DIM = p["bg"], p["row"], p["fg"], p["dim"]
     ui.UI_ACCENT, ui.UI_POINTER, ui.UI_MATCH, ui.UI_MARK = p["accent"], p["pointer"], p["match"], p["mark"]
     ui.GROUP_COLORS = dict(p["groups"])
+
+
+def apply(mode):
+    """Use the colors of MODE in the menus, the views, and the reader."""
+    # Imported here, so that the code viewer, which needs only apply_ui, does
+    # not load the Markdown renderer.
+    from . import markdown, paint
+    apply_ui(mode)
+    p = PALETTES.get(mode, PALETTES["dark"])
     paint.GREEN, paint.YELLOW, paint.RED, paint.CYAN, paint.ORANGE = (
         p["green"], p["yellow"], p["red"], p["cyan"], p["orange"])
     markdown.PURPLE, markdown.PINK, markdown.CYAN, markdown.GREEN = p["accent"], p["pink"], p["cyan"], p["green"]
