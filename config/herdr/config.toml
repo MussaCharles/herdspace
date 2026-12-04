@@ -91,3 +91,12 @@ command = "cd \"${HERDR_ACTIVE_PANE_CWD:-.}\" && exec lazygit"
 description = "Git status"
 width = "90%"
 height = "85%"
+
+# Show or hide a terminal below the editor, like Cmd+J in VS Code. A hidden
+# terminal waits in its own tab, with the label "terminal", and its shell keeps
+# running. "shell" runs the command in the background, with no popup.
+[[keys.command]]
+key = ["cmd+j", "ctrl+shift+j", "prefix+t"]
+type = "shell"
+command = "exec \"$HOME/.local/bin/hopen\" --terminal"
+description = "Show or hide the terminal"

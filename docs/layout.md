@@ -17,6 +17,7 @@ An ordinary pane closes with no question, and its program stops.
 | Go to the pane on the left, below, above, or right | `alt+space`, `h`, `j`, `k`, `l` |
 | Swap the pane with the pane on the left, below, above, or right | `alt+space`, `shift+h`, `shift+j`, `shift+k`, `shift+l` |
 | Zoom the pane, or return | `alt+space`, `z` |
+| Show or hide the terminal below the editor (`hopen --terminal`). A hidden terminal waits in its own tab, and its shell keeps running. | `alt+space`, `t`, or `Cmd+J` (Linux: `Ctrl+Shift+J`) |
 | Resize mode | `alt+space`, `r` |
 | Rename pane | `alt+space`, `shift+p` |
 | Close pane | `alt+space`, `x` |
