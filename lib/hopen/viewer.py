@@ -350,19 +350,28 @@ class Viewer(pager.Pager):
         left = f" {self.name} "
         middle = f" {here}/{total}  {share}% " + (f" {self.lang} " if self.lang else "")
         if self.message:
-            right = self.message
-        elif self.query:
-            right = (f"{len(self.matches)} found for /{self.query}  n N: next" if self.matches
-                     else f"No match for /{self.query}")
+            return self.status_bar(left, middle, self.message)
+        if self.query:
+            info = (f"{len(self.matches)} found for /{self.query}   n N: next" if self.matches
+                    else f"No match for /{self.query}")
         elif self.binary:
-            right = "A binary file.   q: quit"
+            info = "A binary file."
         elif self.in_repo:
             blocks = len(self.starts)
             what = "change" if blocks == 1 else "changes"
-            right = (f"{blocks} {what} {CHANGES[self.changes]}   ] [: next   c: other changes   ?: keys   q: quit"
-                     if blocks else f"No change {CHANGES[self.changes]}   c: other changes   ?: keys   q: quit")
+            info = (f"{blocks} {what} {CHANGES[self.changes]}   ] [: next   c: other changes" if blocks
+                    else f"No change {CHANGES[self.changes]}   c: other changes")
         else:
-            right = "?: keys   q: quit"
+            info = ""
+        # The keys to quit stay at the end: in a narrow pane, the info is cut.
+        keys = "?: keys   q: quit"
+        for short in (f" {here}/{total} ", ""):  # In a narrow pane, the middle gets shorter first.
+            if cells.width_of(left) + len(middle) + len(keys) + 2 <= self.cols:
+                break
+            middle = short
+        room = self.cols - cells.width_of(left) - len(middle) - len(keys) - 5
+        info = cells.cut(info, room) if room > 0 else ""
+        right = f"{info}   {keys}" if info else keys
         return self.status_bar(left, middle, right)
 
     # Moves -------------------------------------------------------------------

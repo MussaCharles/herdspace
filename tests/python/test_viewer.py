@@ -163,6 +163,7 @@ class GitTest(Base):
         self.assertEqual(v.message, "No more changes below.")
         v.handle("[")
         self.assertEqual(v.line, 20)
+        screen(v, 12, 120)
         self.assertIn("2 changes since the last commit", v.status())
 
 
@@ -270,6 +271,13 @@ class ViewerTest(Base):
         self.assertIn("1/100", PLAIN.sub("", v.status()))
         v.handle("?")
         self.assertIn("e: edit at the line", v.status())
+        v.message = ""
+        v.in_repo, v.starts = True, [3, 9]
+        for cols in (40, 60, 120):
+            screen(v, 12, cols)
+            line = PLAIN.sub("", v.status())
+            self.assertIn("q: quit", line, f"a pane {cols} cells wide")
+            self.assertLessEqual(cells.width_of(line), cols)
 
 
 class SpeedTest(Base):
