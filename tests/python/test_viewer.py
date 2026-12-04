@@ -322,6 +322,32 @@ class SpeedTest(Base):
             self.assertNotIn(heavy, loaded)
 
 
+class WiringTest(Base):
+    def test_palette_and_completion(self):
+        from hopen import completion
+        from hopen.palette import files as palette_files
+        self.assertIn("view", palette_files.ACTIONS)
+        for shell in ("zsh", "bash"):
+            self.assertIn("--view", completion.completion_script(shell))
+
+    def test_the_palette_action_opens_the_chosen_file(self):
+        from hopen import palette
+        from hopen.palette import files as palette_files
+        write(os.path.join(self.dir, "b.py"), "x\n")
+        ctx = mock.Mock(dir=self.dir, home=self.home, self_path="/b/hopen")
+        with mock.patch.object(palette_files.ui, "choose", return_value="b.py"), \
+                mock.patch.object(palette_files, "open_place", return_value=0) as opened:
+            self.assertEqual(palette_files.view(ctx, "view"), 0)
+        self.assertEqual(opened.call_args.args[1:], ("view", "b.py", self.dir, "/b/hopen --view b.py"))
+        self.assertTrue(opened.call_args.kwargs["popup"])
+        self.assertTrue(callable(palette.open_place))
+
+    def test_main_takes_the_option_too(self):
+        path = write(os.path.join(self.dir, "a.py"), "x = 1\n")
+        out = helpers.launch("--line", "1", "--view", path, home=self.home)
+        self.assertEqual((out.returncode, out.stdout), (0, "x = 1\n"), out.stderr)
+
+
 class SyntaxTest(unittest.TestCase):
     def test_each_language_compiles_and_has_a_style_for_each_span(self):
         styles = set(mode.SYNTAX)

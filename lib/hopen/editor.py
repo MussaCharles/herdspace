@@ -17,6 +17,19 @@ def is_markdown(path):
     return bool(MARKDOWN.search(path)) and os.environ.get("HOPEN_MARKDOWN", "") != "editor"
 
 
+def is_viewable(path):
+    """True when PATH opens in the code viewer of hopen, not in the editor: a
+    text file that is not Markdown. HOPEN_CODE=editor keeps the editor for
+    them. A file with a NUL byte near its start is not text."""
+    if os.environ.get("HOPEN_CODE", "") == "editor" or MARKDOWN.search(path):
+        return False
+    try:
+        with open(path, "rb") as f:
+            return b"\0" not in f.read(8192)
+    except OSError:
+        return False
+
+
 def hopen_path():
     return os.environ.get("HOPEN_SELF") or shutil.which("hopen") or "hopen"
 
@@ -25,6 +38,17 @@ def reader_command(path, line="", query=""):
     """The shell command that reads PATH in the reader of hopen, at the
     heading of the source LINE, with the matches of QUERY marked."""
     words = [hopen_path(), "--read", path]
+    if line and str(line).isdigit():
+        words += ["--line", str(line)]
+    if query:
+        words += ["--search", query]
+    return shlex.join(words)
+
+
+def viewer_command(path, line="", query=""):
+    """The shell command that shows PATH in the code viewer of hopen, at the
+    LINE, with the matches of QUERY marked."""
+    words = [hopen_path(), "--view", path]
     if line and str(line).isdigit():
         words += ["--line", str(line)]
     if query:

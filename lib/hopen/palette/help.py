@@ -19,6 +19,7 @@ KEYS = '''  Herdr (Mac / Linux)
     Leave, keep everything       {p} Q
   Shell
     Find a file, search text     ff, fif TEXT
+    View a file of code          hopen --view FILE
     Jump to a folder             z NAME, zi
   Ghostty
     Text bigger, smaller, reset  Cmd+=, Cmd+-, Cmd+0 / Ctrl+=, Ctrl+-, Ctrl+0

@@ -2,18 +2,18 @@
 
 [Documentation index](README.md) · [Cheat sheet](cheat-sheet.md) · [Words](cheat-sheet.md#words)
 
-Scope: quick open, find and search in the files, Neovim, and Markdown.
+Scope: quick open, find and search in the files, Neovim, Markdown, and the code viewer.
 
 ## Quick open, find, and search
 
 | Action | Mac | Linux |
 |--------|-----|-------|
-| Quick open a file of the project in the editor of the tab | `Cmd+P` | `alt+space`, `f` |
+| Quick open a file of the project: in the Neovim of the tab, or else in the [code viewer](#view-a-file-of-code) | `Cmd+P` | `alt+space`, `f` |
 | Go to a folder of the project, or open a shell there (`hopen --quick-folder`). See [Quick open a folder](hopen.md#quick-open-a-folder). | `Cmd+Shift+O` | `Ctrl+Shift+O`, or `alt+space`, `shift+f` |
 | Find a file in the shell, and open it | `ff` | `ff` |
 | Search in the files, and open a result | `fif TEXT` | `fif TEXT` |
 
-In Herdr, a result of the search of the palette ("Files: Search in the files") opens like quick open, at its line. See [Quick open](hopen.md#quick-open).
+In Herdr, a result of the search of the palette ("Files: Search in the files") opens like quick open, at its line, with the matches marked. See [Quick open](hopen.md#quick-open). `ff` and `fif` open a file of code in the editor.
 
 ![The search of the palette: each line that holds the text, with a preview](media/search.png)
 
@@ -122,6 +122,8 @@ When the output is a pipe or a file, `hopen --read FILE` prints the rendered tex
 The marks on the left show the changes of the file: a green bar for added lines, a cyan bar for changed lines, and a red line where lines were removed. `]` and `[` go to the next and the previous change. By default the marks show the changes since the last commit. `c` shows only the changes that are not staged yet, and `c` again goes back. A file that git does not know yet shows all its lines as added. When the file changes, for example while an agent writes it, the viewer shows the new text and the new marks. It also reads the marks again after `git add` or a commit.
 
 The colors follow [`herdspace mode`](look.md#choose-the-light-or-dark-mode). The viewer knows Python, JavaScript and TypeScript, Go, Rust, Swift, C and C++, Objective-C, Java, Kotlin, C#, PHP, Ruby, Lua, shell scripts, JSON, YAML, TOML, INI files, HTML and XML, CSS, SQL, Dockerfiles, Makefiles, Markdown, and diffs. It finds the language from the name of the file, or from the first line of a script, for example `#!/usr/bin/env python3`. For another language, the viewer uses the colors of `bat` when `bat` is installed. The colors come from a small tokenizer, not from a full grammar, so some rare cases have the wrong color, for example the inside of an f-string.
+
+Quick open and the search of the palette open a file of code in the viewer when no Neovim runs in the focused pane or the tab: in the focused shell at its prompt, or else in a split on the right. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` open it on a side or in a new tab, and `Ctrl+E` opens Neovim. The palette action "Files: View a file of code, with its git changes" lists the files of the folder, and asks where the viewer opens: in the popup, in a new pane on a side, or in a new tab. To keep Neovim for all files of code, set `export HOPEN_CODE=editor` in your shell.
 
 The viewer keeps the place where you stopped in each file, and the choice of `c`, in `~/.cache/herdspace/viewer/settings.json`.
 

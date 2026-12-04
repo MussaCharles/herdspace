@@ -188,10 +188,13 @@ def drop_in(pane, path, line=""):
 def open_target(place, path, root, line, home, query="", read=True):
     """Open a file for quick open and search, in this order: the Neovim of the
     focused pane, the focused shell at its prompt, the Neovim pane of the tab,
-    or a new split on the right. place.where asks for a new editor in that
-    place. A new editor runs with exec, so that its pane closes when Neovim
-    quits. A Markdown file opens in the reader of hopen, in the focused shell
-    or in a new split, unless READ is False."""
+    or a new split on the right. place.where asks for a new pane in that
+    place. A new pane runs its program with exec, so that the pane closes
+    when the program quits. A Markdown file opens in the reader of hopen, in
+    the focused shell or in a new split, unless READ is False. Another text
+    file goes to a Neovim that runs already, so that a person who edits keeps
+    editing. Else it opens in the code viewer of hopen, where e opens the
+    editor at the line, unless READ is False."""
     line = digits(line)
     plus = f"+{line} " if line else ""
     if read and editor.is_markdown(path):
@@ -201,17 +204,22 @@ def open_target(place, path, root, line, home, query="", read=True):
             return
         run_at(place, "right", os.path.basename(path), root, "exec " + command)
         return
+    view = read and editor.is_viewable(path)
     if not place.where:
         if pane_runs(place.pane, "editor"):
             drop_in(place.pane, path, line)
             return
         if pane_runs(place.pane, "shell"):
-            run_in(place.pane, f"{editor.editor_command(home)} {plus}{shlex.quote(path)}")
+            run_in(place.pane, editor.viewer_command(path, line, query) if view
+                   else f"{editor.editor_command(home)} {plus}{shlex.quote(path)}")
             return
         pane = editor_pane(place.tab)
         if pane:
             drop_in(pane, path, line)
             return
+    if view:
+        run_at(place, "right", os.path.basename(path), root, "exec " + editor.viewer_command(path, line, query))
+        return
     run_at(place, "right", os.path.basename(path), root, f"exec env {editor.editor_command(home)} {plus}{shlex.quote(path)}")
 
 

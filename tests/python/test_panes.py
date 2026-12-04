@@ -79,6 +79,44 @@ class PanesTest(unittest.TestCase):
         self.assertIn("pane split --pane vim1 --direction down --cwd /p --focus", made)
         self.assertIn("pane run new1 exec env vi +3 /p/a.py", made)
 
+    def code(self, name="a.py", data=b"x = 1\n"):
+        path = self.dir / name
+        path.write_bytes(data)
+        return str(path)
+
+    def test_a_shell_at_its_prompt_shows_code_in_the_viewer(self):
+        path = self.code()
+        with mock.patch.dict(os.environ, {"HOPEN_SELF": "/b/hopen", "HOPEN_CODE": ""}):
+            panes.open_target(panes.Place("sh1", "w1", "t1"), path, "/p", "9", "/h", "a b")
+        self.assertIn(f"pane run sh1 /b/hopen --view {path} --line 9 --search 'a b'", self.made())
+
+    def test_a_chosen_place_shows_code_in_the_viewer_there(self):
+        path = self.code()
+        with mock.patch.dict(os.environ, {"HOPEN_SELF": "/b/hopen", "HOPEN_CODE": ""}):
+            panes.open_target(panes.Place("vim1", "w1", "t1", "down"), path, "/p", "", "/h")
+        self.assertIn(f"pane run new1 exec /b/hopen --view {path}", self.made())
+
+    def test_a_running_neovim_keeps_the_file_of_code(self):
+        path = self.code()
+        with mock.patch.dict(os.environ, {"HOPEN_CODE": ""}):
+            panes.open_target(panes.Place("vim1", "w1", "t1"), path, "/p", "", "/h")
+            panes.open_target(panes.Place("git1", "w1", "t1"), path, "/p", "", "/h")
+        made = " ".join(self.made())
+        self.assertIn("pane send-text vim1", made)
+        self.assertIn("pane send-text vim2", made)
+        self.assertNotIn("--view", made)
+
+    def test_the_editor_for_code_with_ctrl_e_hopen_code_or_a_binary_file(self):
+        path, binary = self.code(), self.code("a.bin", b"\x00\x01")
+        with mock.patch.dict(os.environ, {"EDITOR": "nvim", "HOPEN_CODE": ""}):
+            panes.open_target(panes.Place("sh1", "w1", "t1"), path, "/p", "", "/h", read=False)
+            panes.open_target(panes.Place("sh1", "w1", "t1"), binary, "/p", "", "/h")
+        with mock.patch.dict(os.environ, {"EDITOR": "nvim", "HOPEN_CODE": "editor"}):
+            panes.open_target(panes.Place("sh1", "w1", "t1"), path, "/p", "", "/h")
+        made = self.made()
+        self.assertEqual([line for line in made if line.startswith("pane run sh1")],
+                         [f"pane run sh1 nvim {path}", f"pane run sh1 nvim {binary}", f"pane run sh1 nvim {path}"])
+
     def test_a_tab_with_a_command(self):
         panes.run_at(panes.Place("p1", "w1", "t1", "tab"), "here", "git", "/p", "lazygit")
         self.assertEqual(self.made()[:2], ["tab create --workspace w1 --cwd /p --label git --focus", "pane read new2"])

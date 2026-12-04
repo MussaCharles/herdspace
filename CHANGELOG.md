@@ -10,6 +10,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Changed
 
+- Quick open (`Cmd+P`) and the search of the palette open a file of code in the new viewer when no Neovim runs in the focused pane or in the tab: in the focused shell at its prompt, or in a split on the right. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` open the viewer on a side or in a new tab. In the viewer, `e` opens the editor at the line. A running Neovim still gets the file. `Ctrl+E` opens Neovim, and `export HOPEN_CODE=editor` keeps Neovim for all files of code. The palette has the action "Files: View a file of code, with its git changes".
 - Each `hopen` command starts faster. Python keeps the compiled modules of hopen in `~/.cache/herdspace/pycache` and does not compile them again at each start, and `bin/hopen` no longer starts Python once only to ask its version. The installed folder still gets no `__pycache__` folder.
 
 - The palette actions that opened a new tab now ask where they open: a new pane on the right, on the left, below, or above the current pane, or a new tab. These are "Files: Open this folder in the editor", "Files: Read a Markdown file, rendered" (also in the popup), "Git: Open lazygit in a new pane or tab", "Agents: Start an agent", and the herdspace actions `update` and `keys`. The place of the last time comes first, so a person who works in panes chooses once and then presses Enter.
