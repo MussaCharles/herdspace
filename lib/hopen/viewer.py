@@ -445,7 +445,7 @@ class Viewer(pager.Pager):
     def handle(self, key):
         """Act on KEY. Returns False to quit."""
         self.message = ""
-        if not (isinstance(key, tuple) and key[0] == "wheel"):
+        if not (isinstance(key, tuple) and key[0] in ("wheel", "hwheel")):
             self.target = None  # A key stops a wheel scroll where it is.
         if isinstance(key, tuple):
             self.mouse(key)
