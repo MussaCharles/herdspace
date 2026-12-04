@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- The palette action "System: Watch the GPU live" closes with `q` or `Esc`, and its first line names the keys. Before, it ran `watch -n 1 nvidia-smi`, which stops only with `Ctrl+C`, so the popup looked stuck.
+
 ### Added
 
 - `hopen --quick-folder` is quick open for folders: choose a folder of the project, and go there in the current shell, or open a shell there in a new pane on the right, on the left, below, or above, or in a new tab. In Herdr, press `Cmd+Shift+O` on a Mac, `Ctrl+Shift+O` on Linux, or the prefix, then `Shift+F`. The palette has the action "Files: Go to a folder of the project, or open a shell there". On Linux, `Ctrl+Alt+Shift+O` keeps the Ghostty split of `Ctrl+Shift+O`.

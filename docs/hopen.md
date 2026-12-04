@@ -308,7 +308,7 @@ The System group shows the state of the machine. Type `system`, `disk`, `memory`
 | Show the logged-in users | `who` | `who` |
 | Show the uptime and the last start | `/proc/uptime` | `sysctl kern.boottime` |
 | Show the GPU use. Only when `nvidia-smi` is installed. | `nvidia-smi` | - |
-| Watch the GPU live. Only when `nvidia-smi` is installed. `Ctrl+C` stops it. | `watch -n 1 nvidia-smi`, or `nvidia-smi -l 1` with no `watch` | - |
+| Watch the GPU live: `nvidia-smi` each second. Only when `nvidia-smi` is installed. `q`, `Esc`, or `Ctrl+C` closes it. | `watch -n 1 nvidia-smi`, or `nvidia-smi -l 1` with no `watch` | - |
 | Show the largest folders of the current folder, from big to small, on the same disk | `du -d 1` | `du -d 1` |
 | Show the 20 largest files under the current folder | a walk of the folder | a walk of the folder |
 | Show the IP addresses | `ip -brief address` | `ifconfig` |

@@ -4,6 +4,7 @@ GPU. Each view picks the command of the system (Linux or macOS), and each view
 only reads."""
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -496,6 +497,23 @@ def ncdu_command(folder, read_only=True, version=None):
     if not is_mac():
         words.append("--exclude-kernfs")
     return " ".join(words + [shlex.quote(folder)])
+
+
+# The live GPU view: nvidia-smi each second, under a line that names the
+# keys. q, Esc, or Ctrl+C stops it. "watch" stops only on Ctrl+C, and in a
+# popup that looked stuck. bash 3.2 reads a key with a timeout of 1 second.
+GPU_VIEW = r"""while :; do
+  printf '\033[H\033[2J  The GPU, each second. q, Esc, or Ctrl+C closes.\n\n'
+  nvidia-smi
+  if IFS= read -rsn1 -t 1 key; then
+    case "$key" in q|Q|$'\e') break ;; esac
+  fi
+done"""
+
+
+def gpu_view_command():
+    """The command of the live GPU view, for bash -c or a shell of a pane."""
+    return "bash -c " + shlex.quote(GPU_VIEW)
 
 
 def gpu_watch_command():

@@ -39,7 +39,7 @@ def items(ctx):
 
 
 def gpu_watch(ctx, action):
-    return run_tool(ctx, "GPU", system.gpu_watch_command(), "down")
+    return run_tool(ctx, "GPU", system.gpu_view_command(), "down")
 
 
 def btop(ctx, action):
