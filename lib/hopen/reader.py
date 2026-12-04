@@ -9,24 +9,19 @@ When the output is not a terminal, the reader prints the rendered text and
 exits, as cat does.
 """
 import base64
-import errno
-import fcntl
 import hashlib
-import json
 import os
 import re
 import select
 import shutil
 import signal
-import struct
 import subprocess
 import sys
-import termios
 import time
-import tty
 import urllib.parse
 
-from . import core, editor, images, markdown, mode, paint, panes, ui
+from . import core, editor, images, markdown, mode, paint, pager, panes, ui
+from .pager import MATCH, NO_MATCH, find, keys_of, mark, terminal_size  # noqa: F401  (used as reader.X)
 
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   "
         "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   "
@@ -37,7 +32,6 @@ IMAGE_SHARE = 0.6  # An image takes at most this share of the height of the scre
 # limit, so that a big diagram can be taller than the screen.
 ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3, 4]
 CELL = (10, 21)  # The size of a cell in pixels when the terminal does not say it.
-CSI = re.compile(r"\033\[([<?]?)([0-9;:]*)([@-~])")
 TEXT_WIDTH = 100  # The width of the text after w, for long lines that are easy to read.
 SIDE_MIN = 14  # The narrowest contents.
 SIDE_STEP = 4  # < and > change the width of the contents by this many cells.
@@ -50,21 +44,6 @@ MERMAID_TIME = 60  # mmdc stops after this many seconds.
 # The theme and background of mmdc for each mode of herdspace mode. In auto,
 # the pane can be light or dark, so a diagram is a light card on white.
 MERMAID_LOOK = {"dark": ("dark", "transparent"), "light": ("default", "transparent"), "auto": ("default", "white")}
-FRAME = 1 / 60  # The reader draws at most one frame in this many seconds.
-GLIDE = 0.5  # In each frame, a wheel scroll moves this share of the rows that are left, and at least one row.
-MATCH = "\033[7m"
-NO_MATCH = "\033[27m"
-
-
-def terminal_size(fd):
-    """(rows, cols, cell) of the terminal. CELL is the size of a cell in
-    pixels, or None."""
-    try:
-        rows, cols, xpx, ypx = struct.unpack("HHHH", fcntl.ioctl(fd, termios.TIOCGWINSZ, b"\0" * 8))
-    except OSError:
-        return 24, 80, None
-    cell = (xpx / cols, ypx / rows) if xpx and ypx and cols and rows else None
-    return rows or 24, cols or 80, cell
 
 
 def images_wanted(mode, answer):
@@ -78,115 +57,6 @@ def images_wanted(mode, answer):
     env = os.environ
     return bool(env.get("HERDR_ENV") == "1" or env.get("KITTY_WINDOW_ID") or env.get("GHOSTTY_RESOURCES_DIR")
                 or env.get("TERM", "") in ("xterm-kitty", "xterm-ghostty") or env.get("TERM_PROGRAM") == "ghostty")
-
-
-def mark(line, spans):
-    """LINE with the plain-text SPANS (start, end) in reverse video."""
-    if not spans:
-        return line
-    starts = {s for s, _ in spans}
-    ends = {e for _, e in spans}
-    out, i, j, inside = [], 0, 0, False
-    while j < len(line):
-        code = markdown.CODES.match(line, j)
-        if code:
-            out.append(code.group(0))
-            if inside:
-                out.append(MATCH)
-            j = code.end()
-            continue
-        if i in ends and inside:
-            out.append(NO_MATCH)
-            inside = False
-        if i in starts:
-            out.append(MATCH)
-            inside = True
-        out.append(line[j])
-        i += 1
-        j += 1
-    if inside:
-        out.append(NO_MATCH)
-    return "".join(out)
-
-
-def find(plain_lines, query):
-    """The places of QUERY in the lines: (line, start, end). The search ignores
-    case, unless the query has a capital letter."""
-    if not query:
-        return []
-    fold = query == query.lower()
-    needle = query.lower() if fold else query
-    found = []
-    for n, line in enumerate(plain_lines):
-        hay = line.lower() if fold else line
-        start = hay.find(needle)
-        while start >= 0:
-            found.append((n, start, start + len(needle)))
-            start = hay.find(needle, start + max(1, len(needle)))
-    return found
-
-
-def keys_of(data):
-    """Split the bytes that the terminal sent into keys. A key is a character,
-    or a name such as "up", "pgdn", or ("wheel", 1), or a mouse key:
-    ("click", row, col), ("drag", row, col), or ("release", row, col).
-    Answers of the terminal are left out."""
-    text = data.decode("utf-8", "replace")
-    keys, i = [], 0
-    names = {"A": "up", "B": "down", "C": "right", "D": "left", "H": "home", "F": "end"}
-    tilde = {"1": "home", "4": "end", "5": "pgup", "6": "pgdn", "7": "home", "8": "end"}
-    while i < len(text):
-        char = text[i]
-        if char != "\033":
-            keys.append(char)
-            i += 1
-            continue
-        if text.startswith("\033_", i) or text.startswith("\033P", i) or text.startswith("\033]", i):
-            end = text.find("\033\\", i + 2)
-            bell = text.find("\a", i + 2)
-            stops = [e + 2 for e in (end,) if e >= 0] + [b + 1 for b in (bell,) if b >= 0]
-            i = min(stops) if stops else len(text)
-            continue
-        if text.startswith("\033O", i) and i + 2 < len(text):
-            keys.append(names.get(text[i + 2], ""))
-            i += 3
-            continue
-        csi = CSI.match(text, i)
-        if csi:
-            lead, params, final = csi.groups()
-            i = csi.end()
-            if lead == "<" and final in "Mm":
-                button, col, row = (int(p) for p in params.split(";")[:3])
-                if button == 64:
-                    keys.append(("wheel", -3))
-                elif button == 65:
-                    keys.append(("wheel", 3))
-                elif button == 0 and final == "M":
-                    keys.append(("click", row, col))
-                elif button == 32 and final == "M":
-                    keys.append(("drag", row, col))
-                elif button == 0 and final == "m":
-                    keys.append(("release", row, col))
-                elif button == 128 and final == "M":
-                    keys.append("back")  # The back button on the side of a mouse.
-                elif button == 129 and final == "M":
-                    keys.append("forward")
-            elif lead == "" and final in "CD" and params.endswith(";3"):
-                keys.append("back" if final == "D" else "forward")  # Alt+Left, Alt+Right.
-            elif lead == "" and final in names:
-                keys.append(names[final])
-            elif lead == "" and final == "~":
-                keys.append(tilde.get(params.split(";")[0], ""))
-            elif lead == "" and final == "Z":
-                keys.append("backtab")
-            continue
-        if text.startswith("\033b", i) or text.startswith("\033f", i):
-            keys.append("back" if text[i + 1] == "b" else "forward")  # Alt+Left, Alt+Right on a Mac.
-            i += 2
-            continue
-        keys.append("esc")
-        i += 1
-    return [key for key in keys if key]
 
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -229,20 +99,18 @@ def slug(title):
     return re.sub(r"[^\w\- ]", "", title).replace(" ", "-")
 
 
-class Reader:
+class Reader(pager.Pager):
+    WAKE_KEYS = ((b"r", "resize"), (b"d", "diagram"), (b"i", "image"))
+
     def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1, line="", query=""):
+        super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "reader"), fd_in, fd_out)
         self.path, self.home = path, home
         self.folder = os.path.dirname(os.path.abspath(path))
         self.name = markdown.CONTROL.sub("", os.path.basename(path))
-        self.fd_in, self.fd_out = fd_in, fd_out
         self.image_mode = image_mode
         self.show_images = False
         self.cell = CELL
-        self.top = 0
-        self.target = None  # The line that a wheel scroll moves to, one frame at a time.
         self.toc = None  # None: shown when the terminal is wide enough.
-        self.state_dir = os.path.join(home or "/tmp", ".cache", "herdspace", "reader")
-        self.settings = self.load_settings()
         self.side_cols = self.settings.get("side") if isinstance(self.settings.get("side"), int) else 0
         self.narrow = self.settings.get("narrow") is True  # True: the text is at most TEXT_WIDTH wide.
         self.zoom = self.settings.get("zoom") if self.settings.get("zoom") in ZOOMS else 1  # + and -.
@@ -250,31 +118,14 @@ class Reader:
         self.start_line, self.start_query = line, query
         self.focus = "text"
         self.selected = 0
-        self.query, self.matches, self.match = "", [], -1
-        self.message = ""
+        self.match = -1
+        self.ahead = []  # The images to send ahead of the scroll.
         self.mtime = None
         self.text = ""
         self.term = images.Terminal(self.write, self.state_dir)
         self.drawing = set()  # The Mermaid diagrams that mmdc draws now.
-        self.wake_r, self.wake_w = os.pipe()
-        self.pending = []
         self.back, self.forward = [], []  # (path, top) of the files that a link left.
         self.hints = {}  # The label and URL of each link on the screen, after o.
-
-    # Output ----------------------------------------------------------------
-
-    def write(self, text):
-        data = text.encode("utf-8", "replace")
-        while data:
-            try:
-                data = data[os.write(self.fd_out, data):]
-            except InterruptedError:
-                continue
-            except OSError as error:
-                if error.errno == errno.EAGAIN:
-                    select.select([], [self.fd_out], [], 1)
-                    continue
-                raise
 
     # The file and its layout ---------------------------------------------------
 
@@ -381,24 +232,6 @@ class Reader:
 
     # Settings and places ---------------------------------------------------------
 
-    def load_settings(self):
-        try:
-            with open(os.path.join(self.state_dir, "settings.json"), encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, ValueError):
-            return {}
-        return data if isinstance(data, dict) else {}
-
-    def save_settings(self):
-        try:
-            os.makedirs(self.state_dir, exist_ok=True)
-            path = os.path.join(self.state_dir, "settings.json")
-            with open(path + ".tmp", "w", encoding="utf-8") as f:
-                json.dump(self.settings, f)
-            os.replace(path + ".tmp", path)
-        except OSError:
-            pass
-
     def saved_place(self):
         """The heading and the line of the file where the person stopped
         reading last time, or None."""
@@ -410,15 +243,7 @@ class Reader:
         n = self.current_heading() if heads else -1
         title = heads[n][1] if n >= 0 else ""
         offset = self.top - (heads[n][2] - 1 if n >= 0 else 0)
-        places = self.settings.get("places")
-        places = places if isinstance(places, dict) else {}
-        key = os.path.abspath(self.path)
-        places.pop(key, None)
-        places[key] = [title, offset]
-        while len(places) > PLACES:
-            places.pop(next(iter(places)))
-        self.settings["places"] = places
-        self.save_settings()
+        self.keep(os.path.abspath(self.path), [title, offset], PLACES)
 
     def go_place(self):
         """Go to the start place: the heading of --line, the first match of
@@ -448,8 +273,8 @@ class Reader:
             if not title:
                 self.top = max(0, min(int(offset), self.bottom()))
 
-    def bottom(self):
-        return max(0, len(self.page.lines) - self.height)
+    def total(self):
+        return len(self.page.lines)
 
     # Drawing -------------------------------------------------------------------
 
@@ -601,50 +426,9 @@ class Reader:
             right = f"{len(self.matches)} found for /{self.query}  n N: next" if self.matches else f"No match for /{self.query}"
         else:
             right = "?: keys   q: quit"
-        right = markdown.cut(right, max(0, self.cols - len(left) - len(middle) - 2))
-        gap = max(0, self.cols - markdown.width_of(left + middle + right) - 1)
-        return (f"\033[{self.rows};1H\033[2K" + markdown.bg(ui.UI_ROW) + markdown.BOLD + ui.sgr(ui.UI_ACCENT) + left
-                + markdown.RESET + markdown.bg(ui.UI_ROW) + ui.sgr(ui.UI_DIM) + middle + " " * gap
-                + ui.sgr(ui.UI_FG) + right + " " + markdown.RESET)
+        return self.status_bar(left, middle, right)
 
     # Moves ---------------------------------------------------------------------
-
-    def scroll(self, lines):
-        self.top = max(0, min(self.top + lines, self.bottom()))
-
-    def glide(self, lines):
-        """Start a wheel scroll of LINES. The text moves in the next frames."""
-        start = self.top if self.target is None else self.target
-        self.target = max(0, min(start + lines, self.bottom()))
-
-    def moving(self):
-        return self.target is not None and self.target != self.top
-
-    def step(self):
-        """Move the text one frame toward the target of the wheel: a large
-        share of the rows that are left, so that a fast scroll keeps up, and
-        then smaller steps, so that it stops softly."""
-        if not self.moving():
-            self.target = None
-            return
-        left = self.target - self.top
-        move = max(1, int(abs(left) * GLIDE + 0.5))
-        self.top += move if left > 0 else -move
-
-    def go_line(self, line):
-        self.top = max(0, min(line - 1, self.bottom()))
-
-    def next_match(self, step):
-        if not self.matches:
-            return
-        lines = [n for n, _, _ in self.matches]
-        if step > 0:
-            later = [n for n in lines if n > self.top + 2]
-            target = later[0] if later else lines[0]
-        else:
-            earlier = [n for n in lines if n < self.top + 2]
-            target = earlier[-1] if earlier else lines[-1]
-        self.top = max(0, min(target - 2, self.bottom()))
 
     def next_heading(self, step):
         heads = [line for _, _, line in self.page.headings]
@@ -656,59 +440,10 @@ class Reader:
             earlier = [n for n in heads if n < self.top]
             self.go_line(earlier[-1] if earlier else 0)
 
-    def ask(self, prompt):
-        """Read a line of text on the status line. None on Esc."""
-        text = ""
-        while True:
-            self.write(f"\033[{self.rows};1H\033[2K" + markdown.bg(ui.UI_ROW) + ui.sgr(ui.UI_FG) + prompt + text
-                       + " " * max(0, self.cols - len(prompt) - markdown.width_of(text)) + markdown.RESET
-                       + f"\033[{self.rows};{len(prompt) + markdown.width_of(text) + 1}H\033[?25h")
-            key = self.next_key(None)
-            if key in ("\r", "\n"):
-                self.write("\033[?25l")
-                return text
-            if key in ("esc", "\x03", "\x07"):
-                self.write("\033[?25l")
-                return None
-            if key in ("\x7f", "\b"):
-                text = text[:-1]
-            elif isinstance(key, str) and len(key) == 1 and key.isprintable():
-                text += key
-
     # Input ---------------------------------------------------------------------
-
-    def next_key(self, timeout):
-        """The next key: a key that waits, or a key from the terminal. None
-        after TIMEOUT seconds with no key."""
-        if not self.pending:
-            self.pending = self.read_keys(timeout)
-        return self.pending.pop(0) if self.pending else None
-
-    def read_keys(self, timeout):
-        while True:
-            try:
-                ready = select.select([self.fd_in, self.wake_r], [], [], timeout)[0]
-            except InterruptedError:
-                continue
-            if self.wake_r in ready:
-                woke = os.read(self.wake_r, 4096)
-                return [name for mark, name in ((b"r", "resize"), (b"d", "diagram"), (b"i", "image")) if mark in woke]
-            if not ready:
-                return []
-            data = os.read(self.fd_in, 4096)
-            if not data:
-                return ["q"]
-            time.sleep(0.002)
-            while select.select([self.fd_in], [], [], 0)[0]:
-                more = os.read(self.fd_in, 4096)
-                if not more:
-                    break
-                data += more
-            return keys_of(data)
 
     def handle(self, key):
         """Act on KEY. Returns False to quit."""
-        page = max(1, self.height - 2)
         self.message = ""
         if self.hints:
             hint = self.hints.get(key) if isinstance(key, str) else None
@@ -719,7 +454,7 @@ class Reader:
         if key in ("back", "forward", "\x7f", "\x08"):
             self.go_history("forward" if key == "forward" else "back")  # Backspace goes back.
             return True
-        if not (isinstance(key, tuple) and key[0] == "wheel"):
+        if not (isinstance(key, tuple) and key[0] in ("wheel", "hwheel")):
             self.target = None  # A key stops a wheel scroll where it is.
         if isinstance(key, tuple):
             self.mouse(key)
@@ -776,22 +511,8 @@ class Reader:
             return True
         if key in ("q", "Q", "\x03"):
             return False
-        if key in ("j", "down", "\r", "\n", "\x0e", "\x05"):
-            self.scroll(1)
-        elif key in ("k", "up", "\x10", "\x19"):
-            self.scroll(-1)
-        elif key in (" ", "f", "pgdn", "\x06"):
-            self.scroll(page)
-        elif key in ("b", "pgup", "\x02"):
-            self.scroll(-page)
-        elif key in ("d", "\x04"):
-            self.scroll(page // 2)
-        elif key in ("u", "\x15"):
-            self.scroll(-(page // 2))
-        elif key in ("g", "home"):
-            self.top = 0
-        elif key in ("G", "end"):
-            self.top = self.bottom()
+        if self.move_key(key):
+            pass
         elif key == "/":
             query = self.ask("/")
             if query is not None:
@@ -838,6 +559,8 @@ class Reader:
         kind, *where = key
         if kind == "wheel":
             self.glide(where[0])
+            return
+        if kind == "hwheel":
             return
         row, col = where
         divider = self.side + 2
@@ -1002,9 +725,7 @@ class Reader:
         return b"Gi=31;OK" in data
 
     def start(self):
-        self.saved = termios.tcgetattr(self.fd_in)
-        tty.setraw(self.fd_in)
-        self.write("\033[?1049h\033[?25l\033[?1000h\033[?1002h\033[?1006h\033[2J")
+        self.enter()
         answer = self.probe() if self.image_mode != "off" else False
         self.show_images = images_wanted(self.image_mode, answer)
         self.term.cell = self.cell
@@ -1014,8 +735,7 @@ class Reader:
 
     def stop(self):
         self.term.clear()
-        self.write("\033[?1002l\033[?1000l\033[?1006l\033[?25h\033[?1049l")
-        termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self.saved)
+        self.leave()
 
     def edit(self):
         self.keep_place()
@@ -1023,47 +743,39 @@ class Reader:
         sys.stdout.flush()
         core.exec_program(["sh", "-c", f'{editor.editor_command(self.home)} -- "$1"', "sh", self.path])
 
+    def idle_timeout(self):
+        self.ahead = self.unsent() if self.show_images and not self.pending else []
+        return 0.02 if self.ahead else 1.0
+
+    def idle(self):
+        if self.ahead:
+            self.term.image_id(*self.ahead[0])  # Send one image ahead of the scroll, then look for keys again.
+            return False
+        if self.changed():
+            self.load()
+            self.layout()
+            return True
+        return False
+
+    def event(self, key):
+        if key == "image":
+            return True
+        if key in ("resize", "diagram"):
+            self.layout()
+            return True
+        if not self.handle(key):
+            self.keep_place()
+            return False
+        return True
+
     def run(self):
         self.load()
-        previous = signal.signal(signal.SIGWINCH, lambda *_: os.write(self.wake_w, b"r"))
+        previous = signal.signal(signal.SIGWINCH, lambda *_: self.wake(b"r"))
         self.start()
         try:
             self.layout()
             self.go_place()
-            self.draw()
-            last, dirty = time.monotonic(), False
-            while True:
-                due = self.moving() or dirty
-                ahead = self.unsent() if self.show_images and not self.pending and not due else []
-                if due:
-                    timeout = max(0.0, last + FRAME - time.monotonic())
-                else:
-                    timeout = 0.02 if ahead else 1.0
-                key = self.next_key(timeout)
-                if key is None:
-                    if due:
-                        # Draw a frame at a steady rate. The keys that came
-                        # since the last frame are all in it.
-                        self.step()
-                        self.draw()
-                        last, dirty = time.monotonic(), False
-                    elif ahead:
-                        self.term.image_id(*ahead[0])  # Send one image ahead of the scroll, then look for keys again.
-                    elif self.changed():
-                        self.load()
-                        self.layout()
-                        self.draw()
-                        last = time.monotonic()
-                    continue
-                if key == "image":
-                    dirty = True
-                    continue
-                if key in ("resize", "diagram"):
-                    self.layout()
-                elif not self.handle(key):
-                    self.keep_place()
-                    break
-                dirty = True
+            self.loop()
         finally:
             self.stop()
             signal.signal(signal.SIGWINCH, previous)

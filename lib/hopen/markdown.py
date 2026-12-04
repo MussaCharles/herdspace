@@ -13,26 +13,22 @@ draw any line alone. The colors are the Dracula colors of the setup.
 import html
 import os
 import re
-import unicodedata
 
 from . import ui
+from .cells import BOLD, CODES, CONTROL, RESET, bg, cut, width_of  # noqa: F401  (used as markdown.X)
 
-RESET = "\033[0m"
-BOLD, ITALIC, UNDERLINE, STRIKE = "\033[1m", "\033[3m", "\033[4m", "\033[9m"
-CODES = re.compile(r"\033\[[0-9;:]*m|\033\]8;[^\033\x07]*(?:\033\\|\x07)")
+ITALIC, UNDERLINE, STRIKE = "\033[3m", "\033[4m", "\033[9m"
 # A link carries its URL in an OSC 8 code around its text: the terminal makes
 # a web link clickable, and Page.add finds the place of each link.
 LINK = re.compile(r"\033\]8;;([^\033\x07]*)(?:\033\\|\x07)")
 LINK_END = "\033]8;;\033\\"
 WEB = ("http://", "https://", "mailto:")
-# The control characters of a file, also as an entity such as &#27;. The
-# renderer removes them, so that a file cannot send its own terminal codes.
-CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
 def unescape(text):
     """TEXT with its HTML entities decoded and no control characters."""
     return CONTROL.sub("", html.unescape(text))
+
 
 PURPLE, PINK, CYAN, GREEN = "#bd93f9", "#ff79c6", "#8be9fd", "#50fa7b"
 YELLOW, ORANGE, FG, DIM = "#f1fa8c", "#ffb86c", "#f8f8f2", "#6272a4"
@@ -42,15 +38,6 @@ HEADING_COLORS = [PURPLE, PINK, CYAN, GREEN, YELLOW, ORANGE]
 # Nerd Font, as the prompt does.
 HEADING_ICONS = ["󰲡 ", "󰲣 ", "󰲥 ", "󰲧 ", "󰲩 ", "󰲫 "]
 BULLETS = ["•", "◦", "▪"]
-
-
-def bg(color):
-    """The terminal code for the background color COLOR. An empty COLOR adds
-    no background: the auto mode keeps the background of the pane."""
-    if not color:
-        return ""
-    h = color.lstrip("#")
-    return "\033[48;2;%d;%d;%dm" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
 def link_open(url):
@@ -101,26 +88,8 @@ class Image:
         self.path, self.line, self.cols, self.rows, self.alt = path, line, cols, rows, alt
 
 
-def width_of(text):
-    """The number of terminal cells that TEXT takes, with no color codes."""
-    cells = 0
-    for char in CODES.sub("", text):
-        if unicodedata.combining(char) or char in "​‍️":
-            continue
-        cells += 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
-    return cells
 
 
-def cut(text, cells):
-    """The start of plain TEXT that fits in CELLS cells."""
-    out, used = [], 0
-    for char in text:
-        size = width_of(char)
-        if used + size > cells:
-            break
-        out.append(char)
-        used += size
-    return "".join(out)
 
 
 # Inline Markdown -----------------------------------------------------------
