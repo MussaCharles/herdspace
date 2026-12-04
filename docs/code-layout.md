@@ -43,7 +43,9 @@ The setup installs the modules before the command, so that a new command never r
 | `lib/hopen/quickopen.py` | Quick open, like `Ctrl+P` in VS Code, quick open for folders (`hopen --quick-folder`), and the menus of `hopen --find` and `--grep`. |
 | `lib/hopen/places.py` | The menu "Where?": where a live program of the palette, or a folder of quick open for folders, opens. It keeps the last place of each in `~/.cache/herdspace/palette-places`. |
 | `lib/hopen/markdown.py` | Renders Markdown as lines of terminal text for `hopen --read`: headings, lists, tables, code, quotes, links, simple HTML, and the places of the images. |
-| `lib/hopen/reader.py` | `hopen --read`: the pager, with the contents on the left, the search, and the keys. It loads the file again when the file changes. |
+| `lib/hopen/reader.py` | `hopen --read`: the reader, with the contents on the left, the search, and the keys. It loads the file again when the file changes. |
+| `lib/hopen/pager.py` | The pager that the reader and the code viewer share: the keys and the mouse, the smooth wheel scroll, the search, the question on the status line, the status line, and the saved settings. |
+| `lib/hopen/cells.py` | Terminal text: the color codes, the control characters of a file, and the width of text in cells. It imports nothing of hopen. |
 | `lib/hopen/images.py` | The images of `hopen --read`, with the Kitty graphics protocol and Unicode placeholders: each image goes to the terminal once. A thread prepares the images ahead of the scroll, and draws Mermaid diagrams. |
 | `lib/hopen/terminal.py` | `hopen --terminal`: shows or hides a terminal below the editor. It moves the pane to its own tab and back with `herdr pane move`, and keeps one line for each tab in `~/.local/state/hopen/terminals.tsv`. |
 | `lib/hopen/ports.py` | `hopen --ports`, like the Ports view of VS Code. |

@@ -1,0 +1,420 @@
+"""The pager that the Markdown reader (hopen --read) and the code viewer
+(hopen --view) share: the terminal, the keys and the mouse, the scroll and the
+smooth wheel scroll, the search, the question on the status line, the status
+line, and the saved settings.
+
+A pager shows lines from self.top. A subclass says how many lines there are
+(total), draws a frame (draw), and acts on its own keys (handle). The loop
+draws at most one frame in FRAME seconds, so that many wheel events or keys
+make one frame.
+
+This module imports only cells and ui of hopen, so that the code viewer
+starts fast.
+"""
+import errno
+import fcntl
+import json
+import os
+import re
+import select
+import struct
+import termios
+import time
+import tty
+
+from . import cells, ui
+
+CSI = re.compile(r"\033\[([<?]?)([0-9;:]*)([@-~])")
+FRAME = 1 / 60  # The pager draws at most one frame in this many seconds.
+GLIDE = 0.5  # In each frame, a wheel scroll moves this share of the rows that are left, and at least one row.
+WHEEL = 3  # The rows of one step of the wheel.
+MATCH = "\033[7m"
+NO_MATCH = "\033[27m"
+# The terminal modes of the pager: the other screen, no cursor, and the mouse
+# with clicks, drags, and the wheel (SGR 1006).
+ENTER = "\033[?1049h\033[?25l\033[?1000h\033[?1002h\033[?1006h\033[2J"
+LEAVE = "\033[?1002l\033[?1000l\033[?1006l\033[?25h\033[?1049l"
+
+
+def terminal_size(fd):
+    """(rows, cols, cell) of the terminal. CELL is the size of a cell in
+    pixels, or None."""
+    try:
+        rows, cols, xpx, ypx = struct.unpack("HHHH", fcntl.ioctl(fd, termios.TIOCGWINSZ, b"\0" * 8))
+    except OSError:
+        return 24, 80, None
+    cell = (xpx / cols, ypx / rows) if xpx and ypx and cols and rows else None
+    return rows or 24, cols or 80, cell
+
+
+def mark(line, spans):
+    """LINE with the plain-text SPANS (start, end) in reverse video."""
+    if not spans:
+        return line
+    starts = {s for s, _ in spans}
+    ends = {e for _, e in spans}
+    out, i, j, inside = [], 0, 0, False
+    while j < len(line):
+        code = cells.CODES.match(line, j)
+        if code:
+            out.append(code.group(0))
+            if inside:
+                out.append(MATCH)
+            j = code.end()
+            continue
+        if i in ends and inside:
+            out.append(NO_MATCH)
+            inside = False
+        if i in starts:
+            out.append(MATCH)
+            inside = True
+        out.append(line[j])
+        i += 1
+        j += 1
+    if inside:
+        out.append(NO_MATCH)
+    return "".join(out)
+
+
+def find(plain_lines, query):
+    """The places of QUERY in the lines: (line, start, end). The search ignores
+    case, unless the query has a capital letter."""
+    if not query:
+        return []
+    fold = query == query.lower()
+    needle = query.lower() if fold else query
+    found = []
+    for n, line in enumerate(plain_lines):
+        hay = line.lower() if fold else line
+        if needle not in hay:
+            continue
+        start = hay.find(needle)
+        while start >= 0:
+            found.append((n, start, start + len(needle)))
+            start = hay.find(needle, start + max(1, len(needle)))
+    return found
+
+
+def keys_of(data):
+    """Split the bytes that the terminal sent into keys. A key is a character,
+    or a name such as "up", "pgdn", or ("wheel", 3), ("hwheel", 3), or a mouse
+    key: ("click", row, col), ("drag", row, col), or ("release", row, col).
+    Answers of the terminal are left out."""
+    text = data.decode("utf-8", "replace")
+    keys, i = [], 0
+    names = {"A": "up", "B": "down", "C": "right", "D": "left", "H": "home", "F": "end"}
+    tilde = {"1": "home", "4": "end", "5": "pgup", "6": "pgdn", "7": "home", "8": "end"}
+    while i < len(text):
+        char = text[i]
+        if char != "\033":
+            keys.append(char)
+            i += 1
+            continue
+        if text.startswith("\033_", i) or text.startswith("\033P", i) or text.startswith("\033]", i):
+            end = text.find("\033\\", i + 2)
+            bell = text.find("\a", i + 2)
+            stops = [e + 2 for e in (end,) if e >= 0] + [b + 1 for b in (bell,) if b >= 0]
+            i = min(stops) if stops else len(text)
+            continue
+        if text.startswith("\033O", i) and i + 2 < len(text):
+            keys.append(names.get(text[i + 2], ""))
+            i += 3
+            continue
+        csi = CSI.match(text, i)
+        if csi:
+            lead, params, final = csi.groups()
+            i = csi.end()
+            if lead == "<" and final in "Mm":
+                button, col, row = (int(p) for p in params.split(";")[:3])
+                if button == 64:
+                    keys.append(("wheel", -WHEEL))
+                elif button == 65:
+                    keys.append(("wheel", WHEEL))
+                elif button in (66, 68):  # The wheel to the left, or Shift with the wheel up.
+                    keys.append(("hwheel", -WHEEL))
+                elif button in (67, 69):
+                    keys.append(("hwheel", WHEEL))
+                elif button == 0 and final == "M":
+                    keys.append(("click", row, col))
+                elif button == 32 and final == "M":
+                    keys.append(("drag", row, col))
+                elif button == 0 and final == "m":
+                    keys.append(("release", row, col))
+                elif button == 128 and final == "M":
+                    keys.append("back")  # The back button on the side of a mouse.
+                elif button == 129 and final == "M":
+                    keys.append("forward")
+            elif lead == "" and final in "CD" and params.endswith(";3"):
+                keys.append("back" if final == "D" else "forward")  # Alt+Left, Alt+Right.
+            elif lead == "" and final in names:
+                keys.append(names[final])
+            elif lead == "" and final == "~":
+                keys.append(tilde.get(params.split(";")[0], ""))
+            elif lead == "" and final == "Z":
+                keys.append("backtab")
+            continue
+        if text.startswith("\033b", i) or text.startswith("\033f", i):
+            keys.append("back" if text[i + 1] == "b" else "forward")  # Alt+Left, Alt+Right on a Mac.
+            i += 2
+            continue
+        keys.append("esc")
+        i += 1
+    return [key for key in keys if key]
+
+
+class Pager:
+    """The shared part of the reader and the viewer. A subclass sets
+    self.rows, self.cols, and self.height (the rows of the text) in its
+    layout, and defines total(), draw(), and handle(key)."""
+
+    def __init__(self, state_dir, fd_in=0, fd_out=1):
+        self.state_dir = state_dir
+        self.fd_in, self.fd_out = fd_in, fd_out
+        self.rows, self.cols, self.height = 24, 80, 23
+        self.top = 0
+        self.target = None  # The line that a wheel scroll moves to, one frame at a time.
+        self.query, self.matches = "", []
+        self.message = ""
+        self.pending = []
+        self.wake_r, self.wake_w = os.pipe()
+        self.settings = self.load_settings()
+
+    # Output ----------------------------------------------------------------
+
+    def write(self, text):
+        data = text.encode("utf-8", "replace")
+        while data:
+            try:
+                data = data[os.write(self.fd_out, data):]
+            except InterruptedError:
+                continue
+            except OSError as error:
+                if error.errno == errno.EAGAIN:
+                    select.select([], [self.fd_out], [], 1)
+                    continue
+                raise
+
+    def status_bar(self, left, middle, right):
+        """The status line: LEFT in the accent color, MIDDLE dim, and RIGHT at
+        the right end, cut to fit."""
+        right = cells.cut(right, max(0, self.cols - cells.width_of(left) - len(middle) - 2))
+        gap = max(0, self.cols - cells.width_of(left + middle + right) - 1)
+        return (f"\033[{self.rows};1H\033[2K" + cells.bg(ui.UI_ROW) + cells.BOLD + ui.sgr(ui.UI_ACCENT) + left
+                + cells.RESET + cells.bg(ui.UI_ROW) + ui.sgr(ui.UI_DIM) + middle + " " * gap
+                + ui.sgr(ui.UI_FG) + right + " " + cells.RESET)
+
+    # Settings ----------------------------------------------------------------
+
+    def load_settings(self):
+        try:
+            with open(os.path.join(self.state_dir, "settings.json"), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def save_settings(self):
+        try:
+            os.makedirs(self.state_dir, exist_ok=True)
+            path = os.path.join(self.state_dir, "settings.json")
+            with open(path + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(self.settings, f)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            pass
+
+    def keep(self, key, value, most):
+        """Keep VALUE for KEY in the dict "places" of the settings, as the
+        newest of at most MOST entries, and save the settings."""
+        places = self.settings.get("places")
+        places = places if isinstance(places, dict) else {}
+        places.pop(key, None)
+        places[key] = value
+        while len(places) > most:
+            places.pop(next(iter(places)))
+        self.settings["places"] = places
+        self.save_settings()
+
+    # Moves ---------------------------------------------------------------------
+
+    def total(self):
+        """The number of lines."""
+        raise NotImplementedError
+
+    def bottom(self):
+        return max(0, self.total() - self.height)
+
+    def scroll(self, lines):
+        self.top = max(0, min(self.top + lines, self.bottom()))
+
+    def glide(self, lines):
+        """Start a wheel scroll of LINES. The text moves in the next frames."""
+        start = self.top if self.target is None else self.target
+        self.target = max(0, min(start + lines, self.bottom()))
+
+    def moving(self):
+        return self.target is not None and self.target != self.top
+
+    def step(self):
+        """Move the text one frame toward the target of the wheel: a large
+        share of the rows that are left, so that a fast scroll keeps up, and
+        then smaller steps, so that it stops softly."""
+        if not self.moving():
+            self.target = None
+            return
+        left = self.target - self.top
+        move = max(1, int(abs(left) * GLIDE + 0.5))
+        self.top += move if left > 0 else -move
+
+    def go_line(self, line):
+        self.top = max(0, min(line - 1, self.bottom()))
+
+    def next_match(self, step):
+        if not self.matches:
+            return
+        lines = [n for n, _, _ in self.matches]
+        if step > 0:
+            later = [n for n in lines if n > self.top + 2]
+            target = later[0] if later else lines[0]
+        else:
+            earlier = [n for n in lines if n < self.top + 2]
+            target = earlier[-1] if earlier else lines[-1]
+        self.top = max(0, min(target - 2, self.bottom()))
+
+    def move_key(self, key):
+        """Act on a key that moves the text: j k, space b, d u, g G, and the
+        arrows. Returns False for another key."""
+        page = max(1, self.height - 2)
+        if key in ("j", "down", "\r", "\n", "\x0e", "\x05"):
+            self.scroll(1)
+        elif key in ("k", "up", "\x10", "\x19"):
+            self.scroll(-1)
+        elif key in (" ", "f", "pgdn", "\x06"):
+            self.scroll(page)
+        elif key in ("b", "pgup", "\x02"):
+            self.scroll(-page)
+        elif key in ("d", "\x04"):
+            self.scroll(page // 2)
+        elif key in ("u", "\x15"):
+            self.scroll(-(page // 2))
+        elif key in ("g", "home"):
+            self.top = 0
+        elif key in ("G", "end"):
+            self.top = self.bottom()
+        else:
+            return False
+        return True
+
+    def ask(self, prompt):
+        """Read a line of text on the status line. None on Esc."""
+        text = ""
+        while True:
+            self.write(f"\033[{self.rows};1H\033[2K" + cells.bg(ui.UI_ROW) + ui.sgr(ui.UI_FG) + prompt + text
+                       + " " * max(0, self.cols - len(prompt) - cells.width_of(text)) + cells.RESET
+                       + f"\033[{self.rows};{len(prompt) + cells.width_of(text) + 1}H\033[?25h")
+            key = self.next_key(None)
+            if key in ("\r", "\n"):
+                self.write("\033[?25l")
+                return text
+            if key in ("esc", "\x03", "\x07"):
+                self.write("\033[?25l")
+                return None
+            if key in ("\x7f", "\b"):
+                text = text[:-1]
+            elif isinstance(key, str) and len(key) == 1 and key.isprintable():
+                text += key
+
+    # Input ---------------------------------------------------------------------
+
+    def wake(self, mark):
+        """Wake the loop from another thread or a signal. MARK is one byte that
+        read_keys turns into a key with the name of WAKE_KEYS."""
+        try:
+            os.write(self.wake_w, mark)
+        except OSError:
+            pass
+
+    WAKE_KEYS = ((b"r", "resize"),)
+
+    def next_key(self, timeout):
+        """The next key: a key that waits, or a key from the terminal. None
+        after TIMEOUT seconds with no key."""
+        if not self.pending:
+            self.pending = self.read_keys(timeout)
+        return self.pending.pop(0) if self.pending else None
+
+    def read_keys(self, timeout):
+        while True:
+            try:
+                ready = select.select([self.fd_in, self.wake_r], [], [], timeout)[0]
+            except InterruptedError:
+                continue
+            if self.wake_r in ready:
+                woke = os.read(self.wake_r, 4096)
+                return [name for mark, name in self.WAKE_KEYS if mark in woke]
+            if not ready:
+                return []
+            data = os.read(self.fd_in, 4096)
+            if not data:
+                return ["q"]
+            time.sleep(0.002)
+            while select.select([self.fd_in], [], [], 0)[0]:
+                more = os.read(self.fd_in, 4096)
+                if not more:
+                    break
+                data += more
+            return keys_of(data)
+
+    # The terminal and the loop -------------------------------------------------
+
+    def enter(self):
+        """Raw keys, the other screen, no cursor, and the mouse."""
+        self.saved = termios.tcgetattr(self.fd_in)
+        tty.setraw(self.fd_in)
+        self.write(ENTER)
+
+    def leave(self):
+        self.write(LEAVE)
+        termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self.saved)
+
+    def idle_timeout(self):
+        """The seconds to wait for a key when no frame is due."""
+        return 1.0
+
+    def idle(self):
+        """Work while no key comes, for example a check if the file changed.
+        Returns True when the screen needs a new frame."""
+        return False
+
+    def event(self, key):
+        """Act on KEY. Returns False to quit, None when the key needs no new
+        frame, else True."""
+        return self.handle(key)
+
+    def loop(self):
+        """Read keys and draw frames until a key quits."""
+        self.draw()
+        last, dirty = time.monotonic(), False
+        while True:
+            due = self.moving() or dirty
+            if due:
+                timeout = max(0.0, last + FRAME - time.monotonic())
+            else:
+                timeout = self.idle_timeout()
+            key = self.next_key(timeout)
+            if key is None:
+                if due:
+                    # Draw a frame at a steady rate. The keys that came since
+                    # the last frame are all in it.
+                    self.step()
+                    self.draw()
+                    last, dirty = time.monotonic(), False
+                elif self.idle():
+                    self.draw()
+                    last = time.monotonic()
+                continue
+            result = self.event(key)
+            if result is False:
+                return
+            if result is not None:
+                dirty = True
