@@ -4,9 +4,11 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-04
+
 ### Added
 
-- `hopen --view FILE` shows a file of code with syntax colors, line numbers, and the git changes of the file: marks for added, changed, and removed lines, `]` and `[` to go to the next and the previous change, and `c` to show the changes since the last commit or only the changes that are not staged. It never changes the file, and `e` opens the editor at the chosen line. It opens a file of 10,000 lines in about 30 ms, with the start of Python, and draws each frame of a scroll in well under a millisecond. When the file or the git index changes, it shows the new text and marks. `FILE:N` or `--line N` opens it at a line, and `--search TEXT` marks the matches. It knows about 25 languages, and uses the colors of `bat` for others. See [View a file of code](docs/files.md#view-a-file-of-code).
+- `hopen --view FILE` shows a file of code with syntax colors, line numbers, and the git changes of the file: marks for added, changed, and removed lines, `]` and `[` to go to the next and the previous change, and `c` to show the changes since the last commit or only the changes that are not staged. It never changes the file, and `e` opens the editor at the chosen line. It opens a file of 10,000 lines in about 30 ms, with the start of Python, and draws each frame of a scroll in well under a millisecond. When the file or the git index changes, it shows the new text and marks. `FILE:N` or `--line N` opens it at a line, and `--search TEXT` marks the matches. It knows about 25 languages, and uses the colors of `bat` for others. See [View a file of code](https://github.com/MussaCharles/herdspace/blob/main/docs/files.md#view-a-file-of-code).
 
 - `hopen --view FOLDER` lists the files and folders of a folder, with their git changes: a mark for a changed or a new file, and for a folder with changes inside. `Enter` shows a file in the viewer, and `q` or `Backspace` there comes back to the list at the same place. `Enter` on a folder goes into it, and `h`, `Backspace`, or `-` goes up. The entries that `.gitignore` names are hidden, and `i` shows them. The list reads only one level of the folder, and git runs in the background, so a folder of 5,000 entries shows in about 5 ms. The palette has the action "Files: View the files of this folder, with their git changes".
 
@@ -569,7 +571,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.28.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.29.0...HEAD
+[0.29.0]: https://github.com/MussaCharles/herdspace/compare/0.28.0...0.29.0
 [0.28.0]: https://github.com/MussaCharles/herdspace/compare/0.27.1...0.28.0
 [0.27.1]: https://github.com/MussaCharles/herdspace/compare/0.27.0...0.27.1
 [0.27.0]: https://github.com/MussaCharles/herdspace/compare/0.26.1...0.27.0
