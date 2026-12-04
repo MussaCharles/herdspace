@@ -16,7 +16,7 @@ import os
 import subprocess
 import sys
 
-from .. import core, panes, prefix, ui
+from .. import core, panes, places, prefix, ui
 
 GROUPS = ["projects", "tasks", "files", "git", "agents", "layout", "tabs", "sessions", "network", "docker", "system",
           "herdspace", "herdr", "help"]
@@ -52,62 +52,13 @@ class Context:
         self.items.append((action, group, line, color))
 
 
-# The places of a live program, for the menu "Where?".
-PLACES = [
-    ("popup", "Here, in this popup"),
-    ("right", "In a new pane on the right"),
-    ("left", "In a new pane on the left"),
-    ("down", "In a new pane below"),
-    ("up", "In a new pane above"),
-    ("tab", "In a new tab"),
-]
-
-
-def places_file(home):
-    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(home or "", ".cache")
-    return os.path.join(cache, "herdspace", "palette-places")
-
-
-def last_places(path):
-    """The last place of each program: {program: place}."""
-    found = {}
-    try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            for line in handle.read().split("\n"):
-                name, _, where = line.partition("\t")
-                if name and where in dict(PLACES):
-                    found[name] = where
-    except OSError:
-        pass
-    return found
-
-
-def save_place(path, name, where):
-    found = last_places(path)
-    found[name] = where
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + ".new", "w", encoding="utf-8") as handle:
-            handle.write("".join(f"{k}\t{v}\n" for k, v in sorted(found.items())))
-        os.replace(path + ".new", path)
-    except OSError:
-        pass
+# The menu "Where?" lives in places.py, so that quick open for folders uses
+# it too. These names stay here for the palette and its tests.
+PLACES, places_file, last_places, save_place = places.PLACES, places.places_file, places.last_places, places.save_place
 
 
 def choose_place(ctx, name):
-    """Ask where the program NAME opens, and return the place, or "" when the
-    person presses Esc. The place of the last time comes first, so that Enter
-    keeps it."""
-    path = places_file(ctx.home)
-    last = last_places(path).get(name, "popup")
-    rows = sorted(PLACES, key=lambda row: row[0] != last)
-    try:
-        where = ui.choose("Where", "\n".join(f"{key}\t{text}" for key, text in rows))
-    except ui.NoItem:
-        return ""
-    if where:
-        save_place(path, name, where)
-    return where
+    return places.choose(ctx.home, name, places.PLACES)
 
 
 def run_tool(ctx, label, command, default="tab"):

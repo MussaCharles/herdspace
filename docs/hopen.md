@@ -101,6 +101,7 @@ hopen .
 | `hopen --convert my-projects` | Write `~/my-projects/herdspace.toml` from the VS Code workspace file `my-projects`. It never replaces a file. |
 | `hopen --completion zsh` | Print the shell completion script for zsh or bash. See [Shell completion](#shell-completion). |
 | `hopen --task test` | Run the task `test` of the project of the current folder. With no name, choose a task from a menu. See [Tasks](#tasks). |
+| `hopen --quick-folder` | Choose a folder of the project with fzf, and go there in the current shell, or open a shell there in a new pane on any side or in a new tab. A menu asks which, with the choice of the last time first. In Herdr, `Cmd+Shift+O` (Mac), `Ctrl+Shift+O` (Linux), or the prefix, then `Shift+F`, opens it. Outside Herdr, it prints the folder, so `cd "$(hopen --quick-folder)"` goes there. See [Quick open a folder](#quick-open-a-folder). |
 | `hopen --find` | Choose a file of the current folder with fzf, and open it in the editor. The shell command `ff` does the same. |
 | `hopen --grep TEXT` | Search the files of the current folder for TEXT, choose a result, and open the file at that line. The shell command `fif TEXT` does the same. |
 | `--with-ignored FOLDER` | With `--find`, `--quick-open`, or `--grep`: search only FOLDER, with the files that `.gitignore` names. Repeat it for more folders. See [Search the ignored files](files.md#search-the-ignored-files). |
@@ -216,6 +217,17 @@ To close the file, press `Ctrl+Q` in Neovim. With no other file open, `Ctrl+Q` c
 
 A Markdown file (`.md` or `.markdown`) opens in the [Markdown reader](files.md#read-a-markdown-file), not in Neovim. It opens in the focused shell at its prompt, or else in a split on the right. Press `Ctrl+E` in place of Enter to open a Markdown file in the editor. The search of the palette and `ff` and `fif` do the same, and a search result starts the reader at the heading of its line, with each match marked. The palette has the same action: "Files: Quick open". Outside Herdr, `hopen --quick-open` opens the file in the editor in the same terminal.
 
+### Quick open a folder
+
+`Cmd+Shift+O` on a Mac, `Ctrl+Shift+O` on Linux, or the prefix, then `Shift+F`, lists the folders of the project, like quick open lists its files. The list skips the folders that `.gitignore` names, and the preview shows the files of a folder. VS Code has no such list: its quick open shows only files.
+
+After Enter, a menu asks what to do with the folder:
+
+- Go there in the current pane. hopen sends `cd` to the shell of the pane. This row shows only when the pane is a shell at its prompt.
+- Open a shell there, in a new pane on the right, on the left, below, or above, or in a new tab.
+
+The choice of the last time comes first, so Enter keeps it. `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` in the list open a shell on the right, below, or in a new tab, with no menu. The palette has the same action: "Files: Go to a folder of the project, or open a shell there".
+
 ### Choose where a program opens
 
 In Herdr, an action that starts a program can open it beside the current pane. For example, keep an agent on the left, and open lazygit or the editor on the right. Press one of these keys instead of Enter:
@@ -236,7 +248,7 @@ The palette shows only the actions that fit the place. For example, the Git acti
 | Recently used | The last 5 actions that you ran. |
 | Projects | Open a list. Open this folder in Herdr. Open this folder as its own workspace. Open this session in a new window. Open every list. Show every list. Write a `herdspace.toml` from a VS Code list. |
 | Tasks | Run a task of the project of the current folder. |
-| Files | Quick open, in Herdr. Find a file (`ff`), outside Herdr. Search in the files (`fif`): in Herdr, the result opens like quick open, at its line. Open this folder in the editor. Read a Markdown file, rendered. Choose folders, and search them with the ignored files. |
+| Files | Quick open, in Herdr. Go to a folder of the project, or open a shell there, in Herdr. Find a file (`ff`), outside Herdr. Search in the files (`fif`): in Herdr, the result opens like quick open, at its line. Open this folder in the editor. Read a Markdown file, rendered. Choose folders, and search them with the ignored files. |
 | Git | lazygit over the pane, or in a new tab. A new worktree for an agent, on a new branch. Open, show, or remove a worktree. |
 | Agents | Go to an agent: the blocked and done agents come first. Explain the state of an agent. Start an agent program in a new pane. Show the Herdr integrations, add one for an agent, or remove one. |
 | Layout | Split the tab with a template. Split right or down. Zoom the pane. Show every template. Change the text size. |

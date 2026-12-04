@@ -6,6 +6,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Added
 
+- `hopen --quick-folder` is quick open for folders: choose a folder of the project, and go there in the current shell, or open a shell there in a new pane on the right, on the left, below, or above, or in a new tab. In Herdr, press `Cmd+Shift+O` on a Mac, `Ctrl+Shift+O` on Linux, or the prefix, then `Shift+F`. The palette has the action "Files: Go to a folder of the project, or open a shell there". On Linux, `Ctrl+Alt+Shift+O` keeps the Ghostty split of `Ctrl+Shift+O`.
+
 - `hopen --terminal` shows or hides a terminal below the editor, like `Cmd+J` in VS Code. In Herdr, press `Cmd+J` on a Mac, `Ctrl+Shift+J` on Linux, or the prefix, then `T`. The first press splits the current pane down in its folder. The next press moves the terminal to its own tab, with the label `terminal`, and its shell keeps running. The press after that brings it back below the same pane, with the same height. The other panes of the tab keep their places. The command palette has the action "Show or hide the terminal below". On Linux, `Ctrl+Alt+Shift+J` keeps the Ghostty action of `Ctrl+Shift+J`.
 - The command palette asks where a live program opens: btop, the live GPU view, ncdu, lazydocker, and the logs of a container. Choose the popup, a new pane on the right, on the left, below, or above the current pane, or a new tab. The place that you chose last time for that program comes first, so Enter keeps it. `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` in the palette still open the program on the right, below, or in a new tab, with no question.
 

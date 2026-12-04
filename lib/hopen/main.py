@@ -25,6 +25,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --task [NAME]
        hopen --find
        hopen --quick-open
+       hopen --quick-folder
        hopen --grep TEXT
        hopen --find | --quick-open | --grep TEXT --with-ignored FOLDER...
        hopen --ports
@@ -83,6 +84,8 @@ def parse(argv, version):
             o.action = arg[2:]
         elif arg == "--quick-open":
             o.action = "quick"
+        elif arg == "--quick-folder":
+            o.action = "quick-folder"
         elif arg == "--print":
             o.print_only = True
         elif arg == "--grep":
@@ -248,6 +251,8 @@ def main(version, self_path, argv):
         return palette.palette(self_path, home, o.print_only)
     if action == "find":
         return quickopen.find_file(here(), o.search_in) or 0
+    if action == "quick-folder":
+        return quickopen.quick_folder(here(), home)
     if action == "quick":
         return quickopen.quick_open(here(), o.search_in, home)
     if action == "grep":

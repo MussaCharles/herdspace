@@ -10,11 +10,12 @@ Ctrl+E opens it in the editor.
 """
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 
-from . import core, editor, panes, search, ui
+from . import core, editor, panes, places, search, ui
 
 KEYS = {"ctrl-v": "right", "ctrl-s": "down", "ctrl-t": "tab"}
 EXPECT = "ctrl-v,ctrl-s,ctrl-t,ctrl-e"
@@ -68,6 +69,59 @@ def quick_open(folder, search_in, home):
         editor.open_in_editor(name, read=read)
     place.where = KEYS.get(key, "")
     panes.open_target(place, f"{root}/{name}", root, "", home, read=read)
+    return 0
+
+
+def folder_line(path):
+    """A folder of the list, with no "/" at the end, as file_line shows it."""
+    return file_line(path.rstrip("/") or path)
+
+
+def folder_preview():
+    return "ls -A -p -- {}"
+
+
+def quick_folder(folder, home):
+    """Choose a folder of the project, and go there in the current pane, or
+    open a shell there in a new pane or tab. Outside Herdr, print the folder,
+    so that cd "$(hopen --quick-folder)" goes there."""
+    need("fzf", "hopen --quick-folder")
+    need_terminal("hopen --quick-folder")
+    top = core.run(["git", "-C", folder, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    root = top.stdout.rstrip("\n") if top.returncode == 0 else folder
+    place = panes.Place.active()
+    header = "Type to filter. Enter chooses the folder. Esc closes."
+    if place.pane:
+        header += "\nCtrl+V opens a shell there on the right, Ctrl+S below, Ctrl+T in a new tab."
+    out = ui.run_fzf_from("Quick open a folder", search.folders_command(), root,
+                          lambda line: ui.dim_folders([folder_line(line)])[0], "--ansi", "--prompt", "Folder > ",
+                          "--header", header, "--expect", "ctrl-v,ctrl-s,ctrl-t", "--preview", folder_preview(),
+                          "--height", "100%", "--reverse")
+    lines = out.split("\n")
+    key, name = (lines + ["", ""])[:2]
+    if not name:
+        return 0
+    path = os.path.normpath(os.path.join(root, name))
+    if not place.pane:
+        print(path)
+        return 0
+    return go_folder(place, path, KEYS.get(key, ""), home)
+
+
+def go_folder(place, path, where, home):
+    """Go to PATH in the current pane, or open a shell there in WHERE. With no
+    WHERE, the menu "Where?" asks."""
+    shell = panes.pane_runs(place.pane, "shell")
+    if not where:
+        rows = [row for row in places.FOLDERS if shell or row[0] != "here"]
+        where = places.choose(home, "folder", rows)
+        if not where:
+            return 0
+    if where == "here":
+        panes.run_in(place.pane, f"cd -- {shlex.quote(path)}")
+        return 0
+    place.where = where
+    panes.run_at(place, where, os.path.basename(path) or path, path)
     return 0
 
 

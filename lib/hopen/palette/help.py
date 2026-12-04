@@ -13,6 +13,7 @@ KEYS = '''  Herdr (Mac / Linux)
     Next or previous pane        Alt+Up, Alt+Down
     Split right, split down      {p} V, {p} -
     Zoom the pane                {p} Z
+    Quick open a folder          Cmd+Shift+O       / Ctrl+Shift+O, or {p} Shift+F
     Show or hide the terminal    Cmd+J             / Ctrl+Shift+J, or {p} T
     Close the pane               {p} X
     Leave, keep everything       {p} Q
