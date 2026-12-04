@@ -1,0 +1,417 @@
+"""hopen --view: the file, the git marks, the colors, the keys, the speed, and
+a run in a pseudo terminal."""
+import os
+import pty
+import re
+import select
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+import helpers
+from hopen import cells, mode, pager, syntax, viewer
+
+PLAIN = re.compile(r"\033\[[0-9;?]*[A-Za-z]")
+GIT = shutil.which("git")
+
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
+
+
+def git(folder, *args):
+    subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                    "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+
+def screen(v, rows=12, cols=60):
+    """A viewer with a fake terminal of ROWS x COLS, and no output."""
+    v.fd_out = os.open(os.devnull, os.O_WRONLY)
+    v.rows, v.cols, v.height = rows, cols, rows - 1
+    v.text_width = max(1, cols - v.number_width - 2)
+    return v
+
+
+def sample(folder, lines=10000):
+    """A Python file of LINES lines, from the modules of hopen."""
+    source = []
+    lib = os.path.join(helpers.ROOT, "lib", "hopen")
+    for name in sorted(os.listdir(lib)):
+        if name.endswith(".py"):
+            with open(os.path.join(lib, name), encoding="utf-8") as f:
+                source += f.read().split("\n")
+    return write(os.path.join(folder, "sample.py"), "\n".join((source * (lines // len(source) + 1))[:lines]) + "\n")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.home = os.path.join(self.dir, "home")
+        os.makedirs(self.home)
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def viewer(self, text, name="a.py", **options):
+        path = write(os.path.join(self.dir, name), text)
+        return screen(viewer.Viewer(path, self.home, **options))
+
+
+class FileTest(Base):
+    def test_tabs_line_ends_and_control_characters(self):
+        path = write(os.path.join(self.dir, "x.txt"), "a\tb\r\nc\033[31md\n")
+        lines, binary = viewer.read_lines(path)
+        self.assertEqual(lines, ["a   b", "c�[31md"], "a file cannot send its own terminal codes")
+        self.assertFalse(binary)
+
+    def test_a_binary_file(self):
+        path = os.path.join(self.dir, "x.bin")
+        with open(path, "wb") as f:
+            f.write(b"\x00\x01ab\n")
+        lines, binary = viewer.read_lines(path)
+        self.assertTrue(binary)
+        self.assertNotIn("\x00", "".join(lines))
+
+    def test_file_and_line(self):
+        path = write(os.path.join(self.dir, "a.py"), "x\n")
+        self.assertEqual(viewer.split_target(path + ":12"), (path, 12))
+        self.assertEqual(viewer.split_target(path), (path, 0))
+        odd = write(os.path.join(self.dir, "b:3"), "x\n")
+        self.assertEqual(viewer.split_target(odd), (odd, 0), "a name that ends with :N keeps its name")
+
+    def test_a_folder_or_a_missing_file_fails(self):
+        with mock.patch("sys.stderr"):
+            self.assertEqual(viewer.main([self.dir], self.home), 1)
+            self.assertEqual(viewer.main([os.path.join(self.dir, "none")], self.home), 1)
+            self.assertEqual(viewer.main([], self.home), 2)
+            self.assertEqual(viewer.main(["a", "--line", "x"], self.home), 2)
+
+    def test_with_no_terminal_it_prints_the_file(self):
+        path = write(os.path.join(self.dir, "a.py"), "def f():\n\treturn 1\n")
+        out = helpers.launch("--view", path, home=self.home)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout, "def f():\n    return 1\n")
+
+
+class DiffTest(unittest.TestCase):
+    def test_parse_diff(self):
+        out = ("@@ -0,0 +1,2 @@\n+a\n+b\n@@ -5 +7 @@\n-x\n+y\n@@ -9,2 +10,0 @@\n-gone\n-gone\n"
+               "@@ -1 +0,0 @@\n-top\n")
+        self.assertEqual(viewer.parse_diff(out), {1: "add", 2: "add", 7: "chg", 10: "del"})
+        self.assertEqual(viewer.parse_diff("@@ -1,1 +0,0 @@\n-a\n"), {1: "del"}, "a removal at the top")
+
+
+@unittest.skipUnless(GIT, "needs git")
+class GitTest(Base):
+    def test_marks_in_a_repository(self):
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo)
+        git(repo, "init", "-q")
+        path = write(os.path.join(repo, "a.py"), "one\ntwo\nthree\n")
+        self.assertEqual(viewer.git_marks(path)[0], "untracked")
+        git(repo, "add", "a.py")
+        git(repo, "commit", "-q", "-m", "first")
+        self.assertEqual(viewer.git_marks(path)[0], {})
+        write(path, "one\nTWO\nthree\nfour\n")
+        git(repo, "add", "a.py")
+        write(path, "zero\none\nTWO\nthree\nfour\n")
+        marks, git_dir = viewer.git_marks(path, "head")
+        self.assertEqual(marks, {1: "add", 3: "chg", 5: "add"})
+        self.assertTrue(os.path.isdir(git_dir))
+        self.assertEqual(viewer.git_marks(path, "unstaged")[0], {1: "add"}, "only the change that is not staged")
+
+    def test_a_repository_with_no_commit(self):
+        repo = os.path.join(self.dir, "new")
+        os.makedirs(repo)
+        git(repo, "init", "-q")
+        path = write(os.path.join(repo, "a.py"), "a\n")
+        git(repo, "add", "a.py")
+        self.assertEqual(viewer.git_marks(path)[0], {1: "add"})
+
+    def test_outside_a_repository(self):
+        path = write(os.path.join(self.dir, "a.py"), "a\n")
+        with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": self.dir}):
+            self.assertIsNone(viewer.git_marks(path)[0])
+
+    def test_the_viewer_shows_the_marks_and_jumps_to_them(self):
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo)
+        git(repo, "init", "-q")
+        path = write(os.path.join(repo, "a.py"), "".join(f"line {n}\n" for n in range(1, 101)))
+        git(repo, "add", "a.py")
+        git(repo, "commit", "-q", "-m", "first")
+        lines = [f"line {n}" for n in range(1, 101)]
+        lines[19] = "changed"
+        lines.insert(60, "added")
+        write(path, "\n".join(lines) + "\n")
+        v = screen(viewer.Viewer(path, self.home))
+        v.git_result = viewer.git_marks(path)
+        v.apply_marks()
+        self.assertEqual(v.starts, [20, 61])
+        self.assertIn(viewer.GLYPHS["chg"], v.row(19))
+        v.handle("]")
+        self.assertEqual((v.line, v.top), (20, 20 - 1 - viewer.MARGIN))
+        v.handle("]")
+        self.assertEqual(v.line, 61)
+        v.handle("]")
+        self.assertEqual(v.message, "No more changes below.")
+        v.handle("[")
+        self.assertEqual(v.line, 20)
+        self.assertIn("2 changes since the last commit", v.status())
+
+
+class ViewerTest(Base):
+    def test_colors_only_in_the_window(self):
+        v = self.viewer("def f(x):\n    return 'a'  # note\n")
+        row = v.row(0)
+        self.assertIn(v.codes["kw"] + "def", row)
+        self.assertEqual(PLAIN.sub("", row), " 1 def f(x):")
+        self.assertIn(v.codes["com"] + "# note", v.row(1))
+
+    def test_a_long_line_shows_a_mark_and_moves_sideways(self):
+        v = self.viewer("x = '" + "a" * 200 + "'\n")
+        self.assertTrue(PLAIN.sub("", v.row(0)).endswith("›"))
+        self.assertEqual(len(PLAIN.sub("", v.row(0))), 3 + v.text_width + 1)
+        v.handle("l")
+        self.assertEqual(v.left, viewer.HSTEP)
+        self.assertTrue(PLAIN.sub("", v.row(0)).startswith(" 1 aaa"))
+        v.handle("0")
+        self.assertEqual(v.left, 0)
+        v.handle("h")
+        self.assertEqual(v.left, 0)
+
+    def test_wide_characters_fit_the_window(self):
+        v = self.viewer("s = '" + "日本" * 40 + "'\n", name="a.txt")
+        text = PLAIN.sub("", v.row(0))[4:].rstrip("›")
+        self.assertLessEqual(cells.width_of(text), v.text_width)
+
+    def test_a_long_string_over_many_lines(self):
+        text = 'a = """\n' + "inside\n" * 3000 + '"""\nb = 1\n'
+        v = self.viewer(text)
+        v.handle("G")
+        last = v.row(len(v.lines) - 1)
+        self.assertIn(v.codes["num"] + "1", last, "the line after the string has its own colors")
+        self.assertIn(v.codes["str"] + "inside", v.row(1500))
+
+    def test_the_search_marks_the_matches(self):
+        v = self.viewer("".join(f"x{n} = {n}\n" for n in range(100)))
+        v.set_query("x5")
+        self.assertEqual(len(v.matches), 11)
+        self.assertIn(pager.MATCH, v.row(5))
+        v.next_match(1)
+        self.assertEqual(v.line, 6)
+        v.next_match(1)
+        self.assertEqual(v.line, 51)
+        v.handle("back")
+        self.assertEqual(v.top, 6 - 1 - viewer.MARGIN)
+        v.handle("forward")
+        self.assertEqual(v.top, 51 - 1 - viewer.MARGIN)
+        v.handle("esc")
+        self.assertNotIn(pager.MATCH, v.row(5))
+
+    def test_go_to_a_line_and_choose_one_with_the_mouse(self):
+        v = self.viewer("".join(f"{n}\n" for n in range(1, 201)))
+        with mock.patch.object(v, "ask", return_value="150"):
+            v.handle(":")
+        self.assertEqual((v.line, v.top), (150, 150 - 1 - viewer.MARGIN))
+        v.handle(("click", 3, 10))
+        self.assertEqual(v.line, v.top + 3)
+        self.assertIn("e: edit at this line", v.message)
+
+    def test_the_place_and_the_kind_of_changes_are_kept(self):
+        v = self.viewer("".join(f"{n}\n" for n in range(1, 201)))
+        v.handle("G")
+        v.handle("c")
+        v.keep_place()
+        again = screen(viewer.Viewer(v.path, self.home))
+        again.go_start()
+        self.assertEqual(again.top, v.bottom())
+        self.assertEqual(again.changes, "unstaged")
+        at_line = screen(viewer.Viewer(v.path, self.home, line=10))
+        at_line.go_start()
+        self.assertEqual((at_line.line, at_line.top), (10, 10 - 1 - viewer.MARGIN))
+
+    def test_e_opens_the_editor_at_the_line(self):
+        v = self.viewer("".join(f"{n}\n" for n in range(1, 201)), line=42)
+        v.go_start()
+        with mock.patch.object(v, "leave"), mock.patch.object(viewer.core, "exec_program") as run, \
+                mock.patch.dict(os.environ, {"EDITOR": "nvim"}):
+            v.handle("e")
+        self.assertEqual(run.call_args[0][0][:3], ["sh", "-c", 'nvim +42 -- "$1"'])
+        self.assertEqual(run.call_args[0][0][-1], v.path)
+
+    def test_the_file_loads_again_when_it_changes(self):
+        v = self.viewer("a\n")
+        v.start_git = v.start_bat = lambda: None
+        write(v.path, "a\nb\nc\n")
+        os.utime(v.path, ns=(time.time_ns(), time.time_ns() + 10 ** 9))
+        v.checked = 0
+        self.assertTrue(v.idle())
+        self.assertEqual(v.lines, ["a", "b", "c"])
+
+    def test_bat_colors_a_file_with_no_table(self):
+        stub = os.path.join(self.dir, "bin")
+        os.makedirs(stub)
+        write(os.path.join(stub, "bat"), "#!/bin/sh\nprintf '\\033[38;2;1;2;3mkey\\033[0m = 1\\nother\\n'\n")
+        os.chmod(os.path.join(stub, "bat"), 0o755)
+        with mock.patch.dict(os.environ, {"PATH": stub + os.pathsep + os.environ.get("PATH", "")}):
+            spans = viewer.bat_spans("x", "Dracula", ["key = 1", "different"])
+        self.assertEqual(spans, [[(0, 3, "\033[38;2;1;2;3m")], []], "a line that does not match gets no colors")
+
+    def test_the_status_line(self):
+        v = self.viewer("a\n" * 100)
+        screen(v, 12, 400)
+        self.assertIn("1/100", PLAIN.sub("", v.status()))
+        v.handle("?")
+        self.assertIn("e: edit at the line", v.status())
+
+
+class SpeedTest(Base):
+    """The first screen and the frames of a file of 10,000 lines. The limits
+    are the goals of issue 440: tools/bench-viewer.py prints the numbers."""
+
+    def best(self, fn, runs=5):
+        times = []
+        for _ in range(runs):
+            start = time.perf_counter()
+            fn()
+            times.append(time.perf_counter() - start)
+        return min(times) * 1000
+
+    def test_the_first_screen_is_under_30_ms(self):
+        path = sample(self.dir)
+        took = self.best(lambda: screen(viewer.Viewer(path, self.home), 50, 120).draw())
+        self.assertLess(took, 30, f"{took:.1f} ms")
+
+    def test_a_scroll_frame_is_under_1_ms(self):
+        v = screen(viewer.Viewer(sample(self.dir), self.home), 50, 120)
+        v.draw()
+        start, frames = time.perf_counter(), 0
+        for top in range(0, v.bottom(), 3):
+            v.top = top
+            v.draw()
+            frames += 1
+        took = (time.perf_counter() - start) * 1000 / frames
+        self.assertLess(took, 1, f"{took:.3f} ms for each frame")
+
+    def test_the_end_of_the_file_is_under_30_ms(self):
+        path = sample(self.dir)
+
+        def jump():
+            v = screen(viewer.Viewer(path, self.home), 50, 120)
+            v.handle("G")
+            v.draw()
+        took = self.best(jump)
+        self.assertLess(took, 30, f"{took:.1f} ms")
+
+    def test_the_viewer_loads_only_its_modules(self):
+        path = write(os.path.join(self.dir, "a.py"), "x = 1\n")
+        out = subprocess.run([sys.executable, "-I", "-B", "-X", "importtime", str(helpers.MAIN), "hopen", "dev",
+                              str(helpers.BIN), "--view", path], capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        loaded = {line.split("|")[-1].strip() for line in out.stderr.splitlines() if "|" in line}
+        # Some systems load more modules at each start of Python, for example
+        # Ubuntu loads threading for apport. Those do not count.
+        bare = subprocess.run([sys.executable, "-I", "-B", "-X", "importtime", "-c", "pass"], capture_output=True,
+                              text=True)
+        loaded -= {line.split("|")[-1].strip() for line in bare.stderr.splitlines() if "|" in line}
+        for heavy in ("hopen.markdown", "hopen.reader", "hopen.images", "hopen.palette", "hopen.main",
+                      "hopen.cli", "subprocess", "threading"):
+            self.assertNotIn(heavy, loaded)
+
+
+class SyntaxTest(unittest.TestCase):
+    def test_each_language_compiles_and_has_a_style_for_each_span(self):
+        styles = set(mode.SYNTAX)
+        for name in syntax.LANGUAGES:
+            lexer = syntax.lexer(name)
+            spans, _ = lexer.line('x = "a" + 12 # c // c -- c /* c */ <a b="c"> @d $e [f]', None)
+            self.assertTrue(all(style in styles for _, _, style in spans), name)
+
+    def test_the_scan_of_states_agrees_with_the_colors(self):
+        lib = os.path.join(helpers.ROOT, "lib", "hopen")
+        for name in sorted(os.listdir(lib)):
+            if not name.endswith(".py"):
+                continue
+            with open(os.path.join(lib, name), encoding="utf-8") as f:
+                lines = f.read().split("\n")
+            lexer = syntax.lexer("python")
+            colored = scanned = None
+            for n, line in enumerate(lines):
+                _, colored = lexer.line(line, colored)
+                scanned = lexer.state_after(line, scanned)
+                self.assertEqual(colored, scanned, f"{name}:{n + 1}")
+
+    def test_languages_by_name(self):
+        for path, first, lang in (("a.py", "", "python"), ("x/Dockerfile", "", "dockerfile"),
+                                  ("Makefile", "", "make"), ("a.tsx", "", "js"), ("run", "#!/usr/bin/env bash", "shell"),
+                                  ("run", "#!/usr/bin/python3.12", "python"), (".zshrc", "", "shell"),
+                                  ("a.unknown", "", None), ("a.go", "", "go"), ("a.SQL", "", "sql")):
+            self.assertEqual(syntax.language_of(path, first), lang, path)
+
+    def test_some_tokens(self):
+        def styled(lang, text):
+            spans, _ = syntax.lexer(lang).line(text, None)
+            return [(text[s:e], style) for s, e, style in spans]
+        self.assertEqual(styled("go", "func main() { return nil }"),
+                         [("func", "kw"), ("main", "fn"), ("return", "kw"), ("nil", "kw")])
+        self.assertEqual(styled("sql", "select * FROM t -- c"), [("select", "kw"), ("FROM", "kw"), ("-- c", "com")])
+        self.assertEqual(styled("json", '"a": [1, true]'), [('"a"', "fn"), ("1", "num"), ("true", "kw")])
+        self.assertEqual(styled("shell", 'echo "$HOME" $x'), [('"$HOME"', "str"), ("$x", "var")])
+        self.assertEqual(styled("diff", "+new"), [("+new", "add")])
+        self.assertEqual(styled("html", '<a href="x">'), [("<a", "kw"), ("href", "fn"), ('"x"', "str"), (">", "kw")])
+
+
+class PseudoTerminalTest(Base):
+    def test_a_run_in_a_terminal(self):
+        path = write(os.path.join(self.dir, "a.py"), "".join(f"value_{n} = {n}\n" for n in range(1, 301)))
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.environ["HOME"] = self.home
+            for key in [k for k in os.environ if k.startswith("HERDR_")]:
+                del os.environ[key]
+            os.execv(str(helpers.BIN), [str(helpers.BIN), "--view", path])
+        import fcntl
+        import termios
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 80, 0, 0))
+        out, steps, start = b"", [b"G", b"/value_150\r", b"q"], time.time()
+        try:
+            while time.time() - start < 10:
+                if select.select([fd], [], [], 0.1)[0]:
+                    try:
+                        chunk = os.read(fd, 65536)
+                    except OSError:
+                        chunk = b""
+                    if not chunk:
+                        os.waitpid(pid, 0)
+                        pid = 0
+                        break
+                    out += chunk
+                elif steps and b"\033[?2026l" in out:
+                    os.write(fd, steps.pop(0))
+                if not steps and os.waitpid(pid, os.WNOHANG)[0]:
+                    pid = 0
+                    break
+        finally:
+            if pid:
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+            os.close(fd)
+        text = out.decode(errors="replace")
+        self.assertEqual(pid, 0, "q quits")
+        self.assertIn("value_300", text, "G goes to the end")
+        self.assertIn("1 found for /value_150", PLAIN.sub("", text))
+        self.assertTrue(text.rstrip().endswith("\033[?1049l"), "the viewer gives the screen back")
+        with open(os.path.join(self.home, ".cache", "herdspace", "viewer", "settings.json"), encoding="utf-8") as f:
+            self.assertIn(os.path.abspath(path), f.read(), "the viewer keeps the place")
+
+
+if __name__ == "__main__":
+    unittest.main()

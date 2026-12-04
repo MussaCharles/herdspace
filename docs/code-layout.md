@@ -22,7 +22,7 @@ The setup installs the modules before the command, so that a new command never r
 
 ## hopen
 
-`hopen` is Python, with only the standard library. `bin/hopen` finds `lib/hopen/`, picks Python 3.11 or later, and runs `python3 -I -B lib/hopen/__main__.py hopen TAG PATH ARGS`: the release tag, the path of `bin/hopen`, and the arguments of the person. `-I` keeps out the environment and the current folder, and `-B` writes no `__pycache__` folder next to the installed files.
+`hopen` is Python, with only the standard library. `bin/hopen` finds `lib/hopen/` and the first `python3` on the `PATH`, and runs `python3 -I -X pycache_prefix=~/.cache/herdspace/pycache/TAG lib/hopen/__main__.py hopen TAG PATH ARGS`: the release tag, the path of `bin/hopen`, and the arguments of the person. `-I` keeps out the environment and the current folder. Python keeps the compiled modules in the cache folder of the release, not in a `__pycache__` folder next to the installed files, and the first start of a new release removes the folders of the old releases. When `python3` is older than 3.11, `__main__.py` starts a `python3.N` of 3.11 or later in its place. `hopen --view` loads only the modules of the viewer, before the rest of hopen, so that it starts fast.
 
 | File | What it does |
 |------|--------------|
@@ -44,6 +44,8 @@ The setup installs the modules before the command, so that a new command never r
 | `lib/hopen/places.py` | The menu "Where?": where a live program of the palette, or a folder of quick open for folders, opens. It keeps the last place of each in `~/.cache/herdspace/palette-places`. |
 | `lib/hopen/markdown.py` | Renders Markdown as lines of terminal text for `hopen --read`: headings, lists, tables, code, quotes, links, simple HTML, and the places of the images. |
 | `lib/hopen/reader.py` | `hopen --read`: the reader, with the contents on the left, the search, and the keys. It loads the file again when the file changes. |
+| `lib/hopen/viewer.py` | `hopen --view`: the code viewer, with syntax colors, line numbers, the git changes of the file in a background thread, the search, and the keys. It colors only the lines on the screen. |
+| `lib/hopen/syntax.py` | The tokenizer of the code viewer: a table for each language, and a scan of the state of block comments and long strings. |
 | `lib/hopen/pager.py` | The pager that the reader and the code viewer share: the keys and the mouse, the smooth wheel scroll, the search, the question on the status line, the status line, and the saved settings. |
 | `lib/hopen/cells.py` | Terminal text: the color codes, the control characters of a file, and the width of text in cells. It imports nothing of hopen. |
 | `lib/hopen/images.py` | The images of `hopen --read`, with the Kitty graphics protocol and Unicode placeholders: each image goes to the terminal once. A thread prepares the images ahead of the scroll, and draws Mermaid diagrams. |

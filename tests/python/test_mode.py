@@ -70,6 +70,25 @@ class ModeTest(unittest.TestCase):
             self.assertEqual(set(p["groups"]), groups, name)
             self.assertEqual(set(p) - {"groups"}, set(mode.PALETTES["dark"]) - {"groups"}, name)
 
+    def test_the_syntax_colors_of_the_viewer_can_be_read(self):
+        """The viewer colors code with colors of the palettes: each one passes
+        the contrast of its mode, as the tests above check, and no style
+        except plain text has the color of the text."""
+        for name, p in mode.PALETTES.items():
+            colors = mode.syntax_colors(name)
+            self.assertEqual(set(colors), set(mode.SYNTAX), name)
+            for style, key in mode.SYNTAX.items():
+                self.assertIn(key, text_colors(p), f"{name} {style}: {key} is a text color of the palette")
+                self.assertTrue(colors[style], f"{name} {style} has a color")
+                self.assertNotEqual(colors[style], p["fg"], f"{name} {style} differs from the text")
+            for background in {"dark": DARK_BACKGROUNDS[2:3], "light": LIGHT_BACKGROUNDS,
+                               "auto": DARK_BACKGROUNDS + LIGHT_BACKGROUNDS}[name]:
+                for style, color in colors.items():
+                    least = 3.5 if mode.SYNTAX[style] == "dim" and name == "light" else 3.0
+                    self.assertGreaterEqual(contrast(color, background), least, f"{name} {style} on {background}")
+            self.assertEqual(len({colors["kw"], colors["str"], colors["com"], colors["fn"], colors["type"]}), 5,
+                             f"{name}: the main styles differ from each other")
+
     def test_the_mode_comes_from_the_herdr_configuration(self):
         self.assertEqual(mode.current(self.home), "dark", "no configuration")
         self.config('[theme]\nname = "dracula"\nauto_switch = false\n')

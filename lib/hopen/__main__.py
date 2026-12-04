@@ -3,10 +3,38 @@
 It loads the package from the folder of this file by its path, with no change
 to sys.path, so that no other folder and no other package named hopen can
 take its place.
+
+bin/hopen starts the first python3 that it finds. When that Python is older
+than 3.11, this file starts a python3.N of 3.11 or later in its place, if
+there is one. "hopen --view" loads only the modules of the viewer, so that
+the viewer starts fast.
 """
 import importlib.util
 import os
 import sys
+
+NEWER = ("python3.14", "python3.13", "python3.12", "python3.11")
+
+
+def newer_python():
+    """The path of a Python 3.11 or later, or None."""
+    for name in NEWER:
+        for folder in os.environ.get("PATH", "").split(os.pathsep):
+            path = os.path.join(folder or ".", name)
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    return None
+
+
+if sys.version_info < (3, 11) and not os.environ.get("HOPEN_OLD_PYTHON"):
+    newer = newer_python()
+    if newer:
+        os.environ["HOPEN_OLD_PYTHON"] = "1"  # Start the newer Python only once.
+        flags = ["-I"] + (["-B"] if sys.dont_write_bytecode else [])
+        if getattr(sys, "pycache_prefix", None):
+            flags += ["-X", f"pycache_prefix={sys.pycache_prefix}"]
+        os.execv(newer, [newer, *flags, os.path.abspath(__file__), *sys.argv[1:]])
+os.environ.pop("HOPEN_OLD_PYTHON", None)
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 spec = importlib.util.spec_from_file_location(
@@ -14,6 +42,10 @@ spec = importlib.util.spec_from_file_location(
 package = importlib.util.module_from_spec(spec)
 sys.modules["hopen"] = package
 spec.loader.exec_module(package)
+
+if sys.argv[1:2] == ["hopen"] and sys.argv[4:5] == ["--view"]:
+    from hopen import viewer  # noqa: E402
+    sys.exit(viewer.main(sys.argv[5:]))
 
 from hopen import cli  # noqa: E402
 

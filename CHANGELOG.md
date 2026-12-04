@@ -4,7 +4,13 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `hopen --view FILE` shows a file of code with syntax colors, line numbers, and the git changes of the file: marks for added, changed, and removed lines, `]` and `[` to go to the next and the previous change, and `c` to show the changes since the last commit or only the changes that are not staged. It never changes the file, and `e` opens the editor at the chosen line. It opens a file of 10,000 lines in about 30 ms, with the start of Python, and draws each frame of a scroll in well under a millisecond. When the file or the git index changes, it shows the new text and marks. `FILE:N` or `--line N` opens it at a line, and `--search TEXT` marks the matches. It knows about 25 languages, and uses the colors of `bat` for others. See [View a file of code](docs/files.md#view-a-file-of-code).
+
 ### Changed
+
+- Each `hopen` command starts faster. Python keeps the compiled modules of hopen in `~/.cache/herdspace/pycache` and does not compile them again at each start, and `bin/hopen` no longer starts Python once only to ask its version. The installed folder still gets no `__pycache__` folder.
 
 - The palette actions that opened a new tab now ask where they open: a new pane on the right, on the left, below, or above the current pane, or a new tab. These are "Files: Open this folder in the editor", "Files: Read a Markdown file, rendered" (also in the popup), "Git: Open lazygit in a new pane or tab", "Agents: Start an agent", and the herdspace actions `update` and `keys`. The place of the last time comes first, so a person who works in panes chooses once and then presses Enter.
 - `Alt+V` and `Alt+S` open a file, a folder, or a program on the left or above, next to `Ctrl+V` (right), `Ctrl+S` (below), and `Ctrl+T` (tab). They work in the palette, quick open, quick open for folders, and the search.

@@ -44,36 +44,44 @@ HOPEN_VERSION="dev"
 # finds that folder, picks Python 3.11 or later, and starts it. The setup
 # installs the modules to ~/.local/lib/hopen, next to ~/.local/bin/hopen.
 
-# hopen_lib prints the folder of the modules of hopen, also when hopen is a
-# symbolic link.
+# hopen_lib sets HOPEN_LIB to the folder of the modules of hopen, also when
+# hopen is a symbolic link. It starts no subshell when hopen is not a link,
+# so that hopen starts fast.
 hopen_lib() {
-  local self="${BASH_SOURCE[0]}" dir
+  local self="${BASH_SOURCE[0]}" link
   while [ -L "$self" ]; do
-    dir="$(cd "$(dirname "$self")" && pwd -P)"
-    self="$(readlink "$self")"
-    case "$self" in /*) ;; *) self="${dir}/${self}" ;; esac
+    link="$(readlink "$self")"
+    case "$link" in /*) self="$link" ;; *) self="$(dirname "$self")/${link}" ;; esac
   done
-  dir="$(cd "$(dirname "$self")" && pwd -P)"
-  printf '%s/../lib/hopen' "$dir"
+  case "$self" in */*) ;; *) self="./${self}" ;; esac
+  HOPEN_LIB="${self%/*}/../lib/hopen"
 }
 
-# hopen_python prints Python 3.11 or later, which has tomllib for
-# herdspace.toml. Some systems have an older python3 and a newer python3.N
-# beside it, for example Ubuntu 22.04. With no Python 3.11, it prints python3,
-# which still reads a VS Code workspace file.
+# hopen_python sets HOPEN_PY to the first Python of the list that is
+# installed. It does not start Python to ask its version, because that costs
+# a start of Python for each run of hopen. __main__.py starts a python3.N of
+# 3.11 or later in its place when python3 is older, for example on Ubuntu
+# 22.04: 3.11 has tomllib for herdspace.toml. With no Python 3.11, python3
+# goes on, and it still reads a VS Code workspace file.
 hopen_python() {
   local py
+  HOPEN_PY=python3
   for py in python3 python3.14 python3.13 python3.12 python3.11; do
-    command -v "$py" >/dev/null 2>&1 || continue
-    "$py" -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null && { printf '%s' "$py"; return 0; }
+    command -v "$py" >/dev/null 2>&1 && { HOPEN_PY="$py"; return 0; }
   done
-  printf 'python3'
 }
 
-HOPEN_LIB="$(hopen_lib)"
+hopen_lib
 [ -f "${HOPEN_LIB}/__main__.py" ] || { printf '  [err]  hopen cannot find its modules in %s. Run: herdspace update\n' "$HOPEN_LIB" >&2; exit 1; }
-HOPEN_PY="$(hopen_python)"
+hopen_python
 command -v "$HOPEN_PY" >/dev/null 2>&1 || { printf '  [err]  hopen needs Python 3.11 or later. The server setup installs it.\n' >&2; exit 1; }
-# -I keeps out the environment and the current folder, and -B writes no
-# __pycache__ folder next to the installed files.
-exec "$HOPEN_PY" -I -B "${HOPEN_LIB}/__main__.py" hopen "$HOPEN_VERSION" "$0" "$@"
+# Python keeps the compiled modules in a cache folder for each version of
+# hopen, not in a __pycache__ folder next to the installed files, which the
+# uninstall could not remove. A start with the cache is about twice as fast.
+# The first start of a new version removes the folders of the old versions.
+HOPEN_CACHE="${HOME:-/nonexistent}/.cache/herdspace/pycache"
+if [ ! -d "${HOPEN_CACHE}/${HOPEN_VERSION}" ] && [ -d "$HOPEN_CACHE" ]; then
+  find "$HOPEN_CACHE" -mindepth 1 -maxdepth 1 ! -name "$HOPEN_VERSION" -exec rm -rf {} + 2>/dev/null || true
+fi
+# -I keeps out the environment and the current folder.
+exec "$HOPEN_PY" -I -X "pycache_prefix=${HOPEN_CACHE}/${HOPEN_VERSION}" "${HOPEN_LIB}/__main__.py" hopen "$HOPEN_VERSION" "$0" "$@"

@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-from . import completion, convert, core, lists, mode, palette, panes, ports, prefix, quickopen, reader, search, sessions, tasks, templates, terminal, ui
+from . import completion, convert, core, lists, mode, palette, panes, ports, prefix, quickopen, reader, search, sessions, tasks, templates, terminal, ui, viewer
 
 USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] [--trust]
        hopen            (in a terminal: choose a list from a menu)
@@ -31,6 +31,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --ports
        hopen --terminal
        hopen --read FILE [--line N] [--search TEXT] [--no-images]
+       hopen --view FILE[:LINE] [--line N] [--search TEXT]
        hopen --palette
        hopen --version"""
 
@@ -45,7 +46,7 @@ class Options:
     def __init__(self):
         self.session = self.list_file = self.template = self.apply = self.shell = self.complete = ""
         self.action, self.attach, self.trust, self.print_only = "one", True, False, False
-        self.task = self.grep = self.read = self.read_line = self.read_search = ""
+        self.task = self.grep = self.read = self.read_line = self.read_search = self.view = ""
         self.images = "auto"
         self.search_in = []
 
@@ -96,6 +97,10 @@ def parse(argv, version):
             if not args:
                 usage_error()
             o.action, o.read = "read", args.pop(0)
+        elif arg == "--view":
+            if not args:
+                usage_error()
+            o.action, o.view = "view", args.pop(0)
         elif arg in ("--line", "--search"):
             if not args:
                 usage_error()
@@ -247,6 +252,8 @@ def main(version, self_path, argv):
         return terminal.toggle(home, panes.Place.active(), here())
     if action == "read":
         return reader.read(o.read, home, o.images, o.read_line, o.read_search)
+    if action == "view":
+        return viewer.view(o.view, home, int(o.read_line or 0), o.read_search)
     if action == "palette":
         return palette.palette(self_path, home, o.print_only)
     if action == "find":
