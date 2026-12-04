@@ -372,10 +372,11 @@ edit_tab="$(herdr tab list --workspace "$pal_ws" | hjson 'result.tabs[label=edit
 herdr pane list | hjson "result.panes[tab_id=$pal_tab][pane_id!=$pal_pane].pane_id" --last | while read -r p; do [ -z "$p" ] || herdr pane close "$p" >/dev/null 2>&1; done
 grep -qx edit "${XDG_CACHE_HOME:-$HOME/.cache}/herdspace/palette-recent" && pass 'the recent list keeps the action without the place' || fail 'the recent list keeps the action without the place'
 # Read a Markdown file: the menu lists the .md files, and the file opens in a
-# new tab with its name.
+# new tab with its name. The word "tab" chooses the place, so the menu
+# "Where?" does not ask.
 printf '# Notes\n' >"$work/hb-pal/NOTES.md"
 contains "$(cd "$work/hb-pal" && HERDR_ACTIVE_PANE_ID="$pal_pane" hopen --palette --print)" 'Files: Read a Markdown file, rendered' 'the palette offers to read a Markdown file'
-in_pal 'read-md\r1\r' >/dev/null
+in_pal 'read-md tab\r1\r' >/dev/null
 for _ in $(seq 1 20); do case "$(tabs_in "$pal_ws")" in *NOTES.md*) break ;; esac; sleep 0.25; done
 contains "$(tabs_in "$pal_ws")" 'NOTES.md' 'read-md opens the Markdown file in a new tab'
 # The tab runs the reader of hopen: the heading, rendered, and the status line.
