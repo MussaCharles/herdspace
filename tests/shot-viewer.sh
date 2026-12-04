@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# shot-viewer.sh takes screenshots of hopen --view in real Ghostty, in a Herdr
+# pane on a throwaway server, with a sample git repository: the syntax colors
+# and the marks of the changes, a search, the next change with ], and the light
+# mode. The files go to tests/.work/shots, and their names start with viewer.
+# Usage: tests/shot-viewer.sh
+OPEN_CMD=/home/tester/repo/tests/open-shell.sh
+# shellcheck source=tests/lib-pair.sh
+source "$(dirname "$0")/lib-pair.sh"
+mkdir -p tests/.work/shots
+pair_setup
+# A sample repository: a module of hopen, committed, and then changed: a
+# changed line, added lines, and removed lines, near each other.
+# shellcheck disable=SC2016 # The script runs in the server container.
+srv_user bash -c '
+  set -e
+  mkdir -p ~/sample && cd ~/sample && git init -q
+  cp ~/repo/lib/hopen/pager.py app.py
+  git add app.py && git -c user.name=demo -c user.email=demo@example.invalid commit -qm first
+  python3 - <<PY
+lines = open("app.py").read().split("\n")
+lines[252] = lines[252].replace("start + lines", "start + lines * 2")
+lines[266:266] = ["        # A short glide still moves one row each frame.", "        steps = max(1, abs(left) // 2)"]
+del lines[282:285]
+open("app.py", "w").write("\n".join(lines))
+PY
+  printf "def hello(name):\n    return f\"Hello, {name}!\"\n" > new.py'
+open_ghostty
+WAIT=6 type_text 'herdr'
+WAIT=4 type_text 'cd ~/sample && hopen --view app.py:248'
+shot viewer-dark
+WAIT=2 key bracketright
+WAIT=2 key bracketright
+shot viewer-next-change
+WAIT=1 key slash
+TYPE_DELAY=60 WAIT=3 type_text 'glide'
+shot viewer-search
+WAIT=2 key q
+WAIT=3 type_text 'hopen --view new.py'
+shot viewer-untracked
+WAIT=2 key q
+WAIT=4 type_text 'herdspace mode light'
+WAIT=4 type_text 'clear; hopen --view app.py:248'
+shot viewer-light
+WAIT=2 key q
+echo "RESULT exit=${status:-0}"
+exit "${status:-0}"
