@@ -16,7 +16,7 @@ def items(ctx):
     if not ctx.pane and fzf:
         ctx.add("find", "Files", "Find a file, and open it", "ff")
     if ctx.pane and fzf:
-        ctx.add("quick", "Files", "Quick open: a file in the editor of this tab", f"Cmd+P, {prefix.now(ctx.home)} F")
+        ctx.add("quick", "Files", "Quick open: a file in the editor or the viewer", f"Cmd+P, {prefix.now(ctx.home)} F")
         ctx.add("quick-folder", "Files", "Go to a folder of the project, or open a shell there",
                 f"Cmd+Shift+O, {prefix.now(ctx.home)} Shift+F")
     if shutil.which("rg"):
@@ -25,6 +25,7 @@ def items(ctx):
     if shutil.which("nvim") or os.environ.get("EDITOR"):
         ctx.add("edit", "Files", "Open this folder in the editor", "nvim .")
         ctx.add("read-md", "Files", "Read a Markdown file, rendered", "hopen --read FILE.md")
+    ctx.add("view", "Files", "View a file of code, with its git changes", "hopen --view FILE")
 
 
 def stop(status):
@@ -109,6 +110,25 @@ def read_md(ctx, action):
                       f"{shlex.quote(ctx.self_path)} --read {shlex.quote(pick)}", popup=True)
 
 
+def view(ctx, action):
+    """Choose a file of the folder, and show it in the code viewer."""
+    out = core.run(search.files_command([]), cwd=ctx.dir, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                   text=True, errors="surrogateescape").stdout
+    names = sorted((quickopen.file_line(line) for line in out.split("\n") if line), key=core.collate)
+    if not names:
+        then_wait(lambda: print(f"  No file in {ctx.dir}."))
+        stop(0)
+    try:
+        pick = ui.choose("File to view", "\n".join(f"{name}\t{name}" for name in names))
+    except ui.NoItem as error:
+        print(f"  [err]  {error}", file=sys.stderr)
+        stop(1)
+    if not pick:
+        stop(0)
+    return open_place(ctx, "view", os.path.basename(pick), ctx.dir,
+                      f"{shlex.quote(ctx.self_path)} --view {shlex.quote(pick)}", popup=True)
+
+
 ACTIONS = {
     "find": find,
     "quick": quick,
@@ -117,4 +137,5 @@ ACTIONS = {
     "grep": grep,
     "edit": edit,
     "read-md": read_md,
+    "view": view,
 }

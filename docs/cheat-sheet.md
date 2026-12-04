@@ -10,7 +10,7 @@ Scope: the commands and keys for daily use of Herdr, with the tools around it. T
 |------|------|
 | Move between workspaces, tabs, and panes, and move in the lists | [Move around](navigation.md) |
 | Split, swap, resize, and zoom panes, and use templates | [Panes and layout](layout.md) |
-| Open, find, and read files, Neovim, and Markdown | [Files and the editor](files.md) |
+| Open, find, read, and view files, Neovim, Markdown, and code | [Files and the editor](files.md) |
 | lazygit and worktrees | [Git and worktrees](git.md) |
 | Start, leave, stop, and delete sessions | [Sessions](sessions.md) |
 | Agents in panes | [Agents](agents.md) |
@@ -111,7 +111,8 @@ These keys work only inside Herdr. In a plain Ghostty window, the `Cmd` keys and
 | Open lazygit over the pane | `Cmd+Shift+G` | `Ctrl+Shift+G` |
 | Show or hide the terminal below the editor (`hopen --terminal`) | `Cmd+J` | `Ctrl+Shift+J`, or `Alt+Space`, then `T` |
 | Open the command palette (`hopen --palette`): every action, in groups | `Cmd+Shift+P` | `Ctrl+Shift+P` |
-| Quick open a file of the project in the editor of the tab (`hopen --quick-open`) | `Cmd+P` | `Alt+Space`, then `F` |
+| Quick open a file of the project: in the Neovim of the tab, or else in the code viewer (`hopen --quick-open`). `Ctrl+E` opens the editor. | `Cmd+P` | `Alt+Space`, then `F` |
+| View a file of code with its git changes (`hopen --view FILE`): the palette action "Files: View a file of code" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 | Go to a folder of the project, or open a shell there (`hopen --quick-folder`) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
 | Search the files that `.gitignore` names, in the folders that you choose: the palette action "Files: Choose folders" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 

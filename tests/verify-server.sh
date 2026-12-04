@@ -387,10 +387,12 @@ notes_screen="$(herdr pane read "$notes_pane" 2>/dev/null)"
 contains "$notes_screen" 'Notes' 'the reader shows the Markdown file'
 lacks "$notes_screen" '# Notes' 'the reader renders the heading'
 contains "$notes_screen" 'q: quit' 'the reader shows its keys'
-# Quick open, like Cmd+P in VS Code. From a shell at its prompt, the file opens
-# in that pane, and Ctrl+Q gives the shell back. From a busy pane, Neovim opens
-# in a split with the focus, the next file opens in the same Neovim, and Ctrl+Q
-# closes the files and then the split.
+# Quick open, like Cmd+P in VS Code. A file of code opens in the code viewer
+# of hopen: from a shell at its prompt in that pane, and q gives the shell
+# back. With HOPEN_CODE=editor, as with Ctrl+E, the file opens in Neovim: from
+# a shell at its prompt in that pane, and Ctrl+Q gives the shell back. From a
+# busy pane, Neovim opens in a split with the focus, the next file opens in the
+# same Neovim, and Ctrl+Q closes the files and then the split.
 printf 'second\n' >"$work/hb-pal/second.txt"
 printf 'notes\n' >"$work/hb-pal/notes.txt"
 qo_json="$(herdr tab create --workspace "$pal_ws" --cwd "$work/hb-pal" --label qo --focus)"
@@ -398,7 +400,9 @@ qo_tab="$(printf '%s' "$qo_json" | hjson result.tab.tab_id)"
 qo_pane="$(printf '%s' "$qo_json" | hjson result.root_pane.pane_id)"
 # quick FILE PANE runs quick open from PANE, and chooses FILE. pty_run.py ends
 # when hopen ends, so the limit of 20 seconds costs nothing on a fast machine.
-quick() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 20 '' env TERM=xterm-256color FZF_DEFAULT_OPTS="--query $1 --select-1" HERDR_ACTIVE_PANE_ID="$2" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --quick-open >/dev/null 2>&1); }
+# quick_view does the same with the code viewer, the default.
+quick() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 20 '' env TERM=xterm-256color HOPEN_CODE=editor FZF_DEFAULT_OPTS="--query $1 --select-1" HERDR_ACTIVE_PANE_ID="$2" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --quick-open >/dev/null 2>&1); }
+quick_view() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 20 '' env -u HOPEN_CODE TERM=xterm-256color FZF_DEFAULT_OPTS="--query $1 --select-1" HERDR_ACTIVE_PANE_ID="$2" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --quick-open >/dev/null 2>&1); }
 focused_in() { herdr pane layout --pane "$1" | hjson result.layout.focused_pane_id; }
 fg_of() { herdr pane process-info --pane "$1" 2>/dev/null | hjson 'result.process_info.foreground_processes[].name' --join ' '; }
 # shows PANE TEXT waits at most 30 seconds until PANE shows TEXT. A slow
@@ -417,6 +421,14 @@ quit_editor() {
     sleep 0.25
   done
 }
+sleep 1
+quick_view notes.txt "$qo_pane"
+shows "$qo_pane" 'q: quit' && pass 'from a shell, quick open shows a file of code in the viewer, in that pane' || { fail 'from a shell, quick open shows a file of code in the viewer, in that pane'; herdr pane read "$qo_pane" 2>/dev/null | tail -8 | sed 's/^/  screen: /'; }
+contains "$(herdr pane read "$qo_pane" 2>/dev/null)" '1 notes' 'the viewer shows the line numbers and the text'
+[ "$(panes_in "$qo_tab")" = 1 ] && pass 'from a shell, the viewer makes no split' || fail "from a shell, the viewer makes no split: $(panes_in "$qo_tab") panes"
+herdr pane send-text "$qo_pane" q >/dev/null
+for _ in $(seq 1 40); do case " $(fg_of "$qo_pane") " in *" zsh "* | *" bash "* | *" sh "*) break ;; esac; sleep 0.25; done
+case " $(fg_of "$qo_pane") " in *" zsh "* | *" bash "* | *" sh "*) pass 'q in the viewer gives the shell back' ;; *) fail "q in the viewer gives the shell back: $(fg_of "$qo_pane")" ;; esac
 sleep 1
 quick notes.txt "$qo_pane"
 shows "$qo_pane" notes.txt && pass 'from a shell, quick open opens the file in that pane' || fail 'from a shell, quick open opens the file in that pane'
@@ -460,9 +472,19 @@ case " $(fg_of "$qo_reader") " in *nvim*) fail 'a Markdown file does not open in
 herdr pane send-text "$qo_reader" q >/dev/null
 for _ in $(seq 1 40); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 1 ] && pass 'q in the reader closes its split' || fail "q in the reader closes its split: $(panes_in "$qo_tab") panes"
+# A file of code opens in the code viewer: from the busy pane, in a split on
+# the right. q quits the viewer and closes the split.
+quick_view notes.txt "$qo_pane"
+for _ in $(seq 1 120); do [ "$(panes_in "$qo_tab")" = 2 ] && [ "$(focused_in "$qo_pane")" != "$qo_pane" ] && break; sleep 0.25; done
+qo_viewer="$(focused_in "$qo_pane")"
+shows "$qo_viewer" 'q: quit' && pass 'quick open shows a file of code in the viewer, in a split' || fail "quick open shows a file of code in the viewer, in a split: $(fg_of "$qo_viewer")"
+case " $(fg_of "$qo_viewer") " in *nvim*) fail 'with no Neovim in the tab, a file of code does not open in Neovim' ;; *) pass 'with no Neovim in the tab, a file of code does not open in Neovim' ;; esac
+herdr pane send-text "$qo_viewer" q >/dev/null
+for _ in $(seq 1 40); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
+[ "$(panes_in "$qo_tab")" = 1 ] && pass 'q in the viewer closes its split' || fail "q in the viewer closes its split: $(panes_in "$qo_tab") panes"
 # Search from a popup opens the result like quick open: from the busy pane,
 # Neovim opens in a split at the line of the result.
-grep_pop() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 6 '' env -u HERDR_PANE_ID TERM=xterm-256color FZF_DEFAULT_OPTS="--select-1" HERDR_ACTIVE_PANE_ID="$qo_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --grep "$1" >/dev/null 2>&1); }
+grep_pop() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 6 '' env -u HERDR_PANE_ID TERM=xterm-256color HOPEN_CODE=editor FZF_DEFAULT_OPTS="--select-1" HERDR_ACTIVE_PANE_ID="$qo_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --grep "$1" >/dev/null 2>&1); }
 grep_pop second
 for _ in $(seq 1 80); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 2 ] && pass 'search from a popup opens the result in a split' || fail "search from a popup opens the result in a split: $(panes_in "$qo_tab") panes"
@@ -478,6 +500,17 @@ sleep 3
 [ ! -e "$work/hb-pal/pwned" ] && pass 'a file name with colons runs no command from a search result' || fail 'a file name with colons ran a command from a search result'
 for p in $(herdr pane list | hjson "result.panes[tab_id=$qo_tab][pane_id!=$qo_pane].pane_id" --lines); do herdr pane close "$p" >/dev/null 2>&1; done
 herdr pane send-keys "$qo_pane" ctrl+c >/dev/null 2>&1 || true
+# The palette shows a chosen file in the code viewer, in a new tab with the
+# name of the file.
+contains "$(cd "$work/hb-pal" && HERDR_ACTIVE_PANE_ID="$pal_pane" hopen --palette --print)" 'Files: View a file of code, with its git changes' 'the palette offers the code viewer'
+in_pal 'view tab\rsecond.txt\r' >/dev/null
+for _ in $(seq 1 40); do case "$(tabs_in "$pal_ws")" in *second.txt*) break ;; esac; sleep 0.25; done
+contains "$(tabs_in "$pal_ws")" 'second.txt' 'view opens the file in a new tab'
+view_tab="$(herdr tab list --workspace "$pal_ws" | hjson 'result.tabs[label=second.txt].tab_id' --first)"
+view_pane="$(herdr pane list | hjson "result.panes[tab_id=$view_tab].pane_id" --first)"
+shows "$view_pane" 'q: quit' && pass 'the tab runs the code viewer' || fail 'the tab runs the code viewer'
+contains "$(herdr pane read "$view_pane" 2>/dev/null)" '1 second' 'the code viewer shows the file'
+[ -z "$view_tab" ] || herdr tab close "$view_tab" >/dev/null 2>&1
 # The Herdr integrations in the palette.
 pal="$(cd "$work/hb-pal" && HERDR_ACTIVE_PANE_ID="$pal_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" hopen --palette --print)"
 contains "$pal" 'Agents: Show the Herdr integrations' 'the palette shows the integrations'

@@ -208,13 +208,15 @@ Press `Cmd+P` in Herdr, as in VS Code. On Linux, press `Alt+Space`, then `F`, be
 Type to filter, and press Enter:
 
 1. If the focused pane runs Neovim, the file opens there.
-2. If the focused pane is a shell at its prompt, Neovim opens the file in that pane. When you close Neovim, the shell comes back.
+2. If the focused pane is a shell at its prompt, the file opens in that pane, in the [code viewer](files.md#view-a-file-of-code). Press `e` to edit the file at the line, or `q` to get the shell back.
 3. If another pane of the tab runs Neovim, the file opens there, and the focus moves to that pane.
-4. In all other cases, Neovim opens the file in a split on the right, with the focus on it. When you close Neovim, the split closes, and the focus returns to the old pane.
+4. In all other cases, the code viewer opens the file in a split on the right, with the focus on it. When you quit the viewer, the split closes, and the focus returns to the old pane.
 
-To close the file, press `Ctrl+Q` in Neovim. With no other file open, `Ctrl+Q` closes Neovim. With unsaved changes, Neovim asks first.
+The viewer opens at once and shows the git changes of the file, so it is the fast way to read what an agent changed. A file that Neovim shows already stays in Neovim, so that you keep editing there. To close a file in Neovim, press `Ctrl+Q`. With no other file open, `Ctrl+Q` closes Neovim. With unsaved changes, Neovim asks first.
 
-`Ctrl+V` opens a new editor on the right, `Alt+V` on the left, `Ctrl+S` below, `Alt+S` above, and `Ctrl+T` in a new tab. That editor also closes with Neovim.
+`Ctrl+V` opens the file in a new pane on the right, `Alt+V` on the left, `Ctrl+S` below, `Alt+S` above, and `Ctrl+T` in a new tab. The pane closes with the viewer or the editor.
+
+Press `Ctrl+E` in place of Enter to open the file in Neovim, not in the viewer. To keep Neovim for all files of code, as before, set `export HOPEN_CODE=editor` in your shell. A file that is not text, such as an image, opens in the editor.
 
 A Markdown file (`.md` or `.markdown`) opens in the [Markdown reader](files.md#read-a-markdown-file), not in Neovim. It opens in the focused shell at its prompt, or else in a split on the right. Press `Ctrl+E` in place of Enter to open a Markdown file in the editor. The search of the palette and `ff` and `fif` do the same, and a search result starts the reader at the heading of its line, with each match marked. The palette has the same action: "Files: Quick open". Outside Herdr, `hopen --quick-open` opens the file in the editor in the same terminal.
 
