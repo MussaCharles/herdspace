@@ -317,6 +317,11 @@ class SpeedTest(Base):
                              stdin=subprocess.DEVNULL)
         self.assertEqual(out.returncode, 0, out.stderr)
         loaded = {line.split("|")[-1].strip() for line in out.stderr.splitlines() if "|" in line}
+        # Some systems load more modules at each start of Python, for example
+        # Ubuntu loads threading for apport. Those do not count.
+        bare = subprocess.run([sys.executable, "-I", "-B", "-X", "importtime", "-c", "pass"], capture_output=True,
+                              text=True)
+        loaded -= {line.split("|")[-1].strip() for line in bare.stderr.splitlines() if "|" in line}
         for heavy in ("hopen.markdown", "hopen.reader", "hopen.images", "hopen.palette", "hopen.main",
                       "hopen.cli", "subprocess", "threading"):
             self.assertNotIn(heavy, loaded)
