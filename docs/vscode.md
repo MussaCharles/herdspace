@@ -23,7 +23,7 @@ herdspace brings these actions into one terminal, next to your agents, so that y
 | Tasks (`tasks.json`) | `tasks` in a list, run with `hopen --task test`. See [Tasks](hopen.md#tasks). |
 | A task that runs at the start | `on_open` in a list |
 | Environment values and a `.env` file | `env` and `env_file` in a list |
-| The terminal panel | Herdr panes. The [Panes and layout page](layout.md#panes) has the keys to split a pane. |
+| The terminal panel | `Cmd+J` (Linux: `Ctrl+Shift+J`) shows or hides a terminal below the editor, with `hopen --terminal`. Its shell keeps running while it is hidden. The [Panes and layout page](layout.md#panes) has the keys to split a pane. |
 | The Ports view | `hopen --ports` |
 
 ## Git and agents
