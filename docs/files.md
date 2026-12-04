@@ -68,7 +68,7 @@ Neovim renders a Markdown file in the editor: headings with an icon in place of 
 
 ### Read a Markdown file
 
-`hopen --read FILE` shows a Markdown file, rendered, in the terminal. It shows the images of the file, and a table of contents on the left when the terminal is wide. The text fills the width of the window. It is a viewer and never changes the file. When the file changes, for example while an agent writes it, the reader shows the new text. The palette action "Files: Read a Markdown file, rendered" opens it in a new tab. Press `Ctrl+V` instead of Enter to open it on the right of an agent.
+`hopen --read FILE` shows a Markdown file, rendered, in the terminal. It shows the images of the file, and a table of contents on the left when the terminal is wide. The text fills the width of the window. It is a viewer and never changes the file. When the file changes, for example while an agent writes it, the reader shows the new text. The palette action "Files: Read a Markdown file, rendered" asks where it opens: in the popup, in a new pane on the right, on the left, below, or above, or in a new tab. The place of the last time comes first.
 
 The reader is the default for Markdown files. Quick open, the search, `ff`, and `fif` open a Markdown file in the reader, not in Neovim. To open the file in the editor, press `e` in the reader, or `Ctrl+E` in place of Enter in quick open and in the search of the palette. To keep the editor for all Markdown files, set `export HOPEN_MARKDOWN=editor` in your shell.
 

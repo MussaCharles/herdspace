@@ -7,15 +7,16 @@ import os
 
 from . import ui
 
-# The places of a live program, for the menu "Where?" of the palette.
-PLACES = [
-    ("popup", "Here, in this popup"),
+# A new pane on each side, or a new tab.
+PANES = [
     ("right", "In a new pane on the right"),
     ("left", "In a new pane on the left"),
     ("down", "In a new pane below"),
     ("up", "In a new pane above"),
     ("tab", "In a new tab"),
 ]
+# The places of a live program, for the menu "Where?" of the palette.
+PLACES = [("popup", "Here, in this popup")] + PANES
 
 # The places of a folder of quick open for folders. "here" is there only when
 # the current pane shows a shell at its prompt.
@@ -61,6 +62,11 @@ def save_place(path, name, where):
         os.replace(path + ".new", path)
     except OSError:
         pass
+
+
+def first(rows, key):
+    """ROWS with the row KEY first, so that it is the default the first time."""
+    return sorted(rows, key=lambda row: row[0] != key)
 
 
 def choose(home, name, rows):

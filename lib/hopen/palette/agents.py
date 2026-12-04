@@ -5,7 +5,7 @@ import shutil
 import sys
 
 from .. import core, paint, panes, ui
-from . import then_wait
+from . import open_place, then_wait
 
 ORDER = {"blocked": 0, "done": 1, "working": 2, "idle": 3}
 STATUS = re.compile(r"^([a-z-]+)( \(experimental\))?: ([^(]*[^ (])( \(v[0-9]+\))?.*$")
@@ -102,7 +102,7 @@ def explain(ctx, action):
 
 def start(ctx, action):
     program = action[len("start:"):]
-    panes.run_at(ctx.place, "right", program, ctx.dir, program)
+    return open_place(ctx, "agent", program, ctx.dir, program)
 
 
 ACTIONS = {

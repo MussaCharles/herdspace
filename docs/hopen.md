@@ -213,7 +213,7 @@ Type to filter, and press Enter:
 
 To close the file, press `Ctrl+Q` in Neovim. With no other file open, `Ctrl+Q` closes Neovim. With unsaved changes, Neovim asks first.
 
-`Ctrl+V`, `Ctrl+S`, and `Ctrl+T` open a new editor on the right, below, or in a new tab. That editor also closes with Neovim.
+`Ctrl+V` opens a new editor on the right, `Alt+V` on the left, `Ctrl+S` below, `Alt+S` above, and `Ctrl+T` in a new tab. That editor also closes with Neovim.
 
 A Markdown file (`.md` or `.markdown`) opens in the [Markdown reader](files.md#read-a-markdown-file), not in Neovim. It opens in the focused shell at its prompt, or else in a split on the right. Press `Ctrl+E` in place of Enter to open a Markdown file in the editor. The search of the palette and `ff` and `fif` do the same, and a search result starts the reader at the heading of its line, with each match marked. The palette has the same action: "Files: Quick open". Outside Herdr, `hopen --quick-open` opens the file in the editor in the same terminal.
 
@@ -226,7 +226,7 @@ After Enter, a menu asks what to do with the folder:
 - Go there in the current pane. hopen sends `cd` to the shell of the pane. This row shows only when the pane is a shell at its prompt.
 - Open a shell there, in a new pane on the right, on the left, below, or above, or in a new tab.
 
-The choice of the last time comes first, so Enter keeps it. `Ctrl+V`, `Ctrl+S`, and `Ctrl+T` in the list open a shell on the right, below, or in a new tab, with no menu. The palette has the same action: "Files: Go to a folder of the project, or open a shell there".
+The choice of the last time comes first, so Enter keeps it. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` in the list open a shell on the right, on the left, below, above, or in a new tab, with no menu. The palette has the same action: "Files: Go to a folder of the project, or open a shell there".
 
 ### Choose where a program opens
 
@@ -249,7 +249,7 @@ The palette shows only the actions that fit the place. For example, the Git acti
 | Projects | Open a list. Open this folder in Herdr. Open this folder as its own workspace. Open this session in a new window. Open every list. Show every list. Write a `herdspace.toml` from a VS Code list. |
 | Tasks | Run a task of the project of the current folder. |
 | Files | Quick open, in Herdr. Go to a folder of the project, or open a shell there, in Herdr. Find a file (`ff`), outside Herdr. Search in the files (`fif`): in Herdr, the result opens like quick open, at its line. Open this folder in the editor. Read a Markdown file, rendered. Choose folders, and search them with the ignored files. |
-| Git | lazygit over the pane, or in a new tab. A new worktree for an agent, on a new branch. Open, show, or remove a worktree. |
+| Git | lazygit over the pane, or in a new pane or tab. A new worktree for an agent, on a new branch. Open, show, or remove a worktree. |
 | Agents | Go to an agent: the blocked and done agents come first. Explain the state of an agent. Start an agent program in a new pane. Show the Herdr integrations, add one for an agent, or remove one. |
 | Layout | Split the tab with a template. Split right or down. Zoom the pane. Show every template. Change the text size. |
 | Workspace and tabs | A new tab or workspace. Rename the workspace, the tab, or the pane. Close the tab. |
@@ -294,7 +294,9 @@ When `docker` is installed, the palette has a Docker group. Type `docker` to see
 
 The output is a table in the popup. Enter closes it, and Esc goes back to the palette.
 
-The logs, lazydocker, btop, ncdu, and the live GPU view are live programs. After you choose one, a short menu asks where it opens: in the popup, in a new pane on the right, on the left, below, or above the current pane, or in a new tab. The place that you chose last time for that program comes first, so Enter keeps it. The first time, the popup comes first. Esc goes back to the palette. In the popup, the program changes only the window where you opened the palette. When it ends, for example with `q` or `Ctrl+C`, Enter closes the popup, and Esc goes back to the palette. To skip the menu, press `Ctrl+V` (right), `Ctrl+S` (below), or `Ctrl+T` (new tab) in place of Enter in the palette. A new pane or tab can move the other windows of the same session too, because Herdr has one focus for all windows of a session. If Docker does not answer, the action says how to start it.
+The logs, lazydocker, btop, ncdu, and the live GPU view are live programs. After you choose one, a short menu asks where it opens: in the popup, in a new pane on the right, on the left, below, or above the current pane, or in a new tab. The place that you chose last time for that program comes first, so Enter keeps it. The first time, the popup comes first. Esc goes back to the palette. In the popup, the program changes only the window where you opened the palette. When it ends, for example with `q` or `Ctrl+C`, Enter closes the popup, and Esc goes back to the palette. To skip the menu, press `Ctrl+V` (right), `Alt+V` (left), `Ctrl+S` (below), `Alt+S` (above), or `Ctrl+T` (new tab) in place of Enter in the palette.
+
+The other actions that open something ask the same question, with no popup row unless they can run in the popup: "Files: Open this folder in the editor", "Files: Read a Markdown file, rendered" (with the popup), "Git: Open lazygit in a new pane or tab", "Agents: Start an agent", and the herdspace actions `update` and `keys`. The first time, a new pane on the right comes first (below for `update` and `keys`). After that, the place of the last time comes first, so a person who works in panes chooses once and then presses Enter. A new pane or tab can move the other windows of the same session too, because Herdr has one focus for all windows of a session. If Docker does not answer, the action says how to start it.
 
 ### System
 

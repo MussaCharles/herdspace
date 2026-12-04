@@ -20,7 +20,7 @@ from .. import core, panes, places, prefix, ui
 
 GROUPS = ["projects", "tasks", "files", "git", "agents", "layout", "tabs", "sessions", "network", "docker", "system",
           "herdspace", "herdr", "help"]
-KEYS = {"ctrl-v": "right", "ctrl-s": "down", "ctrl-t": "tab"}
+KEYS = {"ctrl-v": "right", "ctrl-s": "down", "alt-v": "left", "alt-s": "up", "ctrl-t": "tab"}
 
 
 def group_module(name):
@@ -59,6 +59,27 @@ PLACES, places_file, last_places, save_place = places.PLACES, places.places_file
 
 def choose_place(ctx, name):
     return places.choose(ctx.home, name, places.PLACES)
+
+
+def open_place(ctx, name, label, folder, command, default="right", popup=False):
+    """Open COMMAND in FOLDER in a new pane or tab, for the action NAME. In
+    Herdr, with no place chosen yet, the menu "Where?" asks: a new pane on
+    the right, on the left, below, or above, or a new tab, and with POPUP,
+    this popup. DEFAULT comes first the first time. After that, the place of
+    the last time comes first, so that Enter keeps it. Esc goes back to the
+    palette. Ctrl+V, Ctrl+S, and Ctrl+T in the palette skip the menu."""
+    if ctx.place.where or not ctx.pane:
+        panes.run_at(ctx.place, default, label, folder, command)
+        return 0
+    rows = places.first(places.PANES, default)
+    if popup and panes.in_popup():
+        rows = rows + [("popup", "Here, in this popup")]
+    where = places.choose(ctx.home, name, rows)
+    if not where:
+        return BACK
+    ctx.place.where = "" if where == "popup" else where
+    panes.run_at(ctx.place, "here" if where == "popup" else where, label, folder, command)
+    return 0
 
 
 def run_tool(ctx, label, command, default="tab"):
@@ -184,11 +205,12 @@ def menu(ctx, recent_path, read=None):
             key = prefix.now(ctx.home)
             header += (f"\nThis palette: Cmd+Shift+P, or {key}, then A. On Linux, Cmd keys are Ctrl+Shift"
                        f" (Cmd+P is {key}, then F).")
-            header += "\nA live program asks where it opens. Or press Ctrl+V (right), Ctrl+S (below), Ctrl+T (tab)."
+            header += ("\nAn action that opens something asks where. Or press Ctrl+V (right), Alt+V (left), Ctrl+S (below),"
+                       " Alt+S (above), Ctrl+T (tab).")
         field = "4" if ui.ui_color() else "3"
         text = "\n".join("\t".join(row) for row in rows)
         out = ui.run_fzf("Command palette", text, "--ansi", "--delimiter", "\t", "--with-nth", field, "--prompt",
-                         "> ", "--header", header, "--expect", "ctrl-v,ctrl-s,ctrl-t", "--height", "100%",
+                         "> ", "--header", header, "--expect", ",".join(KEYS), "--height", "100%",
                          "--reverse", "--no-multi", "--tiebreak=index")
         lines = out.split("\n")
         key, chosen = (lines + ["", ""])[:2]
