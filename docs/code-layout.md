@@ -45,6 +45,7 @@ The setup installs the modules before the command, so that a new command never r
 | `lib/hopen/markdown.py` | Renders Markdown as lines of terminal text for `hopen --read`: headings, lists, tables, code, quotes, links, simple HTML, and the places of the images. |
 | `lib/hopen/reader.py` | `hopen --read`: the reader, with the contents on the left, the search, and the keys. It loads the file again when the file changes. |
 | `lib/hopen/viewer.py` | `hopen --view`: the code viewer, with syntax colors, line numbers, the git changes of the file in a background thread, the search, and the keys. It colors only the lines on the screen. |
+| `lib/hopen/folder.py` | `hopen --view FOLDER`: the folder list of the viewer. It reads one level with `os.scandir`, runs `git status` in a background thread for the marks and the ignored entries, and shows a file in `viewer.Viewer` in the same terminal. |
 | `lib/hopen/syntax.py` | The tokenizer of the code viewer: a table for each language, and a scan of the state of block comments and long strings. |
 | `lib/hopen/pager.py` | The pager that the reader and the code viewer share: the keys and the mouse, the smooth wheel scroll, the search, the question on the status line, the status line, and the saved settings. |
 | `lib/hopen/cells.py` | Terminal text: the color codes, the control characters of a file, and the width of text in cells. It imports nothing of hopen. |

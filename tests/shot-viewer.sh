@@ -2,8 +2,11 @@
 # shot-viewer.sh takes screenshots of hopen --view in real Ghostty, in a Herdr
 # pane on a throwaway server, with a sample git repository: the syntax colors
 # and the marks of the changes, a search, the next change with ], and the light
-# mode. The files go to tests/.work/shots, and their names start with viewer.
-# Usage: tests/shot-viewer.sh
+# mode. Then the folder list of hopen --view FOLDER: the marks of the changes,
+# a file shown from the list, and the ignored entries. The files go to
+# tests/.work/shots, and their names start with viewer or folder.
+# Usage: tests/shot-viewer.sh           All the screenshots.
+#        SHOTS=folder tests/shot-viewer.sh   Only the folder list.
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
 source "$(dirname "$0")/lib-pair.sh"
@@ -24,9 +27,20 @@ lines[266:266] = ["        # A short glide still moves one row each frame.", "  
 del lines[282:285]
 open("app.py", "w").write("\n".join(lines))
 PY
-  printf "def hello(name):\n    return f\"Hello, {name}!\"\n" > new.py'
+  printf "def hello(name):\n    return f\"Hello, {name}!\"\n" > new.py
+  mkdir -p lib docs build
+  cp ~/repo/lib/hopen/cells.py lib/cells.py
+  cp ~/repo/lib/hopen/ui.py lib/ui.py
+  cp ~/repo/docs/files.md docs/files.md
+  printf "build/\n*.log\n" > .gitignore
+  printf "# Sample\n\nA sample project.\n" > README.md
+  git add .gitignore README.md lib docs && git -c user.name=demo -c user.email=demo@example.invalid commit -qm more
+  echo "# A new line." >> lib/ui.py
+  : > build/out.o
+  echo log > run.log'
 open_ghostty
 WAIT=6 type_text 'herdr'
+if [ "${SHOTS:-all}" = all ]; then
 WAIT=4 type_text 'cd ~/sample && hopen --view app.py:248'
 shot viewer-dark
 WAIT=2 key bracketright
@@ -42,6 +56,20 @@ WAIT=2 key q
 WAIT=4 type_text 'herdspace mode light'
 WAIT=4 type_text 'clear; hopen --view app.py:248'
 shot viewer-light
+WAIT=2 key q
+WAIT=4 type_text 'herdspace mode dark'
+fi
+WAIT=4 type_text 'clear; cd ~/sample && hopen --view .'
+shot folder-list
+WAIT=1 key j
+WAIT=1 key j
+WAIT=1 key j
+WAIT=3 key Return
+shot folder-file
+WAIT=3 key q
+shot folder-back
+WAIT=3 key i
+shot folder-ignored
 WAIT=2 key q
 echo "RESULT exit=${status:-0}"
 exit "${status:-0}"

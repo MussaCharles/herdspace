@@ -1,5 +1,6 @@
 """hopen --view FILE[:LINE]: read a file of code in the terminal, with syntax
-colors and the git changes of the file.
+colors and the git changes of the file. hopen --view FOLDER lists the folder
+(folder.py), and Enter there shows a file here.
 
 The viewer never changes the file. Press e to open it in the editor at the
 line. It loads the file again when the file changes, and it reads the git
@@ -47,7 +48,7 @@ SGR = re.compile(r"\033\[([0-9;]*)m")
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   "
         "c: changes since the commit or not staged   : line   / n N: search   Backspace: back   "
         "click: choose a line   e: edit at the line   r: load again   q: quit")
-USAGE = "Usage: hopen --view FILE[:LINE] [--line N] [--search TEXT]"
+USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT]"
 
 
 # The file -------------------------------------------------------------------
@@ -442,7 +443,11 @@ class Viewer(pager.Pager):
             self.rows_cache = {}
 
     def go_history(self, way):
+        """Go back or forward to an earlier place. Back with no earlier place
+        returns False, so that a file of the folder list goes back to the list."""
         source, other = (self.back, self.forward) if way == "back" else (self.forward, self.back)
+        if not source and way == "back" and self.from_list:
+            return False
         if not source:
             self.message = "No place to go back to." if way == "back" else "No place to go forward to."
             return
@@ -499,7 +504,8 @@ class Viewer(pager.Pager):
         elif key == "esc":
             self.set_query("")
         elif key in ("back", "\x7f", "\x08"):
-            self.go_history("back")
+            if self.go_history("back") is False:
+                return False
         elif key == "forward":
             self.go_history("forward")
         elif key == "r":
@@ -662,19 +668,25 @@ class Viewer(pager.Pager):
         previous = signal.signal(signal.SIGWINCH, lambda *_: self.wake(b"r"))
         self.enter()
         try:
-            self.layout()
-            self.go_start()
-            self.draw()
-            # git and bat start after the first frame, so the frame never waits.
-            self.start_git()
-            self.start_bat()
-            self.loop()
+            self.run_inside()
         finally:
             self.leave()
             signal.signal(signal.SIGWINCH, previous)
         return 0
 
+    def run_inside(self):
+        """Show the file in a terminal that the caller already set up: run,
+        or the folder list (folder.py)."""
+        self.layout()
+        self.go_start()
+        self.draw()
+        # git and bat start after the first frame, so the frame never waits.
+        self.start_git()
+        self.start_bat()
+        self.loop()
+
     match_lines = {}
+    from_list = False  # True when the folder list shows the file: Backspace at the first place goes back to it.
 
 
 def print_file(path, out=None):
@@ -692,7 +704,8 @@ def view(path, home, line=0, query=""):
     path, at = split_target(path)
     line = line or at
     if os.path.isdir(path):
-        raise core.Fail(f"{path} is a folder. hopen --view shows a file.")
+        from . import folder
+        return folder.view(path, home)
     if not os.path.isfile(path):
         raise core.Fail(f"No file {path}.")
     if not (sys.stdin.isatty() and sys.stdout.isatty()):

@@ -32,6 +32,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --terminal
        hopen --read FILE [--line N] [--search TEXT] [--no-images]
        hopen --view FILE[:LINE] [--line N] [--search TEXT]
+       hopen --view FOLDER
        hopen --palette
        hopen --version"""
 

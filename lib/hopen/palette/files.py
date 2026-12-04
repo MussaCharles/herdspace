@@ -17,7 +17,7 @@ def items(ctx):
         ctx.add("find", "Files", "Find a file, and open it", "ff")
     if ctx.pane and fzf:
         ctx.add("quick", "Files", "Quick open: a file in the editor or the viewer", f"Cmd+P, {prefix.now(ctx.home)} F")
-        ctx.add("quick-folder", "Files", "Go to a folder of the project, or open a shell there",
+        ctx.add("quick-folder", "Files", "Quick open a folder: view it, or open a shell there",
                 f"Cmd+Shift+O, {prefix.now(ctx.home)} Shift+F")
     if shutil.which("rg"):
         ctx.add("grep", "Files", "Search in the files, and open a result", "fif TEXT")
@@ -26,6 +26,7 @@ def items(ctx):
         ctx.add("edit", "Files", "Open this folder in the editor", "nvim .")
         ctx.add("read-md", "Files", "Read a Markdown file, rendered", "hopen --read FILE.md")
     ctx.add("view", "Files", "View a file of code, with its git changes", "hopen --view FILE")
+    ctx.add("view-folder", "Files", "View the files of this folder, with their git changes", "hopen --view .")
 
 
 def stop(status):
@@ -129,6 +130,12 @@ def view(ctx, action):
                       f"{shlex.quote(ctx.self_path)} --view {shlex.quote(pick)}", popup=True)
 
 
+def view_folder(ctx, action):
+    """Show this folder in the folder list of the viewer."""
+    return open_place(ctx, "view-folder", os.path.basename(ctx.dir) or ctx.dir, ctx.dir,
+                      f"{shlex.quote(ctx.self_path)} --view {shlex.quote(ctx.dir)}", popup=True)
+
+
 ACTIONS = {
     "find": find,
     "quick": quick,
@@ -138,4 +145,5 @@ ACTIONS = {
     "edit": edit,
     "read-md": read_md,
     "view": view,
+    "view-folder": view_folder,
 }

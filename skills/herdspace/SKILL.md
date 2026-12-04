@@ -27,12 +27,13 @@ If `hopen --version` fails, herdspace is not installed. `hopen` needs Python 3.1
 | Show or hide a terminal below the editor, like `Cmd+J` in VS Code | `hopen --terminal`, or `Cmd+J` (Mac) and `Ctrl+Shift+J` (Linux) in Herdr |
 | See which programs listen on a TCP port, and their projects | `hopen --ports` |
 | Read a Markdown file, rendered, with its images and, with mermaid-cli, its Mermaid diagrams. Quick open and the search open a Markdown file in this reader too. | `hopen --read FILE` (`--line N`, `--search TEXT`) |
+| View a file of code with syntax colors and its git changes, or list a folder with the git changes of its files | `hopen --view FILE` (`FILE:N`, `--search TEXT`), `hopen --view FOLDER` |
 
 These commands are for the person, in their own terminal. They open a menu or an editor, so do not run them yourself:
 
 | Command | What it does |
 |---------|--------------|
-| `hopen --quick-folder` | Choose a folder of the project, and `cd` there in the current shell, or open a shell there in a new pane on any side or in a new tab. In Herdr, `Cmd+Shift+O` (Mac) or `Ctrl+Shift+O` (Linux). Outside Herdr, it prints the folder. |
+| `hopen --quick-folder` | Choose a folder of the project, and view it in the folder list of the viewer (the default), `cd` there in the current shell, or open a shell there in a new pane on any side or in a new tab. In Herdr, `Cmd+Shift+O` (Mac) or `Ctrl+Shift+O` (Linux). Outside Herdr, it prints the folder. |
 | `hopen --quick-open` | Like Quick Open of VS Code. In Herdr, `Cmd+P` (Mac) or `Alt+Space`, then `F` (Linux) opens it. The chosen file opens in the focused Neovim or shell first. Else it opens in the Neovim pane of the tab, or in a new split on the right. The focus moves to the file. In Neovim, `Ctrl+Q` closes the file. With no other file open, `Ctrl+Q` closes Neovim. |
 | `ff`, or `hopen --find` | Choose a file with fzf, and open it in the editor. |
 | `fif TEXT`, or `hopen --grep TEXT` | Search the files, and open a result at its line. From the palette in Herdr, the result opens like quick open. |

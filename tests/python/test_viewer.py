@@ -85,9 +85,8 @@ class FileTest(Base):
         odd = write(os.path.join(self.dir, "b:3"), "x\n")
         self.assertEqual(viewer.split_target(odd), (odd, 0), "a name that ends with :N keeps its name")
 
-    def test_a_folder_or_a_missing_file_fails(self):
+    def test_a_missing_file_fails(self):
         with mock.patch("sys.stderr"):
-            self.assertEqual(viewer.main([self.dir], self.home), 1)
             self.assertEqual(viewer.main([os.path.join(self.dir, "none")], self.home), 1)
             self.assertEqual(viewer.main([], self.home), 2)
             self.assertEqual(viewer.main(["a", "--line", "x"], self.home), 2)

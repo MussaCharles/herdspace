@@ -101,12 +101,13 @@ hopen .
 | `hopen --convert my-projects` | Write `~/my-projects/herdspace.toml` from the VS Code workspace file `my-projects`. It never replaces a file. |
 | `hopen --completion zsh` | Print the shell completion script for zsh or bash. See [Shell completion](#shell-completion). |
 | `hopen --task test` | Run the task `test` of the project of the current folder. With no name, choose a task from a menu. See [Tasks](#tasks). |
-| `hopen --quick-folder` | Choose a folder of the project with fzf, and go there in the current shell, or open a shell there in a new pane on any side or in a new tab. A menu asks which, with the choice of the last time first. In Herdr, `Cmd+Shift+O` (Mac), `Ctrl+Shift+O` (Linux), or the prefix, then `Shift+F`, opens it. Outside Herdr, it prints the folder, so `cd "$(hopen --quick-folder)"` goes there. See [Quick open a folder](#quick-open-a-folder). |
+| `hopen --quick-folder` | Choose a folder of the project with fzf, and show it in the folder list of the viewer, go there in the current shell, or open a shell there in a new pane on any side or in a new tab. A menu asks which, with the choice of the last time first. In Herdr, `Cmd+Shift+O` (Mac), `Ctrl+Shift+O` (Linux), or the prefix, then `Shift+F`, opens it. Outside Herdr, it prints the folder, so `cd "$(hopen --quick-folder)"` goes there. See [Quick open a folder](#quick-open-a-folder). |
 | `hopen --find` | Choose a file of the current folder with fzf, and open it in the editor. The shell command `ff` does the same. |
 | `hopen --grep TEXT` | Search the files of the current folder for TEXT, choose a result, and open the file at that line. The shell command `fif TEXT` does the same. |
 | `--with-ignored FOLDER` | With `--find`, `--quick-open`, or `--grep`: search only FOLDER, with the files that `.gitignore` names. Repeat it for more folders. See [Search the ignored files](files.md#search-the-ignored-files). |
 | `hopen --read FILE` | Read a Markdown file, rendered, with its images and a table of contents. `--line N` starts at the heading of line N of the file, and `--search TEXT` marks each match of TEXT. See [Read a Markdown file](files.md#read-a-markdown-file). |
 | `hopen --view FILE` | View a file of code with syntax colors, line numbers, and the git changes of the file. `FILE:N` or `--line N` opens it at line N, and `--search TEXT` marks each match of TEXT. See [View a file of code](files.md#view-a-file-of-code). |
+| `hopen --view FOLDER` | List the files and folders of a folder, with their git changes, and show a file in the viewer. See [View a folder](files.md#view-a-folder). |
 | `hopen --terminal` | Show or hide a terminal below the editor, like `Cmd+J` in VS Code. The first time, it splits the current pane down in its folder. A hidden terminal waits in its own tab, with the label `terminal`, and its shell keeps running. The other panes keep their places. In Herdr, `Cmd+J` (Mac), `Ctrl+Shift+J` (Linux), or the prefix, then `T`, runs it. |
 | `hopen --ports` | Show each TCP port that your programs listen on, with the program and its project, like the Ports view of VS Code. |
 | `hopen --palette` | Choose an action from a menu, like the command palette of VS Code. In Herdr, `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Linux) opens it. See [The command palette](#the-command-palette). |
@@ -226,10 +227,11 @@ A Markdown file (`.md` or `.markdown`) opens in the [Markdown reader](files.md#r
 
 After Enter, a menu asks what to do with the folder:
 
-- Go there in the current pane. hopen sends `cd` to the shell of the pane. This row shows only when the pane is a shell at its prompt.
+- View it in the [folder list of the viewer](files.md#view-a-folder): in the current pane, in a new pane on the right, on the left, below, or above, or in a new tab. This is the first row the first time.
+- Go there in the current pane. hopen sends `cd` to the shell of the pane.
 - Open a shell there, in a new pane on the right, on the left, below, or above, or in a new tab.
 
-The choice of the last time comes first, so Enter keeps it. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` in the list open a shell on the right, on the left, below, above, or in a new tab, with no menu. The palette has the same action: "Files: Go to a folder of the project, or open a shell there".
+The rows for the current pane show only when the pane is a shell at its prompt. The choice of the last time comes first, so Enter keeps it. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` in the list open a shell on the right, on the left, below, above, or in a new tab, with no menu. The palette has the same action: "Files: Quick open a folder: view it, or open a shell there".
 
 ### Choose where a program opens
 

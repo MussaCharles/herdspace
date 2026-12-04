@@ -113,7 +113,8 @@ These keys work only inside Herdr. In a plain Ghostty window, the `Cmd` keys and
 | Open the command palette (`hopen --palette`): every action, in groups | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 | Quick open a file of the project: in the Neovim of the tab, or else in the code viewer (`hopen --quick-open`). `Ctrl+E` opens the editor. | `Cmd+P` | `Alt+Space`, then `F` |
 | View a file of code with its git changes (`hopen --view FILE`): the palette action "Files: View a file of code" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
-| Go to a folder of the project, or open a shell there (`hopen --quick-folder`) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
+| View the files of a folder with their git changes (`hopen --view FOLDER`): the palette action "Files: View the files of this folder" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
+| Quick open a folder: view it in the viewer, or open a shell there (`hopen --quick-folder`) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
 | Search the files that `.gitignore` names, in the folders that you choose: the palette action "Files: Choose folders" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 
 ## Configuration

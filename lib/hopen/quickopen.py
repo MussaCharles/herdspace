@@ -85,7 +85,8 @@ def folder_preview():
 
 
 def quick_folder(folder, home):
-    """Choose a folder of the project, and go there in the current pane, or
+    """Choose a folder of the project. Enter asks where to show it in the
+    folder list of the viewer, or where to go there with a shell. The keys
     open a shell there in a new pane or tab. Outside Herdr, print the folder,
     so that cd "$(hopen --quick-folder)" goes there."""
     need("fzf", "hopen --quick-folder")
@@ -95,6 +96,7 @@ def quick_folder(folder, home):
     place = panes.Place.active()
     header = "Type to filter. Enter chooses the folder. Esc closes."
     if place.pane:
+        header = "Type to filter. Enter views the folder, or opens a shell there. Esc closes."
         header += "\nCtrl+V opens a shell there on the right, Alt+V on the left, Ctrl+S below, Alt+S above, Ctrl+T in a new tab."
     out = ui.run_fzf_from("Quick open a folder", search.folders_command(), root,
                           lambda line: ui.dim_folders([folder_line(line)])[0], "--ansi", "--prompt", "Folder > ",
@@ -112,14 +114,24 @@ def quick_folder(folder, home):
 
 
 def go_folder(place, path, where, home):
-    """Go to PATH in the current pane, or open a shell there in WHERE. With no
-    WHERE, the menu "Where?" asks."""
+    """Show PATH in the folder list of the viewer, go there in the current
+    pane, or open a shell there in WHERE. With no WHERE, the menu "Where?"
+    asks: the viewer comes first, until the person chooses another place."""
     shell = panes.pane_runs(place.pane, "shell")
     if not where:
-        rows = [row for row in places.FOLDERS if shell or row[0] != "here"]
-        where = places.choose(home, "folder", rows)
+        rows = [row for row in places.FOLDERS if shell or row[0] not in ("here", "view-here")]
+        where = places.choose(home, "folder-view", rows)
         if not where:
             return 0
+    if where.startswith("view-"):
+        command = editor.viewer_command(path)
+        side = where[len("view-"):]
+        if side == "here":
+            panes.run_in(place.pane, command)
+            return 0
+        place.where = side
+        panes.run_at(place, side, os.path.basename(path) or path, path, "exec " + command)
+        return 0
     if where == "here":
         panes.run_in(place.pane, f"cd -- {shlex.quote(path)}")
         return 0
