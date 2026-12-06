@@ -27,8 +27,17 @@ tar -czf "$tmp/release/btop.tar.gz" -C "$tmp/release/btop" btop
 printf '#!/bin/sh\necho ncdu 2.9.1\n' >"$tmp/release/ncdu/ncdu"
 chmod 755 "$tmp/release/ncdu/ncdu"
 tar -czf "$tmp/release/ncdu.tar.gz" -C "$tmp/release/ncdu" ncdu
+# A Node.js release, as nodejs.org has it: a folder with bin/node and bin/npm.
+# Its node prints its version, or runs the script that it gets. Its npm logs
+# each call, and makes the command of the package as the stub npm does.
+mkdir -p "$tmp/release/node/node-v24.22.3-linux-x64/bin"
+printf '#!/bin/sh\n[ "$1" = --version ] && { echo v24.22.3; exit 0; }\nexec sh "$@"\n' >"$tmp/release/node/node-v24.22.3-linux-x64/bin/node"
+printf '#!/bin/sh\necho "own npm $* with node $(node --version)" >>"$HOME/npm.log"\nmkdir -p node_modules/.bin\nprintf "#!/bin/sh\\necho 11.17.1 own\\n" >node_modules/.bin/mmdc\nchmod 755 node_modules/.bin/mmdc\n' >"$tmp/release/node/node-v24.22.3-linux-x64/bin/npm"
+chmod 755 "$tmp/release/node/node-v24.22.3-linux-x64/bin/node" "$tmp/release/node/node-v24.22.3-linux-x64/bin/npm"
+tar -czf "$tmp/release/node.tar.gz" -C "$tmp/release/node" node-v24.22.3-linux-x64
 pins() {
   printf 'lazydocker\t%s\tx86_64\thttps://example.invalid/lazydocker.tar.gz\t%s\n' "$1" "$(sha "$tmp/release/lazydocker.tar.gz")"
+  printf 'node\t24.22.3\tx86_64\thttps://example.invalid/node.tar.gz\t%s\n' "$(sha "$tmp/release/node.tar.gz")"
   printf 'btop\t1.0\tx86_64\thttps://example.invalid/btop.tar.gz\t%s\n' "$(sha "$tmp/release/btop.tar.gz")"
   printf 'ncdu\t2.9.1\tx86_64\thttps://example.invalid/ncdu.tar.gz\t%s\n' "$(sha "$tmp/release/ncdu.tar.gz")"
 }
@@ -67,6 +76,14 @@ mkdir -p node_modules/.bin
 printf '#!/bin/sh\necho 11.17.1\n' >node_modules/.bin/mmdc
 chmod 755 node_modules/.bin/mmdc
 STUB
+# The stub node prints the version in FAKE_NODE, so that the test does not
+# depend on the Node.js of the machine.
+cat >"$tmp/bin/node" <<'STUB'
+#!/usr/bin/env bash
+[ "$1" = --version ] && { echo "v${FAKE_NODE:-24.0.0}"; exit 0; }
+exec sh "$@"
+STUB
+chmod 755 "$tmp/bin/node"
 # The stub dpkg-query has each library of Chromium, except libgbm1.
 cat >"$tmp/bin/dpkg-query" <<'STUB'
 #!/usr/bin/env bash
@@ -103,7 +120,34 @@ out="$(hs remove mermaid-cli)"
 contains "$out" 'Removed mermaid-cli' 'remove removes mermaid-cli'
 contains "$out" '.cache/puppeteer stays' 'remove says that Chromium stays'
 [ ! -e "$HOME/.local/bin/mmdc" ] && [ ! -e "$STATE/npm/mermaid-cli" ] && pass 'remove drops mmdc and its packages' || fail 'remove drops mmdc and its packages'
-grep -q '"puppeteer": "24\.' "$ROOT/lib/herdspace/mermaid-cli/package-lock.json" && pass 'the lockfile keeps Puppeteer 24, the last one for Node.js 18' || fail 'the lockfile keeps Puppeteer 24'
+! grep -q 'extract-zip' "$ROOT/lib/herdspace/mermaid-cli/package-lock.json" && pass 'the lockfile has no extract-zip' || fail 'the lockfile has no extract-zip'
+grep -q '"puppeteer": "25\.' "$ROOT/lib/herdspace/mermaid-cli/package.json" && pass 'mermaid-cli uses Puppeteer 25' || fail 'mermaid-cli uses Puppeteer 25'
+
+# With a Node.js older than Puppeteer needs, add downloads the pinned Node.js
+# to the state folder, and runs npm and mmdc with it. The system node stays.
+export FAKE_NODE=18.19.1
+: >"$HOME/npm.log"
+out="$(hs add mermaid-cli </dev/null)"
+contains "$out" 'Downloading Node.js 24.22.3 for mermaid-cli, because Puppeteer needs Node.js 22.12 or newer.' 'an old Node.js gets the Node.js of herdspace'
+contains "$out" 'mermaid-cli 11.17.1: mmdc is in ~/.local/bin' 'add installs mermaid-cli with the Node.js of herdspace'
+grep -q '^own npm ci .* with node v24.22.3' "$HOME/npm.log" && ! grep -q '^npm ci' "$HOME/npm.log" && pass 'npm of the Node.js of herdspace installs the packages' || fail "npm of the Node.js of herdspace installs the packages: $(cat "$HOME/npm.log")"
+grep -q "$STATE/node/24.22.3/bin/node" "$HOME/.local/bin/mmdc" && pass 'mmdc runs with the Node.js of herdspace' || fail "mmdc runs with the Node.js of herdspace: $(cat "$HOME/.local/bin/mmdc")"
+contains "$("$HOME/.local/bin/mmdc")" '11.17.1 own' 'mmdc runs'
+contains "$(hs add mermaid-cli)" 'mermaid-cli is added already' 'add again with the Node.js of herdspace changes nothing'
+# A new enough system Node.js later makes the setup install again without it.
+out="$(FAKE_NODE=22.12.0 STATE="$STATE" bash -c 'source "$1/lib/herdspace/tools.sh"; tools_keep_current' _ "$ROOT" 2>&1)"
+contains "$out" 'mermaid-cli 11.17.1: mmdc is in ~/.local/bin' 'a new system Node.js reinstalls mermaid-cli'
+! grep -q "$STATE/node" "$HOME/.local/bin/mmdc" && pass 'then mmdc runs with the system Node.js' || fail 'then mmdc runs with the system Node.js'
+hs remove mermaid-cli >/dev/null
+[ ! -e "$STATE/node" ] && pass 'remove drops the Node.js of herdspace' || fail 'remove drops the Node.js of herdspace'
+# A wrong checksum of Node.js installs nothing.
+cp "$STATE/versions.tsv" "$tmp/good.tsv"
+awk -F '\t' -v OFS='\t' '$1 == "node" {$5 = "0000"} {print}' "$tmp/good.tsv" >"$STATE/versions.tsv"
+out="$(hs add mermaid-cli </dev/null)"; rc=$?
+contains "$out" 'The checksum of Node.js 24.22.3 does not match' 'a wrong checksum of Node.js stops the add'
+[ "$rc" -ne 0 ] && [ ! -e "$HOME/.local/bin/mmdc" ] && [ ! -e "$STATE/node" ] && ! grep -qx mermaid-cli "$STATE/tools" && pass 'a wrong checksum of Node.js installs nothing' || fail 'a wrong checksum of Node.js installs nothing'
+cp "$tmp/good.tsv" "$STATE/versions.tsv"
+unset FAKE_NODE
 
 # A wrong checksum installs nothing.
 cp "$STATE/versions.tsv" "$tmp/good.tsv"
@@ -188,6 +232,9 @@ contains "$(hs add btop)" '[ok]   btop' 'on macOS add uses Homebrew'
 grep -qx 'brew install btop' "$HOME/brew.log" && pass 'on macOS add runs brew install' || fail 'on macOS add runs brew install'
 hs remove btop >/dev/null
 grep -qx 'brew uninstall btop' "$HOME/brew.log" && pass 'on macOS remove runs brew uninstall' || fail 'on macOS remove runs brew uninstall'
+out="$(FAKE_NODE=20.11.0 hs add mermaid-cli </dev/null)"; rc=$?
+contains "$out" 'mermaid-cli needs Node.js 22.12 or newer. Update Node.js (on macOS: brew upgrade node)' 'on macOS an old Node.js is named'
+[ "$rc" -ne 0 ] && [ ! -e "$STATE/node" ] && pass 'on macOS herdspace downloads no Node.js' || fail 'on macOS herdspace downloads no Node.js'
 
 echo "RESULT failures=${failures}"
 exit $((failures > 0))

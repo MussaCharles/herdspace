@@ -9,8 +9,9 @@ updates:
     commit-message:
       prefix: "Update"
   # The npm packages of mermaid-cli get pull requests for security alerts
-  # only. mermaid-cli 12 and Puppeteer 25 need Node.js 22, but Debian 12 and
-  # Ubuntu 24.04 have Node.js 18. A vulnerable package under them gets a fixed
+  # only. A major version of Puppeteer or mermaid-cli can need a newer Node.js
+  # (Puppeteer 25 needs 22.12), so a person moves to it, tests it, and pins the
+  # Node.js of tools/versions.tsv to match. A vulnerable package gets a fixed
   # version through "overrides" in lib/herdspace/mermaid-cli/package.json.
   - package-ecosystem: "npm"
     directory: "/lib/herdspace/mermaid-cli"

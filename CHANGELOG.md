@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Security
+
+- mermaid-cli moves to Puppeteer 25, which no longer uses `extract-zip`. That package had two security alerts with no fix (GHSA-jmr9-qjv8-65gv and GHSA-7pqw-9j4j-h8q3): an archive with symlinks could write outside its folder when Puppeteer unpacked Chromium. Puppeteer 25 needs Node.js 22.12 or later. On Linux with an older Node.js, such as Node.js 18 on Debian 12 and Ubuntu 24.04, `herdspace add mermaid-cli` downloads a pinned Node.js from nodejs.org to `~/.local/share/herdspace/node`, checks it against its checksum, and runs mermaid-cli with it. The Node.js of the system stays as it is. `herdspace update` installs the new version when mermaid-cli is added. `herdspace remove mermaid-cli` removes that Node.js too.
+
 ## [0.29.0] - 2026-12-04
 
 ### Added

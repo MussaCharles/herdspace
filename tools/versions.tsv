@@ -22,3 +22,5 @@ ghostty-forky	1.4.0-0-ppa2	x86_64	https://github.com/mkasberg/ghostty-ubuntu/rel
 ghostty-forky	1.4.0-0-ppa2	aarch64	https://github.com/mkasberg/ghostty-ubuntu/releases/download/1.4.0-0-ppa2/ghostty_1.4.0-0.ppa2_arm64_forky.deb	d8ab1de68dd75f90d71c65758683d3f504737050979acffe5b36f058c3e726f1
 ncdu	2.9.1	x86_64	https://dev.yorhel.nl/download/ncdu-2.9.1-linux-x86_64.tar.gz	0c6c84b3f763c33baa051c8327f0e736f46f33a8cc061bb951d24517a8c5d73e
 ncdu	2.9.1	aarch64	https://dev.yorhel.nl/download/ncdu-2.9.1-linux-aarch64.tar.gz	5bf4a37e8b5e1ecc6863475dc800c6a0d73b9cd1452e37d744edd3df0b58dac0
+node	24.22.3	x86_64	https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.gz	061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2
+node	24.22.3	aarch64	https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-arm64.tar.gz	261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8
