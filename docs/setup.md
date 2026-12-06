@@ -273,7 +273,7 @@ The palette has the same actions in the herdspace group: "Add a tool" and "Remov
 
 On a Mac, the tools come from Homebrew. On Linux, they come from their release pages to `~/.local/bin`, with a pinned version and a checksum, as the other tools do. ncdu comes from the download page of its author, and its pin was made from files with a good PGP signature of the author. `herdspace update` keeps each added tool at the pinned version.
 
-mermaid-cli is an npm package, on Linux and on macOS. Node.js and npm are part of the server setup. herdspace keeps a lockfile for it in `lib/herdspace/mermaid-cli`, and `npm ci` installs exactly those versions in `~/.local/share/herdspace/npm`, with a check of each package against its checksum. The lockfile keeps Puppeteer 24, the last version that runs on Node.js 18, which Debian 12 and Ubuntu 24.04 have. When a package under it has a security alert, `overrides` in `package.json` takes the fixed version of that package, and herdspace tests that mermaid-cli still draws diagrams on Node.js 18. The command `mmdc` in `~/.local/bin` starts mermaid-cli with the settings of Puppeteer for the machine. mermaid-cli draws each diagram in a copy of Chromium. The npm packages take about 520 MB, and Chromium about 260 MB.
+mermaid-cli is an npm package, on Linux and on macOS. Node.js and npm are part of the server setup. herdspace keeps a lockfile for it in `lib/herdspace/mermaid-cli`, and `npm ci` installs exactly those versions in `~/.local/share/herdspace/npm`, with a check of each package against its checksum. Puppeteer needs Node.js 22.12 or later. Debian 12 and Ubuntu 24.04 have Node.js 18, so on Linux with an older Node.js, `herdspace add mermaid-cli` downloads the Node.js that `tools/versions.tsv` pins, from nodejs.org, to `~/.local/share/herdspace/node`. It checks the file against its pinned checksum, and runs `npm` and `mmdc` with that Node.js. The Node.js of the system stays as it is. On macOS, Homebrew has a new Node.js. When a package under the lockfile has a security alert, `overrides` in `package.json` takes the fixed version of that package. The command `mmdc` in `~/.local/bin` starts mermaid-cli with the settings of Puppeteer for the machine. mermaid-cli draws each diagram in a copy of Chromium. The npm packages take about 520 MB, and Chromium about 260 MB.
 
 | System | Chromium |
 |--------|----------|
@@ -281,7 +281,7 @@ mermaid-cli is an npm package, on Linux and on macOS. Node.js and npm are part o
 | Debian on ARM | Google publishes no Chromium for Linux on ARM, so herdspace asks to install the `chromium` package of Debian with `sudo apt-get`. |
 | Ubuntu on ARM | Ubuntu has Chromium only as a snap, which mermaid-cli cannot use. The reader shows the source of each diagram. |
 
-`herdspace remove mermaid-cli` keeps `~/.cache/puppeteer`, because other programs can use it.
+`herdspace remove mermaid-cli` keeps `~/.cache/puppeteer`, because other programs can use it. It removes the Node.js that herdspace downloaded for mermaid-cli.
 
 herdspace changes only the tools that it added. If you installed a tool yourself, `herdspace add` and `herdspace remove` leave it, and the palette uses it. `herdspace uninstall` removes the tools that herdspace added.
 

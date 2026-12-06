@@ -118,6 +118,36 @@ else:
         digest = hashlib.sha256(urllib.request.urlopen(url, timeout=60).read()).hexdigest()
         lines.append("\t".join(["ncdu", found[-1], arch, url, digest]))
 
+# Node.js is not on GitHub. herdspace add mermaid-cli uses it on a system
+# whose Node.js is older than Puppeteer needs (Debian 12, Ubuntu 24.04). This
+# takes the newest release of the line NODE_LINE that is at least MIN_AGE old,
+# with the checksums of its SHASUMS256.txt. Before the commit, check that file
+# with its signature: https://github.com/nodejs/node#verifying-binaries
+# Node.js 26 for Linux needs libatomic.so.1, which a minimal Debian 12 does not
+# have, so the line stays at 24 (an LTS until April 2028). Before a move to a
+# new line, run its node --version in a fresh debian:12 container.
+NODE = "https://nodejs.org/dist"
+NODE_LINE = 24
+NODE_ARCH = {"x86_64": "x64", "aarch64": "arm64"}
+index = json.load(urllib.request.urlopen(f"{NODE}/index.json", timeout=30))
+settled = [r for r in index if r["version"].startswith(f"v{NODE_LINE}.") and r.get("lts")
+           and datetime.datetime.fromisoformat(r["date"]).replace(tzinfo=datetime.timezone.utc) <= CUTOFF]
+if not settled:
+    raise SystemExit(f"No release of Node.js {NODE_LINE} is old enough.")
+node_release = max(settled, key=lambda r: version_key(r["version"][1:]))
+node_version = node_release["version"][1:]
+old = pinned_lines.get("node")
+if old and version_key(old[0].split("\t")[1]) >= version_key(node_version):
+    lines.extend(old)
+else:
+    sums = urllib.request.urlopen(f"{NODE}/v{node_version}/SHASUMS256.txt", timeout=30).read().decode()
+    for arch, name in NODE_ARCH.items():
+        file = f"node-v{node_version}-linux-{name}.tar.gz"
+        digest = [l.split()[0] for l in sums.splitlines() if l.endswith("  " + file)]
+        if len(digest) != 1:
+            raise SystemExit(f"No checksum for {file}")
+        lines.append("\t".join(["node", node_version, arch, f"{NODE}/v{node_version}/{file}", digest[0]]))
+
 with open("versions.tsv", "w", encoding="utf-8") as handle:
     handle.write("\n".join(lines) + "\n")
 

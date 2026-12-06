@@ -77,7 +77,7 @@ To see the installed version, run `herdspace --version`. The [release list](http
 
 | What | Where | How to update |
 |------|-------|---------------|
-| Linux release files and their checksums | `tools/versions.tsv` | `tools/update-versions.sh` |
+| Linux release files and their checksums, and the Node.js for mermaid-cli on an older system | `tools/versions.tsv` | `tools/update-versions.sh` |
 | Shell plugins and Auto Title commits | `tools/versions.env` | `tools/update-versions.sh` |
 | macOS tools | Homebrew | `brew upgrade`, and then run the server setup again |
 | Neovim plugins | `config/nvim/lazy-lock.json` | `:Lazy update`, and then copy the file from `~/.config/herdspace-nvim/` |

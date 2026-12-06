@@ -14,6 +14,10 @@
 # versions in the state folder, and ~/.local/bin/mmdc links to it. Puppeteer
 # downloads the headless shell of Chromium to ~/.cache/puppeteer. On Linux, Chromium needs some
 # system libraries. herdspace add asks before it installs them with apt-get.
+# Puppeteer needs Node.js NODE_FLOOR or newer. When the Node.js of the system
+# is older (Node.js 18 on Debian 12 and Ubuntu 24.04), herdspace add downloads
+# the pinned Node.js of tools/versions.tsv to the state folder, checks it
+# against its checksum, and runs npm and mmdc with it. The system Node.js stays.
 #
 # ${STATE}/tools lists the tools that herdspace installed, one name a line.
 # herdspace update, herdspace remove, and herdspace uninstall use that list, so
@@ -116,7 +120,7 @@ tool_pin() {
 tool_current() {
   if tool_npm "$1"; then
     [ -f "${TOOLS_LIB}/$1/package-lock.json" ] &&
-      [ "$(cat "$(tools_state)/installed/$1" 2>/dev/null)" = "$(tools_sha "${TOOLS_LIB}/$1/package-lock.json")" ] &&
+      [ "$(cat "$(tools_state)/installed/$1" 2>/dev/null)" = "$(tool_npm_stamp "$1")" ] &&
       [ -x "${HOME}/.local/bin/$(tool_command "$1")" ]
   elif [ "$(uname -s)" = "Darwin" ]; then
     brew list --formula "$1" >/dev/null 2>&1
@@ -234,13 +238,91 @@ chromium_libs() {
   printf '  [todo] Install them later: %sapt-get install -y --no-install-recommends %s\n' "$sudo" "$missing"
 }
 
+# The oldest Node.js that Puppeteer accepts, for mermaid-cli.
+NODE_FLOOR=22.12
+
+# node_ok PROGRAM succeeds if the Node.js PROGRAM is NODE_FLOOR or newer.
+node_ok() {
+  local version
+  version="$("$1" --version 2>/dev/null || true)"
+  version="${version#v}"
+  [ -n "$version" ] || return 1
+  [ "$(printf '%s\n%s\n' "$version" "$NODE_FLOOR" | sort -t . -k 1,1n -k 2,2n -k 3,3n | head -n 1)" = "$NODE_FLOOR" ]
+}
+
+# node_own_needed succeeds if mermaid-cli needs the Node.js of herdspace: on
+# Linux, when the system has no Node.js NODE_FLOOR or newer.
+node_own_needed() {
+  [ "$(uname -s)" = Linux ] || return 1
+  local node
+  node="$(command -v node 2>/dev/null || true)"
+  [ -z "$node" ] || ! node_ok "$node"
+}
+
+# node_own_dir prints the folder of the pinned Node.js of herdspace.
+node_own_dir() { printf '%s/node/%s' "$(tools_state)" "$(tool_pin node | cut -f2)"; }
+
+# tool_npm_stamp NAME prints what installed/NAME holds when NAME is current:
+# the checksum of its lockfile, and the version of the Node.js of herdspace
+# when NAME runs with it.
+tool_npm_stamp() {
+  local stamp
+  stamp="$(tools_sha "${TOOLS_LIB}/$1/package-lock.json")"
+  if node_own_needed; then stamp="${stamp} node-$(tool_pin node | cut -f2)"; fi
+  printf '%s' "$stamp"
+}
+
+# node_fetch installs the pinned Node.js to the state folder, after a check of
+# its checksum, and removes the older ones that herdspace installed.
+node_fetch() {
+  local line version url sha tmp file dir
+  line="$(tool_pin node)"
+  [ -n "$line" ] || { printf '  [err]  No pinned Node.js for this processor (%s). Run herdspace update, and try again.\n' "$(uname -m)" >&2; return 1; }
+  version="$(printf '%s' "$line" | cut -f2)"
+  url="$(printf '%s' "$line" | cut -f4)"
+  sha="$(printf '%s' "$line" | cut -f5)"
+  dir="$(tools_state)/node/${version}"
+  if [ -x "${dir}/bin/node" ] && node_ok "${dir}/bin/node"; then return 0; fi
+  tmp="$(mktemp -d)"
+  file="${tmp}/$(basename "$url")"
+  printf '  Downloading Node.js %s for mermaid-cli, because Puppeteer needs Node.js %s or newer.\n' "$version" "$NODE_FLOOR"
+  if ! tool_download "$url" "$file"; then
+    rm -rf "$tmp"
+    printf '  [err]  Could not download %s.\n' "$url" >&2
+    return 1
+  fi
+  if [ "$(tools_sha "$file")" != "$sha" ]; then
+    rm -rf "$tmp"
+    printf '  [err]  The checksum of Node.js %s does not match. Nothing was installed.\n' "$version" >&2
+    return 1
+  fi
+  rm -rf "$(tools_state)/node"
+  mkdir -p "$dir"
+  if ! tar -xzf "$file" -C "$dir" --strip-components 1 || ! node_ok "${dir}/bin/node"; then
+    rm -rf "$tmp" "$(tools_state)/node"
+    printf '  [err]  Node.js %s does not run on this system.\n' "$version" >&2
+    return 1
+  fi
+  rm -rf "$tmp"
+}
+
 # tool_npm_install NAME installs the npm packages of NAME in the state folder,
 # with npm ci and the lockfile in lib/herdspace/NAME, and links its command
 # in ~/.local/bin. npm ci checks each package against its checksum in the
 # lockfile. Puppeteer downloads only the headless shell of Chromium.
 tool_npm_install() {
-  local name="$1" src dir cmd lock version
-  command -v npm >/dev/null 2>&1 || { printf '  [err]  %s needs npm, which comes with Node.js. Run herdspace update, and try again.\n' "$name" >&2; return 1; }
+  local name="$1" src dir cmd lock version node_bin="" node
+  if node_own_needed; then
+    node_fetch || return 1
+    node_bin="$(node_own_dir)/bin"
+  else
+    node="$(command -v node 2>/dev/null || true)"
+    if [ -z "$node" ] || ! node_ok "$node"; then
+      printf '  [err]  %s needs Node.js %s or newer. Update Node.js (on macOS: brew upgrade node), and try again.\n' "$name" "$NODE_FLOOR" >&2
+      return 1
+    fi
+    command -v npm >/dev/null 2>&1 || { printf '  [err]  %s needs npm, which comes with Node.js. Run herdspace update, and try again.\n' "$name" >&2; return 1; }
+  fi
   src="${TOOLS_LIB}/${name}"
   lock="${src}/package-lock.json"
   [ -f "$lock" ] || { printf '  [err]  No lockfile for %s in %s. Run herdspace update, and try again.\n' "$name" "$src" >&2; return 1; }
@@ -257,7 +339,8 @@ tool_npm_install() {
     browser="$(system_chromium || true)"
   fi
   printf '  npm installs %s %s and its packages, and Puppeteer downloads Chromium. This can take a few minutes.\n' "$name" "$version"
-  if ! (cd "$dir" && PUPPETEER_CHROME_SKIP_DOWNLOAD=true PUPPETEER_CHROME_HEADLESS_SHELL_SKIP_DOWNLOAD="$skip" npm ci --no-audit --no-fund --loglevel=error); then
+  if ! (cd "$dir" && { [ -z "$node_bin" ] || PATH="${node_bin}:${PATH}"; } &&
+    PUPPETEER_CHROME_SKIP_DOWNLOAD=true PUPPETEER_CHROME_HEADLESS_SHELL_SKIP_DOWNLOAD="$skip" npm ci --no-audit --no-fund --loglevel=error); then
     rm -rf "$dir"
     printf '  [err]  npm could not install %s.\n' "$name" >&2
     return 1
@@ -269,10 +352,14 @@ tool_npm_install() {
   if [ "$(id -u)" = 0 ]; then config="${config}\"args\": [\"--no-sandbox\"]"; else config="${config}\"args\": []"; fi
   printf '%s}\n' "$config" >"${dir}/puppeteer.json"
   rm -f "${HOME}/.local/bin/${cmd}"
-  printf '#!/bin/sh\n# herdspace: %s with the settings of Puppeteer for this machine.\nexec "%s" -p "%s" "$@"\n' \
-    "$name" "${dir}/node_modules/.bin/${cmd}" "${dir}/puppeteer.json" >"${HOME}/.local/bin/${cmd}"
+  # With the Node.js of herdspace, the command runs with it, not with the
+  # node of the PATH.
+  local run="\"${dir}/node_modules/.bin/${cmd}\""
+  [ -z "$node_bin" ] || run="\"${node_bin}/node\" ${run}"
+  printf '#!/bin/sh\n# herdspace: %s with the settings of Puppeteer for this machine.\nexec %s -p "%s" "$@"\n' \
+    "$name" "$run" "${dir}/puppeteer.json" >"${HOME}/.local/bin/${cmd}"
   chmod 755 "${HOME}/.local/bin/${cmd}"
-  tools_sha "$lock" >"$(tools_state)/installed/${name}"
+  tool_npm_stamp "$name" >"$(tools_state)/installed/${name}"
   printf '  [ok]   %s %s: %s is in ~/.local/bin.\n' "$name" "$version" "$cmd"
 }
 
@@ -293,7 +380,7 @@ tool_install() {
 # tool_uninstall NAME removes NAME, and drops it from the list of herdspace.
 tool_uninstall() {
   if tool_npm "$1"; then
-    rm -rf "$(tools_state)/npm/$1" "${HOME}/.local/bin/$(tool_command "$1")" "$(tools_state)/installed/$1"
+    rm -rf "$(tools_state)/npm/$1" "$(tools_state)/node" "${HOME}/.local/bin/$(tool_command "$1")" "$(tools_state)/installed/$1"
     printf '  The copy of Chromium in ~/.cache/puppeteer stays, because other programs can use it. To free the space, remove that folder.\n'
   elif [ "$(uname -s)" = "Darwin" ]; then
     ! brew list --formula "$1" >/dev/null 2>&1 || brew uninstall "$1" || return 1
