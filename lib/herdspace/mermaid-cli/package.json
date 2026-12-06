@@ -9,5 +9,8 @@
   "overrides": {
     "zod": "4.6.7",
     "katex": "0.18.11"
+  },
+  "allowScripts": {
+    "puppeteer@25.19.0": true
   }
 }

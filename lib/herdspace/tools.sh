@@ -338,6 +338,12 @@ tool_npm_install() {
     skip=true  # No Chromium of Google for Linux on ARM: use the one of the system.
     browser="$(system_chromium || true)"
   fi
+  # Puppeteer unpacks the zip file of Chromium with the unzip of the system.
+  if [ "$skip" = false ] && [ "$(uname -s)" = Linux ] && ! command -v unzip >/dev/null 2>&1; then
+    rm -rf "$dir"
+    printf '  [err]  Puppeteer needs unzip to unpack Chromium. Install it (sudo apt-get install unzip), and try again.\n' >&2
+    return 1
+  fi
   printf '  npm installs %s %s and its packages, and Puppeteer downloads Chromium. This can take a few minutes.\n' "$name" "$version"
   if ! (cd "$dir" && { [ -z "$node_bin" ] || PATH="${node_bin}:${PATH}"; } &&
     PUPPETEER_CHROME_SKIP_DOWNLOAD=true PUPPETEER_CHROME_HEADLESS_SHELL_SKIP_DOWNLOAD="$skip" npm ci --no-audit --no-fund --loglevel=error); then
