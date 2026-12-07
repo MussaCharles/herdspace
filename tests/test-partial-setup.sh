@@ -132,6 +132,15 @@ gone "$H/.local/share/herdspace/before.Ab12Cd" 'the next run removes a half reco
 lacks "$(cat "$H/.local/share/herdspace/manifest.tsv")" 'not-written.sh' 'the next run drops the manifest line of a file that is not there'
 cmp -s "$ROOT/lib/herdspace/uninstall.sh" "$H/.local/lib/herdspace/uninstall.sh" && pass 'the next run writes the whole folder' || fail 'the next run writes the whole folder'
 
+# A stop in the first file of a folder, before the manifest names the folder:
+# the uninstall still finds its temporary file.
+H="$tmp/first"
+mkdir -p "$H"
+stopped_seed "$H" '*/.common.sh.hs-tmp.*' "$STEPS"
+[ -n "$(find "$H/.local/lib/herdspace" -name '.common.sh.hs-tmp.*')" ] && pass 'the stop left a temporary file in a new folder' || fail 'the stop left a temporary file in a new folder'
+HOME="$H" "$ROOT/bin/herdspace" uninstall --yes >/dev/null 2>&1
+[ -z "$(leftovers "$H")" ] && pass 'the uninstall finds a temporary file that the manifest does not name' || fail "the uninstall finds the temporary file: $(leftovers "$H")"
+
 # ---------- 4: the message when a setup stops
 H="$tmp/four"
 mkdir -p "$H"

@@ -106,8 +106,12 @@ RUN_MARK="${STATE_DIR}/run-in-progress"
 # stopped setup can leave a temporary file.
 hs_tmp_dirs() {
   {
-    printf '%s\n' "$HOME" "${HOME}/.config/herdspace" "${HOME}/.local/bin" "$STATE_DIR"
+    printf '%s\n' "$HOME" "$STATE_DIR"
     [ ! -f "$MANIFEST" ] || awk -F '\t' '{ sub(/\/[^\/]*$/, "", $1); print $1 }' "$MANIFEST"
+    # The folders of the setup, also below them: a stop in the first file of
+    # a folder leaves a temporary file before the manifest names the folder.
+    find "${HOME}/.config" "${HOME}/.local/bin" "${HOME}/.local/lib/herdspace" "${HOME}/.local/lib/hopen" \
+      "${HOME}/Library/LaunchAgents" "${HOME}/Library/Application Support/lazygit" -maxdepth 4 -type d 2>/dev/null
   } | sort -u
 }
 
@@ -160,23 +164,24 @@ start_run_mark() {
     warn "The last setup, from $(cat "$RUN_MARK"), stopped before its end. This run cleans up after it and finishes the setup."
     clean_partial_run
   fi
+  # bash runs no EXIT trap for a signal with no trap of its own, so each
+  # signal prints the message too. A signal can come while the EXIT trap
+  # runs, so run_stopped prints only once.
+  trap 'run_stopped' EXIT
+  trap 'run_stopped; exit 130' INT
+  trap 'run_stopped; exit 143' TERM
+  trap 'run_stopped; exit 129' HUP
   mkdir -p "$STATE_DIR"
   date '+%Y-%m-%d %H:%M' >"${RUN_MARK}.tmp" && mv -f "${RUN_MARK}.tmp" "$RUN_MARK"
-  # bash runs no EXIT trap for a signal with no trap of its own, so a signal
-  # ends the script with exit, and the EXIT trap prints the message.
-  trap 'run_stopped' EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  trap 'exit 129' HUP
 }
 
 # run_stopped runs when the setup ends. While the run marker still exists, the
 # setup stopped before its end, so it says how to finish or undo it.
+RUN_STOPPED_SAID=0
 run_stopped() {
   local un="herdspace"
-  # A signal that comes now must not cut the message.
-  trap '' INT TERM HUP
-  [ -f "$RUN_MARK" ] || return 0
+  [ -f "$RUN_MARK" ] && [ "$RUN_STOPPED_SAID" -eq 0 ] || return 0
+  RUN_STOPPED_SAID=1
   [ -x "${HOME}/.local/bin/herdspace" ] || un="${REPO_ROOT}/bin/herdspace"
   warn "The setup stopped before its end. Run the same command again to finish it."
   warn "To undo what it did, run: ${un} uninstall --check, and then: ${un} uninstall"

@@ -48,7 +48,8 @@ for base in "$@"; do
     grep -qx 'arg=--skip-login-service' \$HOME/.local/share/herdspace/last-setup
     \$HOME/.local/bin/herdspace help | grep -q 'herdspace update'
     echo RESULT setup-saved
-    grep -q 'apt-get update failed' /tmp/setup.log
+    # The stopped run can do the apt-get update, so either log can have the warning.
+    grep -q 'apt-get update failed' /tmp/setup.log /tmp/stopped.log
     echo RESULT unsigned-source-warned
     echo \"RESULT bench setup=\$((\$(date +%s) - start))s\"
     tests/verify-server.sh linux
