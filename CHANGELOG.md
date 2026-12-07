@@ -8,6 +8,15 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 - A read-only project tree in a pane beside the agent. `hopen --tree` (the key `Cmd+B` on a Mac, `Ctrl+Shift+B` on Linux, or the prefix, then `E`, and the palette action "Layout: Show, focus, or hide the project tree on the left") opens the tree on the left of the current pane, focuses a tree that shows, and closes a tree that has the focus. The tree shows the git repository of the pane. Each file and folder has the color and the letter of its git status (added, changed, new, deleted, conflict, ignored), and a changed file shows its added and removed lines. `b` shows only the files that the branch changed against the default branch. `Enter` opens a file in the code viewer in a pane next to the tree, `o` asks where, and `d` shows the git diff of the file. The tree draws at once, reads only the folders that you open, runs git in the background, and refreshes once after a burst of changes. `hopen --tree-here` shows the tree in the current terminal. See [The project tree](docs/files.md#the-project-tree).
 
+### Changed
+
+- The pinned tools move to newer releases: delta 0.23.0, Node.js 24.23.0 (the Node.js that herdspace downloads on Linux for mermaid-cli), the herdr-auto-title plugin 0.26.0, and the Oh My Zsh commit of the shell. The Neovim plugin lock moves gitsigns.nvim, nvim-lspconfig, nvim-treesitter, render-markdown.nvim, SchemaStore.nvim, and tokyonight.nvim to newer commits. None of the release notes lists a breaking change that herdspace uses.
+
+### Fixed
+
+- The setup and `herdspace add mermaid-cli` no longer print `[ok]` when the download of Chromium for the diagrams fails. npm still succeeds in that case, and `mmdc` fails later, when the viewer or the Markdown reader draws a diagram. After the install, herdspace now draws a one-line diagram to a temporary file. If that fails, it prints a warning with the command to try again (`herdspace add mermaid-cli`), installs nothing, and shows the step as failed in the summary. The rest of the setup goes on.
+- The install of mermaid-cli no longer prints a deprecation warning for KaTeX. The lockfile of mermaid-cli forced KaTeX 0.18.11, which its authors marked as deprecated, because they published it with breaking changes. It now forces KaTeX 0.19.1, which has the same security fixes. Diagrams with math still draw.
+
 ## [0.30.1] - 2026-12-07
 
 ### Fixed
