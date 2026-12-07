@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The pinned tools move to newer releases: delta 0.23.0, Node.js 24.23.0 (the Node.js that herdspace downloads on Linux for mermaid-cli), the herdr-auto-title plugin 0.26.0, and the Oh My Zsh commit of the shell. The Neovim plugin lock moves gitsigns.nvim, nvim-lspconfig, nvim-treesitter, render-markdown.nvim, SchemaStore.nvim, and tokyonight.nvim to newer commits. None of the release notes lists a breaking change that herdspace uses.
+
 ### Fixed
 
 - The setup and `herdspace add mermaid-cli` no longer print `[ok]` when the download of Chromium for the diagrams fails. npm still succeeds in that case, and `mmdc` fails later, when the viewer or the Markdown reader draws a diagram. After the install, herdspace now draws a one-line diagram to a temporary file. If that fails, it prints a warning with the command to try again (`herdspace add mermaid-cli`), installs nothing, and shows the step as failed in the summary. The rest of the setup goes on.
