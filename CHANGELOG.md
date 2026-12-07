@@ -4,18 +4,20 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-07
+
 ### Added
 
 - `herdspace uninstall` puts the machine back in the state that it had before the first setup. The first setup records the login shell and the installed packages in `~/.local/share/herdspace/before`, and each file or folder of yours that it replaces, with its backup. The uninstall puts back each replaced file or folder from its backup (when you did not change the herdspace copy), sets the login shell back on Linux (when the setup changed it and it is still zsh), and lists the Homebrew and apt packages that the setup added. It removes those packages only when you answer yes, or with the new `--remove-packages`. A package from before the setup never goes. `herdspace uninstall --check` shows all of it first. A setup from an older release has no record, so its uninstall works as before, and says so.
 
 ### Changed
 
-- `--yes` (and the new short form `-y`) now answers every question of the setup, not only the prerequisites. A changed file gets the herdspace version after a backup, as with `--replace-all`. Your own `~/.zshrc` gets only the block of the shell extras, your own `~/.config/nvim` stays, the keys are the herdspace keys, no optional tool is added, and no export moves from your bash files. `--keep-existing` still wins for the files. The summary at the end lists each answer that `--yes` gave. It works with `bootstrap.sh`, `herdspace update --yes`, and `herdspace uninstall --yes`. A password for `sudo` is still asked for.
+- `--yes` (and the new short form `-y`) now answers every question of the setup, not only the prerequisites. A changed file gets the herdspace version after a backup, as with `--replace-all`. Your own `~/.zshrc` gets only the block of the shell extras, your own `~/.config/nvim` stays, the keys are the herdspace keys, no optional tool is added, and no export moves from your bash files. `--keep-existing` still wins for the files. The summary at the end lists each answer that `--yes` gave. It works with `bootstrap.sh` and `herdspace update --yes`. `herdspace uninstall --yes` still keeps the packages that the setup added, unless you also add `--remove-packages`. A password for `sudo` is still asked for.
 
 ### Fixed
 
 - On macOS, the setup no longer fails at "Python 3.11 or later for hopen" when an older `python3` comes first on PATH, for example from pyenv, conda, or the python.org installer. The check looks for any Python 3.11 or later: on PATH under each name, and then in the Homebrew folders, so it finds the Python that `brew install python` just installed. If the install really fails, the message says why, and it no longer tells you to run the command that just failed. The setup saves the Python that it found in `~/.local/share/herdspace/python`, and `hopen` starts that Python, so an older `python3` first on PATH does not run `hopen` either. The real program behind a pyenv shim is saved, because a shim can start another Python in each folder.
-- A setup that stops before its end (Ctrl-C, a lost connection, a kill, or an error) no longer leaves a half-written file. Each file, the manifest, and each program goes in place with one rename. The setup writes a marker at its start and removes it at its end. When a setup stops, it says how to finish or undo it, the next run says that the last setup stopped and cleans up after it, and `--check` lists it. On Linux, the next run first finishes a package install that stopped in the middle. `herdspace uninstall` works after a stopped setup, and removes its temporary files.
+- A setup that stops before its end (Ctrl-C, a lost connection, a kill, or an error) no longer leaves a half-written file. Each file, the manifest, and each program goes in place with one rename. The setup writes a marker at its start and removes it at its end. When a setup stops, it says how to finish or undo it, the next run says that the last setup stopped and cleans up after it, and `--check` lists it. On Linux, the next run waits for an `apt-get` that still runs, and first finishes a package install that stopped in the middle. `herdspace uninstall` works after a stopped setup, and removes its temporary files.
 
 ### Security
 
@@ -588,7 +590,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.29.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.30.0...HEAD
+[0.30.0]: https://github.com/MussaCharles/herdspace/compare/0.29.0...0.30.0
 [0.29.0]: https://github.com/MussaCharles/herdspace/compare/0.28.0...0.29.0
 [0.28.0]: https://github.com/MussaCharles/herdspace/compare/0.27.1...0.28.0
 [0.27.1]: https://github.com/MussaCharles/herdspace/compare/0.27.0...0.27.1
