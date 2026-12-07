@@ -20,8 +20,24 @@ setup_server_files() {
   # The bash modules of an older hopen, which the Python package replaced.
   prune_tree "${REPO_ROOT}/lib/hopen" "${HOME}/.local/lib/hopen"
   install_file "${REPO_ROOT}/bin/hopen" "${HOME}/.local/bin/hopen" 755
+  save_hopen_python
   install_file "${REPO_ROOT}/bin/herdr-update-check" "${HOME}/.local/bin/herdr-update-check" 755
   install_tree "${REPO_ROOT}/config/templates" "${HOME}/.config/hopen/templates"
+}
+
+# save_hopen_python writes the path of a Python 3.11 or later to
+# ~/.local/share/herdspace/python. bin/hopen starts that Python, so that an
+# older python3 that comes first on PATH does not run hopen. A pyenv shim can
+# start another Python in each folder, so the file gets the real program of
+# the Python behind the shim.
+save_hopen_python() {
+  local py file="${STATE_DIR}/python"
+  [ "$MODE" != "check" ] || return 0
+  py="$(find_python)" || { rm -f "$file"; return 0; }
+  case "$py" in */shims/*) py="$("$py" -I -c 'import sys; print(sys.executable)' 2>/dev/null)" || return 0 ;; esac
+  [ "$(cat "$file" 2>/dev/null)" = "$py" ] && return 0
+  mkdir -p "$STATE_DIR"
+  printf '%s\n' "$py" >"${file}.tmp" && mv -f "${file}.tmp" "$file"
 }
 
 # shellcheck source=lib/herdspace/herdrconf.sh
