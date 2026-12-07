@@ -119,7 +119,8 @@ Each of these mistakes broke the setup one time:
 ## Rules
 
 - A second run must change nothing. `tests/test-idempotent.sh` proves it.
-- Replace a file that a person changed only after the person says yes, or with `--replace-all`.
+- Replace a file that a person changed only after the person says yes, or with `--replace-all` or `--yes`.
+- `--yes` (`-y`, `ASSUME_YES=1`) answers every question: a new question must check `ASSUME_YES` first, give the answer of Enter (for a changed file: replace after a backup), and record it with `yes_note TEXT`, which `finish_run` lists. It never skips `sudo`, and an explicit `--keep-existing` wins for files. `tests/test-ui.sh` and `tests/test-idempotent.sh` cover it.
 - Do not change system settings beyond the steps of the script. Do not run `sudo` without a need.
 - Read the source of a third-party plugin before you add it, and pin one commit.
 - If the license of another project does not allow it, do not copy its configuration file.

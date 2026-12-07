@@ -178,7 +178,7 @@ The first word is `server`, `client`, or `both`. The script finds the system. Pu
 | `--check` | Report what is done, missing, or different. Change nothing. |
 | `--keep-existing` | Add what is missing, and change no existing file. |
 | `--replace-all` | Use the repository version of every file, with backups. |
-| `--yes` | Install the missing prerequisites with no question. See [The prerequisites step](#the-prerequisites-step). |
+| `-y`, `--yes` | Answer every question of the setup with no prompt. It installs the missing prerequisites (see [The prerequisites step](#the-prerequisites-step)), replaces each changed file with the herdspace version after a backup, adds only the block of the shell extras to your own `~/.zshrc`, keeps your own `~/.config/nvim`, uses the herdspace keys, adds no optional tool, and moves no export from your bash files. `--keep-existing` wins over it for the files. The summary at the end lists each answer that `--yes` gave, and each backup. It does not skip a password: if `sudo` needs one, the setup asks for it or stops with the fix. |
 | `--version <tag>` | With `curl`: download another release. |
 | `--skip-nvim-tools` | Server: do not install the Neovim language tools. |
 | `--skip-login-service` | Server: do not start Herdr at login. |
@@ -439,6 +439,7 @@ Put these options after the role in the `curl` command, for example `bash -s -- 
 | `server` | Do what is missing, and ask about each file that you changed. |
 | `server --check` | Report what is done, missing, or different. Change nothing. |
 | `server --keep-existing` | Add what is missing, and change no existing file. |
+| `server --yes` | Answer every question with no prompt: each changed file gets the herdspace version after a backup, as with `--replace-all`, and every other question gets its default. See [Options](#options). |
 | `server --replace-all` | Use the repository version of every file, with no question. Each replaced file gets a backup. Your `~/.zshrc` only gets a block that loads the shell extras. Use it with care: a file that you changed can have more than the herdspace version. |
 
 These options work for a server and for a client. With no terminal, for example in a run by an agent, the script keeps your files and lists them.

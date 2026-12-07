@@ -156,7 +156,15 @@ setup_zshrc() {
   case "$MODE" in
     check) info "${file} is your own file, with no block that loads herdspace."; return 0 ;;
     replace) ZSHRC_ANSWER="extras" ;;
-    ask) [ ! -t 0 ] || ask_zshrc "$file" ;;
+    ask)
+      if [ "${ASSUME_YES:-0}" = "1" ]; then
+        # --yes adds the block that adds and never replaces, as --replace-all does.
+        ZSHRC_ANSWER="extras"
+        yes_note "Added the block of the shell extras at the end of your ~/.zshrc. Your own lines stay."
+      elif [ -t 0 ]; then
+        ask_zshrc "$file"
+      fi
+      ;;
   esac
   # shellcheck disable=SC2034 # common.sh reads ZSHRC_KEPT_NO_EXTRAS at the end of the run.
   case "$ZSHRC_ANSWER" in
@@ -331,12 +339,12 @@ move_bash_exports() {
   [ -n "$names" ] || { [ -z "$keep" ] || warn "Move these exports from your bash files to ~/.zshenv by hand:${keep}."; return 0; }
   key="$(printf '%s' "$names" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-64)"
   BASH_ENV_ANSWER="keep"
-  if [ "$MODE" = "ask" ] && [ -t 0 ] && [ "$(cat "$declined" 2>/dev/null)" != "$key" ]; then
+  if [ "$MODE" = "ask" ] && [ -t 0 ] && [ "${ASSUME_YES:-0}" != "1" ] && [ "$(cat "$declined" 2>/dev/null)" != "$key" ]; then
     # shellcheck disable=SC2086 # One word for each name.
     ask_bash_exports $names
   fi
   if [ "$BASH_ENV_ANSWER" != "move" ]; then
-    [ "$MODE" = "ask" ] && [ -t 0 ] && { mkdir -p "$STATE_DIR"; printf '%s' "$key" >"$declined"; }
+    [ "$MODE" = "ask" ] && [ -t 0 ] && [ "${ASSUME_YES:-0}" != "1" ] && { mkdir -p "$STATE_DIR"; printf '%s' "$key" >"$declined"; }
     info "Your bash files export variables that zsh does not have:${names}. See ${HS_DOC_BASE}/docs/setup.md#exports-from-your-bash-files"
     return 0
   fi

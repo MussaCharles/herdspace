@@ -136,6 +136,13 @@ decide_own_nvim() {
     DECISION="$ASK_ALL"
     return 0
   fi
+  # --yes gives the answer of Enter: keep your own Neovim. It saves no
+  # answer, so that a run at a terminal can still ask.
+  if [ "${ASSUME_YES:-0}" = "1" ] && [ ! -f "$OWN_NVIM_ANSWER" ]; then
+    DECISION="keep"
+    yes_note "Kept your own $(short_home "$OLD_NVIM_DIR"). The herdspace editor starts with: NVIM_APPNAME=herdspace-nvim nvim"
+    return 0
+  fi
   if [ -f "$OWN_NVIM_ANSWER" ] || [ ! -t 0 ]; then
     DECISION="keep"
     return 0
