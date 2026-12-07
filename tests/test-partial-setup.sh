@@ -186,5 +186,30 @@ gone "$H/.local/share/herdspace" 'the uninstall removes the state and the run ma
 [ -z "$(leftovers "$H")" ] && pass 'the uninstall removes the temporary files' || fail "the uninstall removes the temporary files: $(leftovers "$H")"
 [ "$(cat "$H/.zshrc")" = 'export MINE=1' ] && pass 'your ~/.zshrc stays as it was' || fail "your ~/.zshrc stays: $(cat "$H/.zshrc")"
 
+# ---------- 6: a stop in a git command of a pinned repository
+# A kill in git can leave .git/index.lock, and the next git command there fails.
+# The next run cleans up after the stopped setup, so the download goes on.
+up="$tmp/upstream"
+git init -q "$up"
+git -C "$up" -c user.name=t -c user.email=t@t commit -q --allow-empty -m one
+git -C "$up" config uploadpack.allowAnySHA1InWant true
+ref="$(git -C "$up" rev-parse HEAD)"
+H="$tmp/six"
+mkdir -p "$H"
+seed "$H" "start_run_mark; mkdir -p \"\$HOME/.oh-my-zsh\"; git -C \"\$HOME/.oh-my-zsh\" init -q; git -C \"\$HOME/.oh-my-zsh\" remote add origin 'file://$up'; touch \"\$HOME/.oh-my-zsh/.git/index.lock\"" >/dev/null
+here "$H/.oh-my-zsh/.git/index.lock" 'the stop left a git lock file'
+out="$(seed "$H" "start_run_mark; git_pin 'file://$up' \"\$HOME/.oh-my-zsh\" '$ref'")"; rc=$?
+[ "$rc" -eq 0 ] && pass 'the next run downloads the pinned repository after a stop in git' || fail "the next run downloads the pinned repository after a stop in git: ${rc}: ${out}"
+[ "$(git -C "$H/.oh-my-zsh" rev-parse HEAD 2>/dev/null)" = "$ref" ] && pass 'the pinned commit is in place' || fail 'the pinned commit is in place'
+gone "$H/.oh-my-zsh/.git/index.lock" 'the git lock file of the stopped setup is gone'
+lacks "$out" 'fatal:' 'git prints no error'
+# With no stopped setup, a lock file stays: a git command of a person can hold it.
+H="$tmp/six-b"
+mkdir -p "$H/.oh-my-zsh"
+git -C "$H/.oh-my-zsh" init -q
+touch "$H/.oh-my-zsh/.git/index.lock"
+seed "$H" "git_pin 'file://$up' \"\$HOME/.oh-my-zsh\" '$ref'" >/dev/null
+here "$H/.oh-my-zsh/.git/index.lock" 'with no stopped setup, the lock file stays'
+
 echo "RESULT failures=${failures}"
 exit $((failures > 0))

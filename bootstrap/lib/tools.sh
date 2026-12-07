@@ -3,9 +3,17 @@
 # bootstrap/lib/common.sh loads this file. It works with the bash 3.2 that macOS ships.
 
 # git_pin puts one commit of a repository in DEST, with no history.
+# A setup that stopped in a git command can leave a lock file, for example
+# .git/index.lock, and each later git command in that folder then fails. After
+# a stopped setup (HS_LAST_RUN_STOPPED=1, from clean_partial_run), git_pin
+# removes the lock files of DEST: the folder holds only the commit that the
+# setup pins, and no git command of the setup runs at that time.
 git_pin() {
   local url="$1" dest="$2" ref="$3"
-  if [ -d "${dest}/.git" ] && [ "$(git -C "$dest" rev-parse HEAD)" = "$ref" ]; then
+  if [ "${HS_LAST_RUN_STOPPED:-0}" = 1 ] && [ -d "${dest}/.git" ]; then
+    find "${dest}/.git" -name '*.lock' -type f -exec rm -f {} + 2>/dev/null || true
+  fi
+  if [ -d "${dest}/.git" ] && [ "$(git -C "$dest" rev-parse HEAD 2>/dev/null)" = "$ref" ]; then
     return 0
   fi
   local plugin
