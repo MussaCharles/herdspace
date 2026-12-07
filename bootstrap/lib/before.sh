@@ -181,10 +181,12 @@ RUN_STOPPED_SAID=0
 run_stopped() {
   local un="herdspace"
   [ -f "$RUN_MARK" ] && [ "$RUN_STOPPED_SAID" -eq 0 ] || return 0
-  RUN_STOPPED_SAID=1
   [ -x "${HOME}/.local/bin/herdspace" ] || un="${REPO_ROOT}/bin/herdspace"
   warn "The setup stopped before its end. Run the same command again to finish it."
   warn "To undo what it did, run: ${un} uninstall --check, and then: ${un} uninstall"
+  # The flag goes up after the message: a signal can cut this function, and
+  # its own trap must then print the message. A rare second copy does no harm.
+  RUN_STOPPED_SAID=1
 }
 
 # end_run_mark removes the run marker at the end of a setup.
