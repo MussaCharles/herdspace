@@ -80,18 +80,26 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# kill_tree SIGNAL PID sends SIGNAL to PID and to each process below it. It
-# stops each process first, from the top down, so that no process starts a
-# new child after the list of children was read.
-signal_tree() {
+# stop_tree PID stops PID and each process below it, from the top down, so
+# that no process starts a new child after its children were read. It prints
+# each process ID.
+stop_tree() {
   local child
-  kill "-$1" "$2" 2>/dev/null || true
-  for child in $(pgrep -P "$2"); do signal_tree "$1" "$child"; done
+  kill -STOP "$1" 2>/dev/null || return 0
+  echo "$1"
+  for child in $(pgrep -P "$1"); do stop_tree "$child"; done
 }
+
+# kill_tree SIGNAL PID sends SIGNAL to PID and to each process below it. The
+# list comes first: after a kill, a child has a new parent, and pgrep -P no
+# longer finds it.
 kill_tree() {
-  signal_tree STOP "$2"
-  signal_tree "$1" "$2"
-  signal_tree CONT "$2"
+  local pids
+  pids="$(stop_tree "$2")"
+  # shellcheck disable=SC2086 # One word for each process ID.
+  kill "-$1" $pids 2>/dev/null || true
+  # shellcheck disable=SC2086
+  kill -CONT $pids 2>/dev/null || true
 }
 
 # stop_setup_at LINES SIGNAL starts a server setup and stops it with SIGNAL
@@ -102,7 +110,7 @@ stop_setup_at() {
   run perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV or die' "$ROOT/bootstrap.sh" server --skip-nvim-tools >"${TEST_HOME}/stopped.log" 2>&1 </dev/null &
   pid=$!
   for _ in $(seq 1 600); do
-    [ "$(wc -l <"$manifest" 2>/dev/null || echo 0)" -ge "$1" ] && break
+    [ "$( (wc -l <"$manifest") 2>/dev/null || echo 0)" -ge "$1" ] && break
     kill -0 "$pid" 2>/dev/null || break
     sleep 0.2
   done
