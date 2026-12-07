@@ -398,7 +398,7 @@ The command never removes a project, a Herdr session, or Herdr. It never changes
 The first setup on a machine records the state before it changes anything, in `~/.local/share/herdspace/before`: the login shell, the installed Homebrew or apt packages, and later each file or folder of yours that the setup replaced, with its backup. Each later setup adds the packages that it installed. The uninstall uses the record:
 
 - A file or a folder of yours that the setup replaced goes back from its backup, when you did not change the herdspace copy. If you changed it, both stay, and the output gives the `mv` command that puts your old file back.
-- The login shell goes back to the shell from before the setup, when it is still the zsh of the setup. A shell that you chose later stays. Without `sudo` or a terminal for the password, the output gives the `chsh` command.
+- On Linux, the login shell goes back to the shell from before the setup, when the setup changed it and it is still zsh. On a Mac, the setup does not change the login shell. A shell that you chose later stays. Without `sudo` or a terminal for the password, the output gives the `chsh` command.
 - The packages that the setup installed, which were not there before it, are listed. They stay, unless you answer yes to the question, or add `--remove-packages`. `--yes` alone keeps them. A package that was there before the setup never goes. Homebrew keeps a formula that another formula needs, and apt removes nothing if it would remove another package with them. Homebrew itself stays.
 
 ```bash

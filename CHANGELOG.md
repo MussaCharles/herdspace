@@ -6,7 +6,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Added
 
-- `herdspace uninstall` puts the machine back in the state that it had before the first setup. The first setup records the login shell and the installed packages in `~/.local/share/herdspace/before`, and each file or folder of yours that it replaces, with its backup. The uninstall puts back each replaced file or folder from its backup (when you did not change the herdspace copy), sets the login shell back (when it is still the zsh of the setup), and lists the Homebrew and apt packages that the setup added. It removes those packages only when you answer yes, or with the new `--remove-packages`. A package from before the setup never goes. `herdspace uninstall --check` shows all of it first. A setup from an older release has no record, so its uninstall works as before, and says so.
+- `herdspace uninstall` puts the machine back in the state that it had before the first setup. The first setup records the login shell and the installed packages in `~/.local/share/herdspace/before`, and each file or folder of yours that it replaces, with its backup. The uninstall puts back each replaced file or folder from its backup (when you did not change the herdspace copy), sets the login shell back on Linux (when the setup changed it and it is still zsh), and lists the Homebrew and apt packages that the setup added. It removes those packages only when you answer yes, or with the new `--remove-packages`. A package from before the setup never goes. `herdspace uninstall --check` shows all of it first. A setup from an older release has no record, so its uninstall works as before, and says so.
 
 ### Security
 

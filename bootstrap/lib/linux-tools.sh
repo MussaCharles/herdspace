@@ -74,7 +74,12 @@ set_login_shell_zsh() {
       info "To use your bash aliases in zsh, see ${HS_DOC_BASE}/docs/setup.md#bash-aliases-in-zsh"
       ;;
   esac
-  run_root chsh -s "$zsh_path" "$(id -un)" || warn "Could not change the login shell. Run: chsh -s ${zsh_path}"
+  if run_root chsh -s "$zsh_path" "$(id -un)"; then
+    # The uninstall sets the shell back only when the setup changed it.
+    [ ! -d "$BEFORE_DIR" ] || : >"${BEFORE_DIR}/shell-set"
+  else
+    warn "Could not change the login shell. Run: chsh -s ${zsh_path}"
+  fi
 }
 
 # apt_ready NAME... exits 0 if each package is installed.

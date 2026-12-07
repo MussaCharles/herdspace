@@ -313,6 +313,9 @@ un_restore_files() {
 un_login_shell() {
   local before old now user
   before="$(un_before_dir)" || return 0
+  # Only a login shell that the setup changed goes back. On a Mac, the setup
+  # does not change it.
+  [ -f "${before}/shell-set" ] || return 0
   old="$(cat "${before}/shell" 2>/dev/null)"
   [ -n "$old" ] || return 0
   if [ "$(uname -s)" = "Darwin" ]; then

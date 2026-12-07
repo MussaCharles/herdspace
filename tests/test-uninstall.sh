@@ -263,6 +263,7 @@ fresh() {
   : >"$STUB_LOG"
   PATH="$tmp/bin4:$PATH" "$tmp/seed.sh" "$H" '
     save_before_state
+    : >"${STATE_DIR}/before/shell-set"
     printf "git\nlazygit\ngitdep\n" >"$FAKE/formulas"; printf "ghostty\n" >"$FAKE/casks"; printf "curl\nzsh\n" >"$FAKE/apt"; echo /bin/zsh >"$FAKE/shell"
     MODE=replace
     install_file "${REPO_ROOT}/config/lazygit/config.yml" "${HOME}/.config/lazygit/config.yml"
@@ -306,6 +307,11 @@ fresh fourb
 echo /usr/bin/fish >"$FAKE/shell"
 out="$(un4 --yes)"
 [ "$(cat "$FAKE/shell")" = /usr/bin/fish ] && pass 'a login shell that you chose after the setup stays' || fail 'a login shell that you chose after the setup stays'
+
+fresh fourc
+rm -f "$H/.local/share/herdspace/before/shell-set"
+out="$(un4 --yes)"
+[ "$(cat "$FAKE/shell")" = /bin/zsh ] && pass 'a login shell that the setup did not change stays' || fail 'a login shell that the setup did not change stays'
 
 fresh five
 out="$(un4 --yes --remove-packages)"
