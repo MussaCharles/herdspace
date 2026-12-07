@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-07
+
 ### Fixed
 
 - On macOS, the setup prints paths in the home folder as `~/...` again. The bash of macOS (bash 3.2) printed `\~/...`, so a command in a message, for example the undo command after a Ctrl-C or the command that puts a backup back, did not run when you copied it.
@@ -594,7 +596,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.30.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.30.1...HEAD
+[0.30.1]: https://github.com/MussaCharles/herdspace/compare/0.30.0...0.30.1
 [0.30.0]: https://github.com/MussaCharles/herdspace/compare/0.29.0...0.30.0
 [0.29.0]: https://github.com/MussaCharles/herdspace/compare/0.28.0...0.29.0
 [0.28.0]: https://github.com/MussaCharles/herdspace/compare/0.27.1...0.28.0
