@@ -57,14 +57,20 @@ hopen_lib() {
   HOPEN_LIB="${self%/*}/../lib/hopen"
 }
 
-# hopen_python sets HOPEN_PY to the first Python of the list that is
-# installed. It does not start Python to ask its version, because that costs
+# hopen_python sets HOPEN_PY to the Python that the setup saved, or else to
+# the first Python of the list that is installed. It does not start Python to ask its version, because that costs
 # a start of Python for each run of hopen. __main__.py starts a python3.N of
 # 3.11 or later in its place when python3 is older, for example on Ubuntu
 # 22.04: 3.11 has tomllib for herdspace.toml. With no Python 3.11, python3
 # goes on, and it still reads a VS Code workspace file.
 hopen_python() {
   local py
+  # The setup saves a Python 3.11 or later here, because the first python3
+  # on PATH can be an older one, for example from pyenv or conda.
+  if [ -r "${HOME}/.local/share/herdspace/python" ]; then
+    IFS= read -r py <"${HOME}/.local/share/herdspace/python"
+    [ -n "$py" ] && [ -x "$py" ] && { HOPEN_PY="$py"; return 0; }
+  fi
   HOPEN_PY=python3
   for py in python3 python3.14 python3.13 python3.12 python3.11; do
     command -v "$py" >/dev/null 2>&1 && { HOPEN_PY="$py"; return 0; }
