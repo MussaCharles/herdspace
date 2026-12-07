@@ -39,6 +39,8 @@ Run each check. Do not install a missing tool without the agreement of the perso
 | A setup script or a configuration file | `tests/test-install.sh`, `tests/run-macos.sh`, `tests/run-linux.sh` |
 | `bin/herdspace` or `lib/herdspace/` | `tests/test-herdspace-cmd.sh` and `tests/test-uninstall.sh`, then `tests/run-linux.sh` and `tests/run-rollback.sh`, which runs `herdspace update --version` |
 | A file in `bootstrap/lib/` | `tests/test-ui.sh` and the other fast tests, then every `tests/run-*.sh` script |
+| How the setup writes a file, the run marker, or the uninstall | `tests/test-partial-setup.sh` and `tests/test-uninstall.sh`, then `tests/run-macos.sh server` and `tests/run-linux.sh`. Both stop a real setup in the middle; `run-macos.sh` stops its whole process group, as a Ctrl-C does |
+| How the setup finds Python | `tests/test-python-path.sh` |
 | A key, or the client setup | `tests/run-client-linux.sh` too |
 | The login service | `tests/run-systemd.sh` too |
 | The prerequisites step | `tests/run-prereqs.sh` |
