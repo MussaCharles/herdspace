@@ -152,6 +152,16 @@ jobs:
             docker exec "$c" ps -ef || true
             docker exec "$c" sh -c 'tail -n 40 /tmp/*.log' || true
           done
+      - name: Keep the logs
+        # The full output of the setup in the container, also after a hang.
+        # An artifact name cannot have the ":" of the image name.
+        if: always() && needs.changes.outputs.code == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-server-logs-${{ matrix.runner }}-${{ strategy.job-index }}
+          path: tests/.work/*.log
+          if-no-files-found: ignore
+          retention-days: 14
 
   linux-services:
     name: Linux login service and client keys
@@ -200,6 +210,11 @@ jobs:
       - name: Ctrl-C at a terminal
         if: needs.changes.outputs.code == 'true'
         run: tests/test-ctrl-c.sh
+      - name: The Neovim plugin step with a real Neovim
+        if: needs.changes.outputs.code == 'true'
+        # The Linux fast checks have no Neovim, so they skip the case with a
+        # failed lazy.nvim download. The setup above installed Neovim here.
+        run: tests/test-nvim-plugins.sh
       - name: The uninstall after a stopped setup, with the bash of macOS
         if: needs.changes.outputs.code == 'true'
         # /bin/bash, bash 3.2, comes first: a Homebrew bash on the PATH

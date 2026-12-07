@@ -35,7 +35,16 @@ for base in "$@"; do
     # A setup that a kill -9 stops in the middle, for example in apt-get. The
     # next run must clean up after it and finish.
     echo \"STEP \$(date -u +%H:%M:%S) stopped setup\"
-    timeout -s KILL 25 ./bootstrap.sh server ${flags} >/tmp/stopped.log 2>&1 </dev/null || true
+    # setsid gives the setup its own process group. The kill stops the whole
+    # group, also a Neovim that the setup started in the background, and the
+    # test waits until no process of the group is left.
+    setsid ./bootstrap.sh server ${flags} >/tmp/stopped.log 2>&1 </dev/null &
+    pg=\$!
+    sleep 25
+    kill -KILL -- -\$pg 2>/dev/null || true
+    for _ in \$(seq 1 50); do pgrep -g \$pg >/dev/null || break; sleep 0.2; done
+    if pgrep -g \$pg >/dev/null; then echo 'FAIL processes of the stopped setup are still alive'; ps -o pid,pgid,args -g \$pg; exit 1; fi
+    wait \$pg 2>/dev/null || true
     test -f \$HOME/.local/share/herdspace/run-in-progress || { tail -n 20 /tmp/stopped.log; exit 1; }
     echo RESULT stopped-setup-marked
     start=\$(date +%s)
