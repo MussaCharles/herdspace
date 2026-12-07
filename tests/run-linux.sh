@@ -42,9 +42,12 @@ for base in "$@"; do
     pg=\$!
     sleep 25
     kill -KILL -- -\$pg 2>/dev/null || true
-    for _ in \$(seq 1 50); do pgrep -g \$pg >/dev/null || break; sleep 0.2; done
-    if pgrep -g \$pg >/dev/null; then echo 'FAIL processes of the stopped setup are still alive'; ps -o pid,pgid,args -g \$pg; exit 1; fi
     wait \$pg 2>/dev/null || true
+    # The living processes of the group. A zombie, a dead process that its
+    # parent did not reap yet, does not count.
+    group_left() { ps -A -o pid=,pgid=,stat=,args= | awk -v g=\"\$1\" '\$2 == g && \$3 !~ /^Z/'; }
+    for _ in \$(seq 1 50); do [ -z \"\$(group_left \$pg)\" ] && break; sleep 0.2; done
+    if [ -n \"\$(group_left \$pg)\" ]; then echo 'FAIL processes of the stopped setup are still alive'; group_left \$pg; exit 1; fi
     test -f \$HOME/.local/share/herdspace/run-in-progress || { tail -n 20 /tmp/stopped.log; exit 1; }
     echo RESULT stopped-setup-marked
     start=\$(date +%s)
