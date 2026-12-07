@@ -14,9 +14,12 @@ status=0
 for base in "$@"; do
   tag="hb-test-$(printf '%s' "$base" | tr -c 'a-z0-9' '-')"
   log="tests/.work/${tag}.log"
+  # A STEP line names each phase, so that a job that hangs shows where.
+  echo "STEP $(date -u +%H:%M:%S) build ${base}"
   # shellcheck disable=SC2046 # build_flags prints one option or nothing.
   docker build -q $(build_flags) --build-arg "BASE=${base}" -f tests/Dockerfile.linux -t "$tag" . >"$log" 2>&1 || { echo "FAIL build ${base}"; tail -n 20 "$log"; status=1; continue; }
   apt_cache_args "$base"
+  echo "STEP $(date -u +%H:%M:%S) run ${base}"
   docker run --rm --name "${tag}-$$" ${APT_CACHE[@]+"${APT_CACHE[@]}"} "$tag" bash -c "
     set -eo pipefail
     # A package source with no signature makes apt-get update fail, as a local
@@ -31,6 +34,7 @@ for base in "$@"; do
     getent passwd tester | cut -d: -f7 >/tmp/shell-before
     # A setup that a kill -9 stops in the middle, for example in apt-get. The
     # next run must clean up after it and finish.
+    echo \"STEP \$(date -u +%H:%M:%S) stopped setup\"
     timeout -s KILL 25 ./bootstrap.sh server ${flags} >/tmp/stopped.log 2>&1 </dev/null || true
     test -f \$HOME/.local/share/herdspace/run-in-progress || { tail -n 20 /tmp/stopped.log; exit 1; }
     echo RESULT stopped-setup-marked
