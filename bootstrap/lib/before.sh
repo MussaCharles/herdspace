@@ -164,6 +164,9 @@ hs_tmp_dirs() {
 # manifest lines of files that it did not write. A file of yours stays.
 clean_partial_run() {
   local dir line manifest_tmp file dest
+  # git_pin (bootstrap/lib/tools.sh) reads this, and removes the lock files that a stop in git left.
+  # shellcheck disable=SC2034 # git_pin reads it.
+  HS_LAST_RUN_STOPPED=1
   while IFS= read -r dir; do
     [ -d "$dir" ] || continue
     while IFS= read -r file; do
