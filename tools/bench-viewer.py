@@ -2,10 +2,13 @@
 """Measure the code viewer (hopen --view): the first screen, a scroll frame,
 a jump to the end, and the start of the process in a pseudo terminal. Then
 the same for the folder list (hopen --view FOLDER) of a folder of 5,000
-entries, with git.
+entries, with git. Last, the project tree (hopen --tree-here) of a large
+repository: the first frame, an expanded folder, a refresh, and the run of git.
 
 Usage: tools/bench-viewer.py [FILE]   With no FILE, a file of 10,000 lines of
 Python from the modules of hopen. It prints one RESULT line for each number.
+Set BENCH_REPO=PATH to measure the project tree on a repository of yours,
+instead of the generated one of 50,000 files. Nothing in PATH changes.
 It uses its own temporary home, so it never reads or changes yours.
 """
 import os
@@ -21,7 +24,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
-from hopen import folder, viewer  # noqa: E402
+from hopen import folder, tree, viewer  # noqa: E402
 
 ROWS, COLS = 50, 120
 
@@ -160,6 +163,100 @@ def folder_git(path):
     return (time.perf_counter() - start) * 1000
 
 
+def sample_repo(work, folders=500, per_folder=100):
+    """A git repository of FOLDERS x PER_FOLDER files, with a few changes, an
+    untracked folder, and an ignored folder."""
+    path = os.path.join(work, "repo")
+    for n in range(folders):
+        os.makedirs(os.path.join(path, "src", f"module_{n // 25}", f"part_{n}"))
+        for k in range(per_folder):
+            with open(os.path.join(path, "src", f"module_{n // 25}", f"part_{n}", f"file_{k}.py"), "w") as f:
+                f.write("x = 1\n")
+    with open(os.path.join(path, ".gitignore"), "w") as f:
+        f.write("build/\n")
+    os.makedirs(os.path.join(path, "build", "out"))
+    os.makedirs(os.path.join(path, "data"))
+    for n in range(5000):  # One flat folder, as many projects have.
+        with open(os.path.join(path, "data", f"record_{n}.json"), "w") as f:
+            f.write("{}\n")
+    git = ["git", "-C", path, "-c", "user.name=b", "-c", "user.email=b@example.invalid", "-c", "commit.gpgsign=false"]
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+    subprocess.run(git + ["init", "-q"], check=True, env=env)
+    subprocess.run(git + ["add", "-A"], check=True, env=env)
+    subprocess.run(git + ["commit", "-qm", "sample"], check=True, env=env, capture_output=True)
+    for n in range(0, 100, 7):
+        with open(os.path.join(path, "src", "module_0", "part_0", f"file_{n}.py"), "w") as f:
+            f.write("x = 2\ny = 3\n")
+    os.makedirs(os.path.join(path, "scratch"))
+    with open(os.path.join(path, "scratch", "new.txt"), "w") as f:
+        f.write("new\n")
+    return path
+
+
+def tree_fresh(path, home):
+    null = os.open(os.devnull, os.O_WRONLY)
+    t = tree.Tree(path, home, fd_in=0, fd_out=null)
+    t.rows, t.cols, t.height = ROWS, COLS, ROWS - 1
+    return t
+
+
+def tree_first_frame(path, home):
+    start = time.perf_counter()
+    t = tree_fresh(path, home)
+    t.draw()
+    return (time.perf_counter() - start) * 1000
+
+
+def tree_git(path):
+    t = tree_fresh(path, "/nonexistent")
+    start = time.perf_counter()
+    tree.load_git(t.root, t.names_for_ignore(), True)
+    return (time.perf_counter() - start) * 1000
+
+
+def biggest(t):
+    """The row of the top folder with the most entries."""
+    folders = [n for n in t.rows_list if n.is_dir]
+    return max(folders, key=lambda n: len(os.listdir(t.path_of(n.rel))))
+
+
+def tree_expand(path, home):
+    """The time to open the biggest folder at the top, and to draw the frame."""
+    t = tree_fresh(path, home)
+    t.draw()
+    node = biggest(t)
+    start = time.perf_counter()
+    t.start_git = lambda: None  # Only the folder: git runs in the background.
+    t.expand(node)
+    t.draw()
+    return (time.perf_counter() - start) * 1000
+
+
+def tree_refresh(path, home):
+    """The time of a refresh after a change in an open folder: read the
+    folders that changed, make the rows, and draw. git runs in the background."""
+    t = tree_fresh(path, home)
+    t.start_git = lambda: None
+    t.expand(biggest(t))
+    t.git_result = tree.load_git(t.root, t.names_for_ignore(), False)
+    t.apply_git()
+    t.draw()
+    probe_start = time.perf_counter()
+    t.probe()
+    probe = (time.perf_counter() - probe_start) * 1000
+    marker = os.path.join(t.path_of(biggest(t).rel), "bench-new-file")
+    with open(marker, "w") as f:
+        f.write("x")
+    try:
+        start = time.perf_counter()
+        t.refresh()
+        t.draw()
+        took = (time.perf_counter() - start) * 1000
+    finally:
+        os.remove(marker)
+    return took, probe
+
+
 def best(fn, *args, runs=5):
     return min(fn(*args) for _ in range(runs))
 
@@ -188,6 +285,17 @@ def main():
         print(f"RESULT folder_git_ms={best(folder_git, where):.1f} (in the background, after the first frame)")
         process_start(where, home, [hopen, "--view", where])
         print(f"RESULT folder_process_start_ms={best(process_start, where, home, [hopen, '--view', where]):.1f}")
+        repo = os.environ.get("BENCH_REPO") or sample_repo(work)
+        count = sum(len(names) for _, _, names in os.walk(repo) if ".git" not in _)
+        print(f"RESULT tree_repo files={count}")
+        print(f"RESULT tree_first_frame_ms={best(tree_first_frame, repo, home):.2f}")
+        print(f"RESULT tree_expand_biggest_folder_ms={best(tree_expand, repo, home):.2f}")
+        refresh = min((tree_refresh(repo, home) for _ in range(5)), key=lambda r: r[0])
+        print(f"RESULT tree_refresh_ms={refresh[0]:.2f}")
+        print(f"RESULT tree_idle_probe_ms={refresh[1]:.3f} (each {tree.CHECK} s while idle)")
+        print(f"RESULT tree_git_ms={best(tree_git, repo, runs=3):.1f} (in the background, after the first frame)")
+        process_start(repo, home, [hopen, "--tree-here", repo])
+        print(f"RESULT tree_process_start_ms={best(process_start, repo, home, [hopen, '--tree-here', repo]):.1f}")
     finally:
         shutil.rmtree(work, True)
 

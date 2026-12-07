@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-from . import completion, convert, core, lists, mode, palette, panes, ports, prefix, quickopen, reader, search, sessions, tasks, templates, terminal, ui, viewer
+from . import completion, convert, core, lists, mode, palette, panes, ports, prefix, quickopen, reader, search, sessions, tasks, templates, terminal, tree, treepane, ui, viewer
 
 USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] [--trust]
        hopen            (in a terminal: choose a list from a menu)
@@ -33,6 +33,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --read FILE [--line N] [--search TEXT] [--no-images]
        hopen --view FILE[:LINE] [--line N] [--search TEXT]
        hopen --view FOLDER
+       hopen --tree | --tree-here [FOLDER]
        hopen --palette
        hopen --version"""
 
@@ -82,8 +83,12 @@ def parse(argv, version):
             o.action = "task"
             if args and not args[0].startswith("-"):
                 o.task = args.pop(0)
-        elif arg in ("--find", "--ports", "--palette", "--all", "--list", "--templates", "--terminal"):
+        elif arg in ("--find", "--ports", "--palette", "--all", "--list", "--templates", "--terminal", "--tree"):
             o.action = arg[2:]
+        elif arg == "--tree-here":
+            o.action = "tree-here"
+            if args and not args[0].startswith("-"):
+                o.view = args.pop(0)
         elif arg == "--quick-open":
             o.action = "quick"
         elif arg == "--quick-folder":
@@ -251,6 +256,10 @@ def main(version, self_path, argv):
         return ports.print_ports(home)
     if action == "terminal":
         return terminal.toggle(home, panes.Place.active(), here())
+    if action == "tree":
+        return treepane.toggle(home, panes.Place.active(), here())
+    if action == "tree-here":
+        return tree.view(os.path.abspath(o.view or here()), home)
     if action == "read":
         return reader.read(o.read, home, o.images, o.read_line, o.read_search)
     if action == "view":

@@ -110,3 +110,12 @@ key = ["cmd+j", "ctrl+shift+j", "prefix+t"]
 type = "shell"
 command = "exec \"$HOME/.local/bin/hopen\" --terminal"
 description = "Show or hide the terminal"
+
+# Show, focus, or hide a read-only project tree on the left of the pane, like
+# the file explorer of VS Code (Cmd+B there). The tree colors each file by its
+# git status. The key focuses a tree that shows, and closes a focused tree.
+[[keys.command]]
+key = ["cmd+b", "ctrl+shift+b", "prefix+e"]
+type = "shell"
+command = "exec \"$HOME/.local/bin/hopen\" --tree"
+description = "Show or hide the project tree"
