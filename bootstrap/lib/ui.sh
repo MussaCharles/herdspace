@@ -26,8 +26,11 @@ STEP_NUMBER=0
 # ui_home TEXT prints TEXT, with ~ for the home folder at a terminal. The plain
 # output keeps the full paths, because tests and the silent scan read them.
 ui_home() {
-  local text="$*"
-  if [ "$UI_COLOR" -eq 1 ]; then printf '%s' "${text//${HOME}\//\~/}"; else printf '%s' "$text"; fi
+  # The replacement comes from a variable: bash 3.2, the bash of macOS, keeps
+  # the backslash of a \~ in the pattern, and prints \~/ in place of ~/.
+  # shellcheck disable=SC2088 # A literal ~/ for the output, not a path.
+  local text="$*" tilde='~/'
+  if [ "$UI_COLOR" -eq 1 ]; then printf '%s' "${text//${HOME}\//$tilde}"; else printf '%s' "$text"; fi
 }
 info() {
   if [ "$UI_COLOR" -eq 1 ]; then printf '  %s\n' "$(ui_home "$*")"; else printf '  [info] %s\n' "$*"; fi

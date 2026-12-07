@@ -184,6 +184,12 @@ jobs:
       - name: macOS scripts with stubs
         if: needs.changes.outputs.code == 'true'
         run: tests/run-macos.sh
+      - name: Setup output with the bash of macOS
+        if: needs.changes.outputs.code == 'true'
+        run: tests/test-ui.sh
+      - name: Ctrl-C at a terminal
+        if: needs.changes.outputs.code == 'true'
+        run: tests/test-ctrl-c.sh
       - name: Show the logs
         if: failure()
         run: tail -n 80 tests/.work/*.log || true
