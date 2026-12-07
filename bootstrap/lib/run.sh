@@ -132,4 +132,5 @@ finish_run() {
     ok "Done."
   fi
   next_steps "$role"
+  end_run_mark
 }

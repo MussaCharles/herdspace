@@ -47,10 +47,10 @@ before_add_lines() {
   mv -f "$tmp" "$file"
 }
 
-# packages_since FILE prints the packages that are installed now and that are
-# not in FILE.
+# packages_since FILE [NOW] prints the packages that are installed now (or in
+# the list NOW) and that are not in FILE.
 packages_since() {
-  packages_now | sort -u | comm -13 <([ ! -f "$1" ] || sort -u "$1") -
+  if [ -n "${2:-}" ]; then sort -u "$2"; else packages_now | sort -u; fi | comm -13 <([ ! -f "$1" ] || sort -u "$1") -
 }
 
 # save_before_state runs at the start of each setup, before any change. On a
@@ -70,17 +70,22 @@ save_before_state() {
     : >"${tmp}/files.tsv"
     mv "$tmp" "$BEFORE_DIR"
   fi
-  # A run that stopped before its end left run-start. Count what it added.
-  [ ! -f "${BEFORE_DIR}/run-start" ] || record_added_packages
-  packages_now | sort -u >"${BEFORE_DIR}/run-start.tmp" && mv -f "${BEFORE_DIR}/run-start.tmp" "${BEFORE_DIR}/run-start"
+  # One list of the packages now. A run that stopped before its end left
+  # run-start: count what it added from the same list that becomes the new
+  # run-start, so that a package that its apt-get, still running, installs
+  # in between counts too.
+  packages_now | sort -u >"${BEFORE_DIR}/run-start.tmp"
+  [ ! -f "${BEFORE_DIR}/run-start" ] || record_added_packages "${BEFORE_DIR}/run-start.tmp"
+  mv -f "${BEFORE_DIR}/run-start.tmp" "${BEFORE_DIR}/run-start"
 }
 
-# record_added_packages adds the packages that this run installed, and that
-# were not there before the first setup, to the list of added packages.
+# record_added_packages [NOW] adds the packages that this run installed (up to
+# the list NOW), and that were not there before the first setup, to the list
+# of added packages.
 record_added_packages() {
   local new
   [ -d "$BEFORE_DIR" ] && [ -f "${BEFORE_DIR}/run-start" ] || return 0
-  new="$(packages_since "${BEFORE_DIR}/run-start" | comm -23 - <(sort -u "${BEFORE_DIR}/packages"))"
+  new="$(packages_since "${BEFORE_DIR}/run-start" "${1:-}" | comm -23 - <(sort -u "${BEFORE_DIR}/packages"))"
   before_add_lines "${BEFORE_DIR}/added" "$new"
   rm -f "${BEFORE_DIR}/run-start"
 }
@@ -95,3 +100,99 @@ before_note_backup() {
   awk -F '\t' -v d="$1" '$1 == d {found = 1} END {exit !found}' "${BEFORE_DIR}/files.tsv" 2>/dev/null && return 0
   printf '%s\t%s\n' "$1" "$2" >>"${BEFORE_DIR}/files.tsv"
 }
+
+# ---------- a setup that stopped before its end
+# The run marker exists while a setup runs. A setup that stops, for example
+# with Ctrl-C, a lost connection, or an error, leaves it, and the next run
+# sees it and cleans up first.
+RUN_MARK="${STATE_DIR}/run-in-progress"
+
+# hs_tmp_dirs prints the folders where a setup writes files, and so where a
+# stopped setup can leave a temporary file.
+hs_tmp_dirs() {
+  {
+    printf '%s\n' "$HOME" "$STATE_DIR"
+    [ ! -f "$MANIFEST" ] || awk -F '\t' '{ sub(/\/[^\/]*$/, "", $1); print $1 }' "$MANIFEST"
+    # The folders of the setup, also below them: a stop in the first file of
+    # a folder leaves a temporary file before the manifest names the folder.
+    find "${HOME}/.config" "${HOME}/.local/bin" "${HOME}/.local/lib/herdspace" "${HOME}/.local/lib/hopen" \
+      "${HOME}/Library/LaunchAgents" "${HOME}/Library/Application Support/lazygit" -maxdepth 4 -type d 2>/dev/null
+  } | sort -u
+}
+
+# clean_partial_run removes what a stopped setup left: the temporary files
+# next to the files that it wrote, a half-made record of the machine, and the
+# manifest lines of files that it did not write. A file of yours stays.
+clean_partial_run() {
+  local dir line manifest_tmp file dest
+  while IFS= read -r dir; do
+    [ -d "$dir" ] || continue
+    while IFS= read -r file; do
+      # A complete new file whose hash is in the manifest stopped just before
+      # its rename. The setup had decided to write it, so finish the rename.
+      dest="${file%.hs-tmp.*}"
+      dest="$(dirname "$file")/$(basename "$dest" | sed 's/^\.//')"
+      case "$file" in
+        *.hs-tmp.*)
+          if [ -n "$(manifest_get "$dest")" ] && [ "$(manifest_get "$dest")" = "$(file_sha "$file")" ]; then
+            mv -f "$file" "$dest"
+            continue
+          fi
+          ;;
+      esac
+      rm -f "$file"
+    done < <(find "$dir" -maxdepth 1 -type f \( -name '.*.hs-tmp.*' -o -name '.*.hs-new' \) 2>/dev/null)
+  done < <(hs_tmp_dirs)
+  find "$STATE_DIR" -maxdepth 1 -type d -name 'before.??????' -exec rm -rf {} + 2>/dev/null || true
+  rm -rf "${HOME}/.local/opt/neovim.hs-new"
+  rm -f "${BEFORE_DIR}/run-start.tmp" "${RUN_MARK}.tmp"
+  if [ -f "$MANIFEST" ]; then
+    manifest_tmp="$(hs_tmp "$MANIFEST")"
+    while IFS= read -r line; do
+      dir="${line%%$'\t'*}"
+      if [ -e "$dir" ] || [ -L "$dir" ]; then printf '%s\n' "$line"; fi
+    done <"$MANIFEST" >"$manifest_tmp"
+    mv -f "$manifest_tmp" "$MANIFEST"
+  fi
+  return 0
+}
+
+# start_run_mark writes the run marker. When the last setup stopped before
+# its end, it says so and cleans up first. A check changes nothing, and lists
+# the stopped setup as work to do.
+start_run_mark() {
+  if [ "$MODE" = "check" ]; then
+    [ ! -f "$RUN_MARK" ] || [ -n "${HS_SCAN:-}" ] || note_todo "the last setup, from $(cat "$RUN_MARK"), stopped before its end. Run the setup again to finish it"
+    return 0
+  fi
+  if [ -f "$RUN_MARK" ]; then
+    warn "The last setup, from $(cat "$RUN_MARK"), stopped before its end. This run cleans up after it and finishes the setup."
+    clean_partial_run
+  fi
+  # bash runs no EXIT trap for a signal with no trap of its own, so each
+  # signal prints the message too. A signal can come while the EXIT trap
+  # runs, so run_stopped prints only once.
+  trap 'run_stopped' EXIT
+  trap 'run_stopped; exit 130' INT
+  trap 'run_stopped; exit 143' TERM
+  trap 'run_stopped; exit 129' HUP
+  mkdir -p "$STATE_DIR"
+  date '+%Y-%m-%d %H:%M' >"${RUN_MARK}.tmp" && mv -f "${RUN_MARK}.tmp" "$RUN_MARK"
+}
+
+# run_stopped runs when the setup ends. While the run marker still exists, the
+# setup stopped before its end, so it says how to finish or undo it.
+RUN_STOPPED_SAID=0
+run_stopped() {
+  local un="herdspace"
+  [ -f "$RUN_MARK" ] && [ "$RUN_STOPPED_SAID" -eq 0 ] || return 0
+  [ -x "${HOME}/.local/bin/herdspace" ] || un="${REPO_ROOT}/bin/herdspace"
+  warn "The setup stopped before its end. Run the same command again to finish it."
+  warn "To undo what it did, run: ${un} uninstall --check, and then: ${un} uninstall"
+  # The flag goes up after the message: a signal can cut this function, and
+  # its own trap must then print the message. A rare second copy does no harm.
+  RUN_STOPPED_SAID=1
+}
+
+# end_run_mark removes the run marker at the end of a setup.
+end_run_mark() { rm -f "$RUN_MARK"; }

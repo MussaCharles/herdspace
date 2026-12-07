@@ -80,12 +80,66 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# stop_setup_at LINES SIGNAL starts a server setup in its own process group,
+# and sends SIGNAL to the whole group when the manifest has LINES lines: a
+# stop at a known point of the setup. A Ctrl-C or a hangup at a terminal also
+# reaches each process of the foreground group at once. It then waits until
+# no process of the group is left, so that none writes after the stop.
+stop_setup_at() {
+  local manifest="${TEST_HOME}/home/.local/share/herdspace/manifest.tsv" pgfile="${TEST_HOME}/stopped.pgid" pid pgid left
+  rm -f "$pgfile"
+  # perl makes a new process group and writes its ID. A job with & ignores
+  # SIGINT, so perl also sets it back, as at a terminal.
+  run perl -e 'setpgrp(0, 0); open(my $f, ">", shift) or die; print $f getpgrp(); close($f); $SIG{INT} = "DEFAULT"; exec @ARGV or die' \
+    "$pgfile" "$ROOT/bootstrap.sh" server --skip-nvim-tools >"${TEST_HOME}/stopped.log" 2>&1 </dev/null &
+  pid=$!
+  for _ in $(seq 1 600); do
+    [ -s "$pgfile" ] && [ "$( (wc -l <"$manifest") 2>/dev/null || echo 0)" -ge "$1" ] && break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.2
+  done
+  pgid="$(cat "$pgfile" 2>/dev/null)"
+  [ -n "$pgid" ] || { echo 'FAIL partial: the setup wrote no process group'; status=1; return 0; }
+  kill "-$2" -- "-$pgid" 2>/dev/null || true
+  for _ in $(seq 1 50); do
+    pgrep -g "$pgid" >/dev/null || break
+    sleep 0.2
+  done
+  left="$(pgrep -g "$pgid" | xargs ps -o pid=,stat=,command= -p 2>/dev/null)"
+  if [ -n "$left" ]; then
+    echo "FAIL partial: processes of the stopped setup are still alive: ${left}"
+    status=1
+    kill -KILL -- "-$pgid" 2>/dev/null || true
+  fi
+  wait "$pid" 2>/dev/null || true
+}
+
+# partial_runs stops the setup at several points, and checks that the
+# uninstall works after a stop and that the next run cleans up.
+partial_runs() {
+  local state="${TEST_HOME}/home/.local/share/herdspace" left
+  stop_setup_at 1 KILL
+  [ -f "${state}/run-in-progress" ] && echo 'PASS partial: a stopped setup leaves the run marker' || { echo 'FAIL partial: a stopped setup leaves the run marker'; status=1; }
+  out="$(run "$ROOT/bin/herdspace" uninstall --yes 2>&1)" && echo 'PASS partial: the uninstall works after a stop' || { echo "FAIL partial: the uninstall works after a stop: ${out}"; status=1; }
+  left="$(find "${TEST_HOME}/home/.local/share/herdspace" "${TEST_HOME}/home/.local/lib/herdspace" "${TEST_HOME}/home/.config/herdspace" -type f 2>/dev/null | head -n 3)"
+  [ -z "$left" ] && echo 'PASS partial: the uninstall after a stop leaves no file of herdspace' || { echo "FAIL partial: files are left: ${left}"; status=1; }
+  stop_setup_at 20 INT
+  grep -q 'The setup stopped before its end' "${TEST_HOME}/stopped.log" && echo 'PASS partial: Ctrl-C prints how to finish the setup' || { echo 'FAIL partial: Ctrl-C prints how to finish the setup'; tail -n 5 "${TEST_HOME}/stopped.log"; status=1; }
+  stop_setup_at 60 KILL
+  out="$(run "$ROOT/bootstrap.sh" server --skip-nvim-tools 2>&1)" || { echo "FAIL partial: the next run ends: ${out: -900}"; status=1; }
+  case "$out" in *'stopped before its end. This run cleans up'*) echo 'PASS partial: the next run names the stopped setup' ;; *) echo 'FAIL partial: the next run names the stopped setup'; status=1 ;; esac
+  [ ! -f "${state}/run-in-progress" ] && echo 'PASS partial: the next run removes the run marker' || { echo 'FAIL partial: the next run removes the run marker'; status=1; }
+  left="$(find "${TEST_HOME}/home" \( -name '*.hs-tmp.*' -o -name '*.hs-new' \) -not -path '*/.cache/*' | head -n 3)"
+  [ -z "$left" ] && echo 'PASS partial: no temporary file is left' || { echo "FAIL partial: temporary files are left: ${left}"; status=1; }
+}
+
 before="$(stat -f %m "$HOME/.config/herdr/config.toml" 2>/dev/null) $(find "$HOME/Library/LaunchAgents" -type f | wc -l)"
 status=0
 
 for target in "$@"; do
   case "$target" in
     server)
+      partial_runs
       run "$ROOT/bootstrap.sh" server --skip-nvim-tools || status=1
       run "$ROOT/tests/verify-server.sh" macos || status=1
       "$ROOT/tests/test-install.sh" || status=1
