@@ -9,6 +9,8 @@
 #   packages       the packages before the first setup, one "KIND<TAB>NAME" line each
 #   run-start      the packages at the start of the current run
 #   added          the packages that a setup installed, which were not there before
+#   packages-unknown  a package manager could not list its packages at the first setup,
+#                  so no package counts as added
 #   files.tsv      "PATH<TAB>BACKUP" for each file or folder of the person that the
 #                  setup replaced the first time, with its backup
 # A setup from before this record has no folder. The uninstall then does what
@@ -27,15 +29,39 @@ login_shell_now() {
 
 # packages_now prints the installed packages, one "KIND<TAB>NAME" line each:
 # brew-formula, brew-cask, or apt. It prints nothing for a missing manager.
+# It fails when a package manager cannot list its packages: an empty list
+# would make each package look new, and the uninstall would then offer to
+# remove packages that were there before the setup.
 packages_now() {
+  local out rc=0
   if command -v brew >/dev/null 2>&1; then
-    brew list --formula -1 2>/dev/null | sed 's/^/brew-formula\t/'
-    brew list --cask -1 2>/dev/null | sed 's/^/brew-cask\t/'
+    if out="$(brew list --formula -1 2>/dev/null)"; then
+      [ -z "$out" ] || printf '%s\n' "$out" | sed 's/^/brew-formula\t/'
+    else
+      rc=1
+    fi
+    if out="$(brew list --cask -1 2>/dev/null)"; then
+      [ -z "$out" ] || printf '%s\n' "$out" | sed 's/^/brew-cask\t/'
+    else
+      rc=1
+    fi
   fi
   if command -v dpkg-query >/dev/null 2>&1; then
-    dpkg-query -W -f '${Status}\t${Package}\n' 2>/dev/null | awk -F '\t' '$1 ~ /(install|hold) ok installed$/ {print "apt\t" $2}'
+    if out="$(dpkg-query -W -f '${Status}\t${Package}\n' 2>/dev/null)"; then
+      printf '%s\n' "$out" | awk -F '\t' '$1 ~ /(install|hold) ok installed$/ {print "apt\t" $2}'
+    else
+      rc=1
+    fi
   fi
-  return 0
+  return "$rc"
+}
+
+# packages_list FILE writes the sorted list of the packages to FILE, or fails
+# and writes no FILE when a package manager cannot list its packages.
+packages_list() {
+  local raw
+  raw="$(packages_now)" || return 1
+  printf '%s\n' "$raw" | awk 'NF' | sort -u >"$1"
 }
 
 # before_add_lines FILE LINES adds each line of LINES to FILE once.
@@ -47,17 +73,18 @@ before_add_lines() {
   mv -f "$tmp" "$file"
 }
 
-# packages_since FILE [NOW] prints the packages that are installed now (or in
-# the list NOW) and that are not in FILE.
+# packages_since FILE NOW prints the packages in the list NOW that are not in FILE.
 packages_since() {
-  if [ -n "${2:-}" ]; then sort -u "$2"; else packages_now | sort -u; fi | comm -13 <([ ! -f "$1" ] || sort -u "$1") -
+  sort -u "$2" | comm -13 <([ ! -f "$1" ] || sort -u "$1") -
 }
 
 # save_before_state runs at the start of each setup, before any change. On a
 # machine with no setup yet (no manifest), it records the login shell and the
 # packages. On each run with a record, it notes the packages at the start, so
 # that the end of the run knows which packages the run added. A check
-# changes nothing.
+# changes nothing. When a package manager cannot list its packages, the
+# record says so (packages-unknown), and no package counts as added: the
+# uninstall then removes no package.
 save_before_state() {
   local tmp
   [ "$MODE" != "check" ] || return 0
@@ -65,27 +92,39 @@ save_before_state() {
     [ ! -f "$MANIFEST" ] || return 0
     mkdir -p "$STATE_DIR"
     tmp="$(mktemp -d "${STATE_DIR}/before.XXXXXX")"
-    login_shell_now >"${tmp}/shell"
-    packages_now | sort -u >"${tmp}/packages"
+    login_shell_now >"${tmp}/shell" || true
+    if ! packages_list "${tmp}/packages"; then
+      : >"${tmp}/packages"
+      : >"${tmp}/packages-unknown"
+    fi
     : >"${tmp}/files.tsv"
     mv "$tmp" "$BEFORE_DIR"
   fi
+  [ ! -f "${BEFORE_DIR}/packages-unknown" ] || return 0
   # One list of the packages now. A run that stopped before its end left
   # run-start: count what it added from the same list that becomes the new
   # run-start, so that a package that its apt-get, still running, installs
-  # in between counts too.
-  packages_now | sort -u >"${BEFORE_DIR}/run-start.tmp"
+  # in between counts too. With no list, the old run-start stays.
+  packages_list "${BEFORE_DIR}/run-start.tmp" || { rm -f "${BEFORE_DIR}/run-start.tmp"; return 0; }
   [ ! -f "${BEFORE_DIR}/run-start" ] || record_added_packages "${BEFORE_DIR}/run-start.tmp"
   mv -f "${BEFORE_DIR}/run-start.tmp" "${BEFORE_DIR}/run-start"
 }
 
 # record_added_packages [NOW] adds the packages that this run installed (up to
 # the list NOW), and that were not there before the first setup, to the list
-# of added packages.
+# of added packages. With no list, it adds nothing, and run-start stays for
+# the next run.
 record_added_packages() {
-  local new
+  local new now="${1:-}" own=""
   [ -d "$BEFORE_DIR" ] && [ -f "${BEFORE_DIR}/run-start" ] || return 0
-  new="$(packages_since "${BEFORE_DIR}/run-start" "${1:-}" | comm -23 - <(sort -u "${BEFORE_DIR}/packages"))"
+  [ ! -f "${BEFORE_DIR}/packages-unknown" ] || return 0
+  if [ -z "$now" ]; then
+    now="$(mktemp)"
+    own="$now"
+    packages_list "$now" || { rm -f "$now"; return 0; }
+  fi
+  new="$(packages_since "${BEFORE_DIR}/run-start" "$now" | comm -23 - <(sort -u "${BEFORE_DIR}/packages"))"
+  [ -z "$own" ] || rm -f "$own"
   before_add_lines "${BEFORE_DIR}/added" "$new"
   rm -f "${BEFORE_DIR}/run-start"
 }
