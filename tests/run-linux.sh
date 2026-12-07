@@ -29,8 +29,16 @@ for base in "$@"; do
     # The machine before the setup, to compare after the uninstall.
     dpkg -l | awk '/^ii/ {print \$2}' | sort >/tmp/pkgs-before
     getent passwd tester | cut -d: -f7 >/tmp/shell-before
+    # A setup that a kill -9 stops in the middle, for example in apt-get. The
+    # next run must clean up after it and finish.
+    timeout -s KILL 25 ./bootstrap.sh server ${flags} >/tmp/stopped.log 2>&1 </dev/null || true
+    test -f \$HOME/.local/share/herdspace/run-in-progress || { tail -n 20 /tmp/stopped.log; exit 1; }
+    echo RESULT stopped-setup-marked
     start=\$(date +%s)
     ./bootstrap.sh server ${flags} 2>&1 | tee /tmp/setup.log
+    grep -q 'stopped before its end. This run cleans up' /tmp/setup.log
+    test ! -f \$HOME/.local/share/herdspace/run-in-progress
+    echo RESULT stopped-setup-finished
     grep -q 'export variables that zsh does not have: HS_TEST_TOKEN' /tmp/setup.log
     grep -q '^export HS_TEST_TOKEN=test-value' \$HOME/.bashrc
     ! grep -q 'test-value' /tmp/setup.log
@@ -40,7 +48,8 @@ for base in "$@"; do
     grep -qx 'arg=--skip-login-service' \$HOME/.local/share/herdspace/last-setup
     \$HOME/.local/bin/herdspace help | grep -q 'herdspace update'
     echo RESULT setup-saved
-    grep -q 'apt-get update failed' /tmp/setup.log
+    # The stopped run can do the apt-get update, so either log can have the warning.
+    grep -q 'apt-get update failed' /tmp/setup.log /tmp/stopped.log
     echo RESULT unsigned-source-warned
     echo \"RESULT bench setup=\$((\$(date +%s) - start))s\"
     tests/verify-server.sh linux

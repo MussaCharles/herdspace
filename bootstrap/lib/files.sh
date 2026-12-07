@@ -10,6 +10,30 @@ file_sha() {
   fi
 }
 
+# hs_tmp FILE prints a temporary name next to FILE. A file goes there first,
+# and then a rename puts it in place, so that FILE is always the whole old or
+# the whole new file. A setup that stops can leave a temporary file, and the
+# next run removes it (clean_partial_run in bootstrap/lib/before.sh).
+hs_tmp() { printf '%s/.%s.hs-tmp.%s' "$(dirname "$1")" "$(basename "$1")" "$$"; }
+
+# file_mode FILE prints the permissions of FILE, for example 644.
+file_mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+
+# write_in_place TEXT_FILE FILE puts the text of TEXT_FILE in FILE in one step,
+# with the permissions that FILE had. A symbolic link, for example of a
+# dotfile manager, stays a link: the text goes into the file that it points to.
+write_in_place() {
+  local tmp
+  if [ -L "$2" ]; then
+    cat "$1" >"$2"
+    return 0
+  fi
+  tmp="$(hs_tmp "$2")"
+  cat "$1" >"$tmp"
+  [ ! -f "$2" ] || chmod "$(file_mode "$2")" "$tmp"
+  mv -f "$tmp" "$2"
+}
+
 # The manifest records the hash of each file that a script installed. If a file
 # still has that hash, no person changed it, so a new version can replace it.
 manifest_get() {
@@ -20,13 +44,14 @@ manifest_get() {
 manifest_set() {
   local tmp
   mkdir -p "$(dirname "$MANIFEST")"
-  tmp="$(mktemp)"
+  tmp="$(hs_tmp "$MANIFEST")"
   if [ -f "$MANIFEST" ]; then
     awk -F '\t' -v d="$1" '$1 != d' "$MANIFEST" >"$tmp"
+  else
+    : >"$tmp"
   fi
   printf '%s\t%s\n' "$1" "$2" >>"$tmp"
-  cat "$tmp" >"$MANIFEST"
-  rm -f "$tmp"
+  mv -f "$tmp" "$MANIFEST"
 }
 
 # known_old SRC SHA succeeds if SHA is the hash of an older herdspace version
@@ -75,10 +100,14 @@ write_file() {
     BACKUP_LIST="${BACKUP_LIST}${dest}
 "
   fi
-  rm -f "$dest"
-  cp "$src" "$dest"
-  chmod "$mode" "$dest"
-  manifest_set "$dest" "$(file_sha "$dest")"
+  # A copy next to DEST, and then one rename: DEST is never half written.
+  # The manifest gets the hash before the rename. A stop between the two
+  # leaves the new file complete next to DEST, and the next run finishes the
+  # rename (clean_partial_run). So each file of herdspace has its hash.
+  cp "$src" "$(hs_tmp "$dest")"
+  chmod "$mode" "$(hs_tmp "$dest")"
+  manifest_set "$dest" "$(file_sha "$(hs_tmp "$dest")")"
+  mv -f "$(hs_tmp "$dest")" "$dest"
   CHANGED=$((CHANGED + 1))
 }
 
@@ -220,7 +249,7 @@ ensure_block() {
     note_todo "${file} needs its ${name} block"
   else
     mkdir -p "$(dirname "$file")"
-    cat "$tmp" >"$file"
+    write_in_place "$tmp" "$file"
     CHANGED=$((CHANGED + 1))
   fi
   rm -f "$tmp"

@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# test-partial-setup.sh checks a setup that stops before its end, in
+# temporary home folders. A helper runs functions of the setup. Stub cp and
+# mv programs stop the helper at chosen points, as a kill -9 or a lost
+# connection would. The test checks that each file is the whole old or the
+# whole new file, that the next run says so and cleans up, that a check lists
+# the stopped setup, and that the uninstall works after it. It needs bash and
+# no network.
+# Usage: tests/test-partial-setup.sh
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+pass() { echo "PASS $1"; }
+fail() { echo "FAIL $1"; failures=$((failures + 1)); }
+contains() { case "$1" in *"$2"*) pass "$3" ;; *) fail "$3: wanted [$2] in [${1:0:900}]" ;; esac; }
+lacks() { case "$1" in *"$2"*) fail "$3: found [$2]" ;; *) pass "$3" ;; esac; }
+gone() { [ ! -e "$1" ] && [ ! -L "$1" ] && pass "$2" || fail "$2: $1 exists"; }
+here() { [ -e "$1" ] && pass "$2" || fail "$2: $1 is missing"; }
+leftovers() { find "$1" -name '*.hs-tmp.*' -o -name '*.hs-new' | head -n 3; }
+
+# Stubs: systemctl and defaults log each call. A real one would change this machine.
+mkdir -p "$tmp/bin"
+for stub in systemctl defaults; do
+  printf '#!/usr/bin/env bash\necho "%s $*" >>"$STUB_LOG"\n' "$stub" >"$tmp/bin/$stub"
+  chmod 755 "$tmp/bin/$stub"
+done
+export PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/stub.log"
+
+# A cp and an mv that stop the helper (kill -9) when STOP_AT matches their last
+# argument. The cp writes half the file first, as a stop in the middle would.
+mkdir -p "$tmp/stop"
+cat >"$tmp/stop/cp" <<'SH'
+#!/usr/bin/env bash
+last="${!#}"
+case "$last" in
+  $STOP_AT) head -c 20 "${@: -2:1}" >"$last"; kill -9 "$PPID"; exit 1 ;;
+esac
+exec /bin/cp "$@"
+SH
+cat >"$tmp/stop/mv" <<'SH'
+#!/usr/bin/env bash
+last="${!#}"
+case "$last" in
+  $STOP_AT) kill -9 "$PPID"; exit 1 ;;
+esac
+exec /bin/mv "$@"
+SH
+chmod 755 "$tmp/stop/"*
+
+cat >"$tmp/seed.sh" <<SCRIPT
+#!/usr/bin/env bash
+set -euo pipefail
+export HOME="\$1"
+REPO_ROOT="$ROOT"
+source "$ROOT/bootstrap/lib/common.sh"
+source "$ROOT/bootstrap/lib/shell.sh"
+source "$ROOT/bootstrap/lib/client.sh"
+MODE="\${SEED_MODE:-ask}"
+UI_COLOR=0
+shift
+eval "\$1"
+SCRIPT
+chmod 755 "$tmp/seed.sh"
+seed() { "$tmp/seed.sh" "$1" "$2" </dev/null 2>&1; }
+stopped_seed() { STOP_AT="$2" PATH="$tmp/stop:$PATH" "$tmp/seed.sh" "$1" "$3" </dev/null >/dev/null 2>&1; }
+LAZY="${ROOT}/config/lazygit/config.yml"
+STEPS='
+  start_run_mark
+  install_file "${REPO_ROOT}/config/lazygit/config.yml" "${HOME}/.config/lazygit/config.yml"
+  install_tree "${REPO_ROOT}/lib/herdspace" "${HOME}/.local/lib/herdspace"
+  install_file "${REPO_ROOT}/bin/herdspace" "${HOME}/.local/bin/herdspace" 755
+  ensure_block "${HOME}/.zshrc" herdspace "export FROM_HERDSPACE=1" top
+'
+
+# ---------- 1: a stop while a file is copied
+H="$tmp/one"
+mkdir -p "$H/.config/lazygit"
+printf 'mine: 1\n' >"$H/.config/lazygit/config.yml"
+seed "$H" 'manifest_set "${HOME}/.config/lazygit/config.yml" "$(file_sha "${HOME}/.config/lazygit/config.yml")"' >/dev/null
+# The manifest says no person changed the file, so the setup replaces it. The stop comes in the copy.
+stopped_seed "$H" '*/.config.yml.hs-tmp.*' "$STEPS"
+[ "$(cat "$H/.config/lazygit/config.yml")" = 'mine: 1' ] && pass 'a stop in the copy leaves the whole old file' || fail "a stop in the copy leaves the whole old file: $(cat "$H/.config/lazygit/config.yml")"
+here "$H/.local/share/herdspace/run-in-progress" 'a stopped setup leaves the run marker'
+[ -n "$(leftovers "$H")" ] && pass 'the stop leaves a temporary file' || fail 'the stop leaves a temporary file'
+
+# A check lists the stopped setup and changes nothing.
+out="$(SEED_MODE=check seed "$H" 'start_run_mark; echo "TODO=$TODO"')"
+contains "$out" 'stopped before its end' 'a check names the stopped setup'
+contains "$out" 'TODO=1' 'a check counts the stopped setup as work to do'
+[ -n "$(leftovers "$H")" ] && pass 'a check removes nothing' || fail 'a check removes nothing'
+
+# The next run says so, cleans up, and finishes.
+out="$(seed "$H" "$STEPS end_run_mark")"
+contains "$out" 'The last setup, from' 'the next run names the stopped setup'
+contains "$out" 'cleans up after it and finishes the setup' 'the next run says that it cleans up'
+[ -z "$(leftovers "$H")" ] && pass 'the next run removes the temporary files' || fail "the next run removes the temporary files: $(leftovers "$H")"
+cmp -s "$LAZY" "$H/.config/lazygit/config.yml" && pass 'the next run writes the file' || fail 'the next run writes the file'
+gone "$H/.local/share/herdspace/run-in-progress" 'a setup that ends removes the run marker'
+
+# ---------- 2: a stop just before a block goes in place
+H="$tmp/two"
+mkdir -p "$H"
+printf 'export MINE=1\n' >"$H/.zshrc"
+chmod 600 "$H/.zshrc"
+stopped_seed "$H" "$H/.zshrc" "$STEPS"
+[ "$(cat "$H/.zshrc")" = 'export MINE=1' ] && pass 'a stop before the rename leaves the whole old ~/.zshrc' || fail "a stop before the rename leaves the old ~/.zshrc: $(cat "$H/.zshrc")"
+seed "$H" "$STEPS end_run_mark" >/dev/null
+contains "$(cat "$H/.zshrc")" 'export FROM_HERDSPACE=1' 'the next run adds the block'
+contains "$(cat "$H/.zshrc")" 'export MINE=1' 'your lines stay'
+[ "$(stat -c %a "$H/.zshrc" 2>/dev/null || stat -f %Lp "$H/.zshrc")" = 600 ] && pass 'the rename keeps the permissions of the file' || fail 'the rename keeps the permissions of the file'
+[ -z "$(leftovers "$H")" ] && pass 'no temporary file is left' || fail 'no temporary file is left'
+
+# A ~/.zshrc that is a link, for example of a dotfile manager, stays a link.
+H="$tmp/link"
+mkdir -p "$H/dotfiles"
+printf 'export MINE=1\n' >"$H/dotfiles/zshrc"
+ln -s "$H/dotfiles/zshrc" "$H/.zshrc"
+seed "$H" "$STEPS end_run_mark" >/dev/null
+[ -L "$H/.zshrc" ] && pass 'a linked ~/.zshrc stays a link' || fail 'a linked ~/.zshrc stays a link'
+contains "$(cat "$H/dotfiles/zshrc")" 'export FROM_HERDSPACE=1' 'the block goes into the linked file'
+
+# ---------- 3: a stop in the middle of a folder, and a half record of the machine
+H="$tmp/three"
+mkdir -p "$H"
+stopped_seed "$H" '*/.uninstall.sh.hs-tmp.*' "$STEPS"
+mkdir -p "$H/.local/share/herdspace/before.Ab12Cd"
+printf '%s\t%s\n' "$H/.local/lib/herdspace/not-written.sh" 0000 >>"$H/.local/share/herdspace/manifest.tsv"
+out="$(seed "$H" "$STEPS end_run_mark")"
+gone "$H/.local/share/herdspace/before.Ab12Cd" 'the next run removes a half record of the machine'
+lacks "$(cat "$H/.local/share/herdspace/manifest.tsv")" 'not-written.sh' 'the next run drops the manifest line of a file that is not there'
+cmp -s "$ROOT/lib/herdspace/uninstall.sh" "$H/.local/lib/herdspace/uninstall.sh" && pass 'the next run writes the whole folder' || fail 'the next run writes the whole folder'
+
+# A stop in the first file of a folder, before the manifest names the folder:
+# the uninstall still finds its temporary file.
+H="$tmp/first"
+mkdir -p "$H"
+stopped_seed "$H" '*/.common.sh.hs-tmp.*' "$STEPS"
+[ -n "$(find "$H/.local/lib/herdspace" -name '.common.sh.hs-tmp.*')" ] && pass 'the stop left a temporary file in a new folder' || fail 'the stop left a temporary file in a new folder'
+HOME="$H" "$ROOT/bin/herdspace" uninstall --yes >/dev/null 2>&1
+[ -z "$(leftovers "$H")" ] && pass 'the uninstall finds a temporary file that the manifest does not name' || fail "the uninstall finds the temporary file: $(leftovers "$H")"
+
+# ---------- 4: the message when a setup stops
+H="$tmp/four"
+mkdir -p "$H"
+out="$(seed "$H" 'start_run_mark; die "a test error"')"
+contains "$out" 'The setup stopped before its end. Run the same command again to finish it.' 'a stopped setup says how to finish it'
+contains "$out" "${ROOT}/bin/herdspace uninstall --check" 'with no herdspace command yet, it names the uninstall of the release'
+out="$(seed "$H" "$STEPS end_run_mark")"
+lacks "$out" 'The setup stopped before its end' 'a setup that ends prints no stop message'
+# Ctrl-C. A job with & ignores SIGINT, so perl sets it back, as at a terminal.
+perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV or die' "$tmp/seed.sh" "$H" 'start_run_mark; sleep 5' </dev/null >"$tmp/int.log" 2>&1 &
+pid=$!
+for _ in $(seq 1 50); do [ ! -f "$H/.local/share/herdspace/run-in-progress" ] || break; sleep 0.1; done
+sleep 0.3
+pkill -INT -P "$pid"; kill -INT "$pid"
+wait "$pid"; rc=$?
+[ "$rc" -eq 130 ] && pass 'Ctrl-C ends the setup with exit 130' || fail "Ctrl-C ends the setup with exit 130: ${rc}"
+contains "$(cat "$tmp/int.log")" 'The setup stopped before its end' 'Ctrl-C prints how to finish the setup'
+
+# A stop just after the hash went in the manifest, before the rename: the
+# next run finishes the rename, so the file and its hash match.
+H="$tmp/rename"
+mkdir -p "$H"
+stopped_seed "$H" "$H/.local/bin/herdspace" "$STEPS"
+gone "$H/.local/bin/herdspace" 'the stop came before the rename'
+seed "$H" 'start_run_mark; end_run_mark' >/dev/null
+cmp -s "$ROOT/bin/herdspace" "$H/.local/bin/herdspace" && pass 'the next run finishes the rename' || fail 'the next run finishes the rename'
+[ -z "$(leftovers "$H")" ] && pass 'no temporary file is left after the rename' || fail 'no temporary file is left after the rename'
+
+# ---------- 5: the uninstall after a stopped setup
+H="$tmp/five"
+mkdir -p "$H"
+printf 'export MINE=1\n' >"$H/.zshrc"
+stopped_seed "$H" "$H/.local/bin/.herdspace.hs-tmp.*" "$STEPS"
+here "$H/.local/lib/herdspace/uninstall.sh" 'the stop came after the modules of herdspace'
+gone "$H/.local/bin/herdspace" 'the stop came before the herdspace command'
+out="$(HOME="$H" "$ROOT/bin/herdspace" uninstall --check 2>&1)"
+contains "$out" 'stopped before its end' 'the uninstall check names the stopped setup'
+contains "$out" 'a temporary file of the stopped setup' 'the uninstall check lists the temporary file'
+out="$(HOME="$H" "$ROOT/bin/herdspace" uninstall --yes 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && pass 'the uninstall after a stopped setup exits 0' || fail "the uninstall after a stopped setup exits 0: ${rc}: ${out}"
+gone "$H/.local/lib/herdspace" 'the uninstall removes what the stopped setup wrote'
+gone "$H/.local/share/herdspace" 'the uninstall removes the state and the run marker'
+[ -z "$(leftovers "$H")" ] && pass 'the uninstall removes the temporary files' || fail "the uninstall removes the temporary files: $(leftovers "$H")"
+[ "$(cat "$H/.zshrc")" = 'export MINE=1' ] && pass 'your ~/.zshrc stays as it was' || fail "your ~/.zshrc stays: $(cat "$H/.zshrc")"
+
+echo "RESULT failures=${failures}"
+exit $((failures > 0))
