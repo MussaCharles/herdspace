@@ -17,6 +17,25 @@ apt_errors() {
   { grep '^E:' "$1" || tail -n 5 "$1"; } | head -n 5 | ui_indent >&2 || true
 }
 
+# wait_for_apt waits up to 10 minutes while another apt-get, apt, or dpkg
+# runs, for example one of a setup that stopped, or an automatic update.
+# apt-get fails at once on the lock of another one.
+wait_for_apt() {
+  local i p name busy said=0
+  for i in $(seq 1 120); do
+    busy=""
+    for p in /proc/[0-9]*/comm; do
+      name="$(cat "$p" 2>/dev/null)" || continue
+      case "$name" in apt-get | apt | dpkg | unattended-upgr) busy="$name"; break ;; esac
+    done
+    [ -n "$busy" ] || return 0
+    [ "$said" -eq 1 ] || info "Waiting for another ${busy} to end."
+    said=1
+    [ "$i" -lt 120 ] || return 0
+    sleep 5
+  done
+}
+
 # apt_install NAME... installs the packages that are missing, and shows each
 # package as apt sets it up. It never upgrades a package that is already
 # installed, because on a shared server other accounts can use it.
@@ -34,6 +53,7 @@ apt_install() {
   [ "${#missing[@]}" -gt 0 ] || return 0
   set -- "${missing[@]}"
   log="$(mktemp)"
+  wait_for_apt
   info "Updating the package lists (apt-get update)."
   if ! run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get update -q >"$log" 2>&1; then
     warn "apt-get update failed, for example for a package source that herdspace does not use. The setup goes on with the package lists that it has:"

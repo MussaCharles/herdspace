@@ -80,11 +80,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# kill_tree SIGNAL PID sends SIGNAL to PID and to each process below it.
-kill_tree() {
+# kill_tree SIGNAL PID sends SIGNAL to PID and to each process below it. It
+# stops each process first, from the top down, so that no process starts a
+# new child after the list of children was read.
+signal_tree() {
   local child
-  for child in $(pgrep -P "$2"); do kill_tree "$1" "$child"; done
   kill "-$1" "$2" 2>/dev/null || true
+  for child in $(pgrep -P "$2"); do signal_tree "$1" "$child"; done
+}
+kill_tree() {
+  signal_tree STOP "$2"
+  signal_tree "$1" "$2"
+  signal_tree CONT "$2"
 }
 
 # stop_setup_at LINES SIGNAL starts a server setup and stops it with SIGNAL
