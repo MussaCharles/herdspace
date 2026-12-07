@@ -189,7 +189,7 @@ clean_partial_run() {
   rm -rf "${HOME}/.local/opt/neovim.hs-new"
   rm -f "${BEFORE_DIR}/run-start.tmp" "${RUN_MARK}.tmp"
   if [ -f "$MANIFEST" ]; then
-    manifest_tmp="$(hs_tmp "$MANIFEST")"
+    hs_tmp manifest_tmp "$MANIFEST"
     while IFS= read -r line; do
       dir="${line%%$'\t'*}"
       if [ -e "$dir" ] || [ -L "$dir" ]; then printf '%s\n' "$line"; fi

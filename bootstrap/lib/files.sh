@@ -10,11 +10,15 @@ file_sha() {
   fi
 }
 
-# hs_tmp FILE prints a temporary name next to FILE. A file goes there first,
-# and then a rename puts it in place, so that FILE is always the whole old or
-# the whole new file. A setup that stops can leave a temporary file, and the
-# next run removes it (clean_partial_run in bootstrap/lib/before.sh).
-hs_tmp() { printf '%s/.%s.hs-tmp.%s' "$(dirname "$1")" "$(basename "$1")" "$$"; }
+# hs_tmp VAR FILE puts a temporary name next to FILE in the variable VAR. A
+# file goes there first, and then a rename puts it in place, so that FILE is
+# always the whole old or the whole new file. A setup that stops can leave a
+# temporary file, and the next run removes it (clean_partial_run in
+# bootstrap/lib/before.sh). FILE is an absolute path.
+# hs_tmp starts no subshell, so a Ctrl-C cannot empty the name: bash still
+# runs a command after a Ctrl-C stopped its $(...), and on macOS
+# cp FILE "" copies FILE into the current folder.
+hs_tmp() { printf -v "$1" '%s/.%s.hs-tmp.%s' "${2%/*}" "${2##*/}" "$$"; }
 
 # file_mode FILE prints the permissions of FILE, for example 644.
 file_mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
@@ -28,7 +32,7 @@ write_in_place() {
     cat "$1" >"$2"
     return 0
   fi
-  tmp="$(hs_tmp "$2")"
+  hs_tmp tmp "$2"
   cat "$1" >"$tmp"
   [ ! -f "$2" ] || chmod "$(file_mode "$2")" "$tmp"
   mv -f "$tmp" "$2"
@@ -44,7 +48,7 @@ manifest_get() {
 manifest_set() {
   local tmp
   mkdir -p "$(dirname "$MANIFEST")"
-  tmp="$(hs_tmp "$MANIFEST")"
+  hs_tmp tmp "$MANIFEST"
   if [ -f "$MANIFEST" ]; then
     awk -F '\t' -v d="$1" '$1 != d' "$MANIFEST" >"$tmp"
   else
@@ -91,7 +95,7 @@ file_status() {
 }
 
 write_file() {
-  local src="$1" dest="$2" mode="$3"
+  local src="$1" dest="$2" mode="$3" tmp
   mkdir -p "$(dirname "$dest")"
   if [ -e "$dest" ] || [ -L "$dest" ]; then
     cp -pP "$dest" "${dest}.bak-${STAMP}"
@@ -104,10 +108,11 @@ write_file() {
   # The manifest gets the hash before the rename. A stop between the two
   # leaves the new file complete next to DEST, and the next run finishes the
   # rename (clean_partial_run). So each file of herdspace has its hash.
-  cp "$src" "$(hs_tmp "$dest")"
-  chmod "$mode" "$(hs_tmp "$dest")"
-  manifest_set "$dest" "$(file_sha "$(hs_tmp "$dest")")"
-  mv -f "$(hs_tmp "$dest")" "$dest"
+  hs_tmp tmp "$dest"
+  cp "$src" "$tmp"
+  chmod "$mode" "$tmp"
+  manifest_set "$dest" "$(file_sha "$tmp")"
+  mv -f "$tmp" "$dest"
   CHANGED=$((CHANGED + 1))
 }
 
