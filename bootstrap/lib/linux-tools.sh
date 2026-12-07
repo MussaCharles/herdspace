@@ -39,6 +39,12 @@ apt_install() {
     warn "apt-get update failed, for example for a package source that herdspace does not use. The setup goes on with the package lists that it has:"
     apt_errors "$log"
   fi
+  # A setup or an apt-get that stopped in the middle leaves dpkg half done, and
+  # then apt-get refuses to install. Finish the work of dpkg first.
+  if [ -n "$(ls -A /var/lib/dpkg/updates 2>/dev/null)" ] || dpkg --audit 2>/dev/null | grep -q .; then
+    info "An earlier install stopped in the middle. Finishing it (dpkg --configure -a)."
+    run_root env DEBIAN_FRONTEND=noninteractive dpkg --configure -a >"$log" 2>&1 || apt_errors "$log"
+  fi
   info "Installing: $*"
   if ! run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -q --no-install-recommends --no-upgrade "$@" 2>&1 |
     tee "$log" | awk '/^Setting up / { print "Set up " $3; fflush() }' | ui_indent; then
@@ -164,6 +170,13 @@ release_tool_ready() {
   [ -n "$sha" ] && [ -f "$marker" ] && [ "$(cat "$marker")" = "$sha" ] && have "$(release_tool_binary "$name")"
 }
 
+# install_bin FILE NAME puts the program FILE in ~/.local/bin/NAME with one
+# rename, so that a setup that stops leaves the old or the new program.
+install_bin() {
+  install -m 755 "$1" "${HOME}/.local/bin/.${2}.hs-tmp.$$"
+  mv -f "${HOME}/.local/bin/.${2}.hs-tmp.$$" "${HOME}/.local/bin/${2}"
+}
+
 # install_release_tool NAME installs one tool for this processor type.
 install_release_tool() {
   local name="$1" line version url sha marker tmp file
@@ -189,23 +202,26 @@ install_release_tool() {
   mkdir -p "${HOME}/.local/bin"
   case "$name" in
     herdr)
-      install -m 755 "$file" "${HOME}/.local/bin/herdr"
+      install_bin "$file" herdr
       ;;
     ghostty-*)
       chmod 644 "$file"
       run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq --no-install-recommends "$file" >/dev/null
       ;;
     neovim)
+      # The new tree goes next to the old one first, so a stop leaves a whole Neovim.
+      rm -rf "${HOME}/.local/opt/neovim.hs-new"
+      mkdir -p "${HOME}/.local/opt/neovim.hs-new"
+      tar -xzf "$file" -C "${HOME}/.local/opt/neovim.hs-new" --strip-components=1
       rm -rf "${HOME}/.local/opt/neovim"
-      mkdir -p "${HOME}/.local/opt/neovim"
-      tar -xzf "$file" -C "${HOME}/.local/opt/neovim" --strip-components=1
+      mv "${HOME}/.local/opt/neovim.hs-new" "${HOME}/.local/opt/neovim"
       ln -sfn "${HOME}/.local/opt/neovim/bin/nvim" "${HOME}/.local/bin/nvim"
       ;;
     *)
       local binary="$name"
       [ "$name" = "git-delta" ] && binary="delta"
       tar -xzf "$file" -C "$tmp"
-      install -m 755 "$(find "$tmp" -type f -name "$binary" | head -n 1)" "${HOME}/.local/bin/${binary}"
+      install_bin "$(find "$tmp" -type f -name "$binary" | head -n 1)" "$binary"
       ;;
   esac
   mkdir -p "$(dirname "$marker")"

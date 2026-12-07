@@ -313,6 +313,24 @@ herdspace sends no telemetry. No script sends data about your machine, your proj
 
 Herdr does not contact its own site in the background, because the setup turns off its update check.
 
+## If the setup stops
+
+A setup can stop before its end: Ctrl-C, a lost SSH connection, a kill, a full disk, or an error. The setup is safe to run again, and the next run finishes the work:
+
+- Each file goes in place in one step. The setup writes the new file next to the old one, with a temporary name (`.NAME.hs-tmp.<number>`), and then renames it. A stop leaves the whole old file or the whole new file, never a half file. The same is true for the manifest, the programs in `~/.local/bin`, and Neovim on Linux.
+- At its start, the setup writes the marker `~/.local/share/herdspace/run-in-progress`, and at its end it removes it. When the setup stops, it says how to finish or undo the work.
+- The next run sees the marker. It says that the last setup stopped, removes the temporary files, drops the manifest lines of files that are not there, and then does the full setup. On Linux, it first finishes a package install that stopped in the middle (`dpkg --configure -a`).
+- `--check` lists a stopped setup as work to do, and changes nothing.
+
+To undo a stopped setup, use the uninstall. If the setup stopped before it installed the `herdspace` command, use the copy in the release folder, as the message of the setup says:
+
+```bash
+~/.local/share/herdspace/<version>/bin/herdspace uninstall --check
+~/.local/share/herdspace/<version>/bin/herdspace uninstall
+```
+
+The uninstall also removes the temporary files of the stopped setup.
+
 ## Update herdspace
 
 To update to the latest release, run:

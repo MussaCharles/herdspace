@@ -80,12 +80,55 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# kill_tree SIGNAL PID sends SIGNAL to PID and to each process below it.
+kill_tree() {
+  local child
+  for child in $(pgrep -P "$2"); do kill_tree "$1" "$child"; done
+  kill "-$1" "$2" 2>/dev/null || true
+}
+
+# stop_setup_at LINES SIGNAL starts a server setup and stops it with SIGNAL
+# when the manifest has LINES lines: a stop at a known point of the setup.
+stop_setup_at() {
+  local manifest="${TEST_HOME}/home/.local/share/herdspace/manifest.tsv" pid
+  # A job with & ignores SIGINT. perl sets it back, as at a terminal.
+  run perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV or die' "$ROOT/bootstrap.sh" server --skip-nvim-tools >"${TEST_HOME}/stopped.log" 2>&1 </dev/null &
+  pid=$!
+  for _ in $(seq 1 600); do
+    [ "$(wc -l <"$manifest" 2>/dev/null || echo 0)" -ge "$1" ] && break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.2
+  done
+  kill_tree "$2" "$pid"
+  wait "$pid" 2>/dev/null || true
+}
+
+# partial_runs stops the setup at several points, and checks that the
+# uninstall works after a stop and that the next run cleans up.
+partial_runs() {
+  local state="${TEST_HOME}/home/.local/share/herdspace" left
+  stop_setup_at 1 KILL
+  [ -f "${state}/run-in-progress" ] && echo 'PASS partial: a stopped setup leaves the run marker' || { echo 'FAIL partial: a stopped setup leaves the run marker'; status=1; }
+  out="$(run "$ROOT/bin/herdspace" uninstall --yes 2>&1)" && echo 'PASS partial: the uninstall works after a stop' || { echo "FAIL partial: the uninstall works after a stop: ${out}"; status=1; }
+  left="$(find "${TEST_HOME}/home/.local/share/herdspace" "${TEST_HOME}/home/.local/lib/herdspace" "${TEST_HOME}/home/.config/herdspace" -type f 2>/dev/null | head -n 3)"
+  [ -z "$left" ] && echo 'PASS partial: the uninstall after a stop leaves no file of herdspace' || { echo "FAIL partial: files are left: ${left}"; status=1; }
+  stop_setup_at 20 INT
+  grep -q 'The setup stopped before its end' "${TEST_HOME}/stopped.log" && echo 'PASS partial: Ctrl-C prints how to finish the setup' || { echo 'FAIL partial: Ctrl-C prints how to finish the setup'; tail -n 5 "${TEST_HOME}/stopped.log"; status=1; }
+  stop_setup_at 60 KILL
+  out="$(run "$ROOT/bootstrap.sh" server --skip-nvim-tools 2>&1)" || { echo "FAIL partial: the next run ends: ${out: -900}"; status=1; }
+  case "$out" in *'stopped before its end. This run cleans up'*) echo 'PASS partial: the next run names the stopped setup' ;; *) echo 'FAIL partial: the next run names the stopped setup'; status=1 ;; esac
+  [ ! -f "${state}/run-in-progress" ] && echo 'PASS partial: the next run removes the run marker' || { echo 'FAIL partial: the next run removes the run marker'; status=1; }
+  left="$(find "${TEST_HOME}/home" \( -name '*.hs-tmp.*' -o -name '*.hs-new' \) -not -path '*/.cache/*' | head -n 3)"
+  [ -z "$left" ] && echo 'PASS partial: no temporary file is left' || { echo "FAIL partial: temporary files are left: ${left}"; status=1; }
+}
+
 before="$(stat -f %m "$HOME/.config/herdr/config.toml" 2>/dev/null) $(find "$HOME/Library/LaunchAgents" -type f | wc -l)"
 status=0
 
 for target in "$@"; do
   case "$target" in
     server)
+      partial_runs
       run "$ROOT/bootstrap.sh" server --skip-nvim-tools || status=1
       run "$ROOT/tests/verify-server.sh" macos || status=1
       "$ROOT/tests/test-install.sh" || status=1

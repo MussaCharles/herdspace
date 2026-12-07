@@ -128,7 +128,7 @@ remove_block() {
   fi
   tmp="$(mktemp)"
   awk -v begin="$begin" -v end="$end" '$0 == begin { skip = 1; next } skip && $0 == end { skip = 0; next } !skip { print }' "$file" >"$tmp"
-  cat "$tmp" >"$file"
+  write_in_place "$tmp" "$file"
   rm -f "$tmp"
   CHANGED=$((CHANGED + 1))
 }

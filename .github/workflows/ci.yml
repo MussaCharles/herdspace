@@ -81,6 +81,8 @@ jobs:
         run: tests/test-sign-tag.sh
       - name: Uninstall
         run: tests/test-uninstall.sh
+      - name: A setup that stops before its end
+        run: tests/test-partial-setup.sh
       - name: Optional tools
         run: tests/test-optional-tools.sh
       - name: Agent integrations

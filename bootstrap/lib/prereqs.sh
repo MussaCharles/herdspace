@@ -59,7 +59,8 @@ prereq_fix_line() {
 
 run_prereqs() {
   local i missing=() necessary_left=0
-  # The state before any change, for the uninstall.
+  # A marker for this run, and the state before any change, for the uninstall.
+  start_run_mark
   save_before_state
   step "Prerequisites"
   for i in "${!PREREQ_LABELS[@]}"; do

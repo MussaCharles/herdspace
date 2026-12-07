@@ -29,8 +29,16 @@ for base in "$@"; do
     # The machine before the setup, to compare after the uninstall.
     dpkg -l | awk '/^ii/ {print \$2}' | sort >/tmp/pkgs-before
     getent passwd tester | cut -d: -f7 >/tmp/shell-before
+    # A setup that a kill -9 stops in the middle, for example in apt-get. The
+    # next run must clean up after it and finish.
+    timeout -s KILL 25 ./bootstrap.sh server ${flags} >/tmp/stopped.log 2>&1 </dev/null || true
+    test -f \$HOME/.local/share/herdspace/run-in-progress || { tail -n 20 /tmp/stopped.log; exit 1; }
+    echo RESULT stopped-setup-marked
     start=\$(date +%s)
     ./bootstrap.sh server ${flags} 2>&1 | tee /tmp/setup.log
+    grep -q 'stopped before its end. This run cleans up' /tmp/setup.log
+    test ! -f \$HOME/.local/share/herdspace/run-in-progress
+    echo RESULT stopped-setup-finished
     grep -q 'export variables that zsh does not have: HS_TEST_TOKEN' /tmp/setup.log
     grep -q '^export HS_TEST_TOKEN=test-value' \$HOME/.bashrc
     ! grep -q 'test-value' /tmp/setup.log

@@ -363,7 +363,7 @@ move_bash_exports() {
     awk -v want=" ${lines}" -v z="~/.zshenv" '
       index(want, " " NR " ") { split($0, p, /[ =]/); print "# herdspace moved the export of " p[2] " to " z "."; next }
       { print }' "$file" >"${file}.hs-new"
-    cat "${file}.hs-new" >"$file"
+    write_in_place "${file}.hs-new" "$file"
     rm -f "${file}.hs-new"
   done
   old_block="$(awk -v b="# >>> ${BASH_ENV_BLOCK} >>>" -v e="# <<< ${BASH_ENV_BLOCK} <<<" '$0 == e {on = 0} on {print} $0 == b {on = 1}' "$zshenv" 2>/dev/null)"

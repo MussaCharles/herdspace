@@ -285,6 +285,29 @@ un_tools() {
   done
 }
 
+# un_partial handles a setup that stopped before its end: it says so, and
+# removes the temporary files that such a setup leaves next to the files that
+# it writes (.NAME.hs-tmp.PID). They are always files of herdspace.
+un_partial() {
+  local dir file
+  [ -f "${STATE}/run-in-progress" ] || return 0
+  printf '  The last setup, from %s, stopped before its end. The uninstall removes what it wrote.\n\n' "$(cat "${STATE}/run-in-progress")"
+  while IFS= read -r dir; do
+    [ -d "$dir" ] || continue
+    while IFS= read -r file; do
+      [ "$UN_CHECK" -eq 1 ] || rm -f "$file"
+      un_say remove "$(un_home "$file") (a temporary file of the stopped setup)"
+    done < <(find "$dir" -maxdepth 1 -type f \( -name '.*.hs-tmp.*' -o -name '.*.hs-new' \) 2>/dev/null)
+  done < <({
+    printf '%s\n' "$HOME" "${HOME}/.config/herdspace" "${HOME}/.local/bin" "$STATE"
+    [ ! -f "${STATE}/manifest.tsv" ] || awk -F '\t' '{ sub(/\/[^\/]*$/, "", $1); print $1 }' "${STATE}/manifest.tsv"
+  } | sort -u)
+  if [ -d "${HOME}/.local/opt/neovim.hs-new" ]; then
+    [ "$UN_CHECK" -eq 1 ] || rm -rf "${HOME}/.local/opt/neovim.hs-new"
+    un_say remove "$(un_home "${HOME}/.local/opt/neovim.hs-new") (a half download of the stopped setup)"
+  fi
+}
+
 # un_before_dir prints the record of the state before the first setup, or
 # fails for a setup from before that record.
 un_before_dir() { [ -d "${STATE}/before" ] && printf '%s' "${STATE}/before"; }
@@ -489,6 +512,7 @@ cmd_uninstall() {
     fi
     printf '\n'
   fi
+  un_partial
   un_service_off
   un_files
   un_restore_files
