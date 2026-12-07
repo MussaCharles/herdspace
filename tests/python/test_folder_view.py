@@ -49,6 +49,10 @@ def git_now(v):
 
 class Base(unittest.TestCase):
     def setUp(self):
+        # The rows of these tests have no icons, whatever the terminal is.
+        env = mock.patch.dict(os.environ, {"HOPEN_ICONS": "off"})
+        env.start()
+        self.addCleanup(env.stop)
         self.dir = tempfile.mkdtemp()
         self.home = os.path.join(self.dir, "home")
         os.makedirs(self.home)

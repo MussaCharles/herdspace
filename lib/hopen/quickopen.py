@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 
-from . import core, editor, panes, places, search, ui
+from . import core, editor, icons, mode, panes, places, search, ui
 
 KEYS = {"ctrl-v": "right", "ctrl-s": "down", "alt-v": "left", "alt-s": "up", "ctrl-t": "tab"}
 EXPECT = ",".join(KEYS) + ",ctrl-e"
@@ -45,8 +45,34 @@ def dimmed(path):
     return ui.dim_folders([file_line(path)])[0]
 
 
-def preview_file():
-    return "bat --color=always --style=numbers {}" if shutil.which("bat") else "cat {}"
+def preview_file(field="{}"):
+    """The preview command. FIELD is the placeholder of fzf for the path: {2}
+    when an icon is in front of it."""
+    return f"bat --color=always --style=numbers {field}" if shutil.which("bat") else f"cat {field}"
+
+
+def with_icons(home, transform, is_dir=False):
+    """TRANSFORM with an icon in front of each path, for fzf. Returns the new
+    function, the fzf options, and the placeholder of the path. The icon and
+    the path are two fields, split by a tab: --nth 2 searches only the path,
+    and {2} is the path in the preview. With the icons off (see icons.py),
+    nothing changes."""
+    if not icons.enabled(home):
+        return transform, [], "{}"
+    codes = icons.codes(mode.current(home)) if ui.ui_color() else {}
+
+    def line(path):
+        glyph, family = icons.icon(os.path.basename(path.rstrip("/")), is_dir)
+        return codes.get(family, "") + glyph + (ui.RESET if codes else "") + "\t" + transform(path)
+
+    return line, ["--delimiter", "\t", "--nth", "2", "--tabstop", "2"], "{2}"
+
+
+def path_of(line, extra):
+    """The path of a line that fzf printed. With the icons on (EXTRA is not
+    empty), it is the text after the icon and the tab. Else a tab is part of
+    the name."""
+    return line.split("\t", 1)[-1] if extra else line
 
 
 def quick_open(folder, search_in, home):
@@ -59,13 +85,15 @@ def quick_open(folder, search_in, home):
     if place.pane:
         header += "\nCtrl+V opens the file in a new pane on the right, Alt+V on the left, Ctrl+S below, Alt+S above, Ctrl+T in a new tab."
     header += "\n" + MARKDOWN_HELP
-    out = ui.run_fzf_from("Quick open", search.files_command(search_in), root, dimmed, "--ansi", "--prompt",
+    shown, extra, field = with_icons(home, dimmed)
+    out = ui.run_fzf_from("Quick open", search.files_command(search_in), root, shown, "--ansi", "--prompt",
                           "Open file > ", "--header", header, "--expect", EXPECT,
-                          "--preview", preview_file(), "--height", "100%", "--reverse")
+                          "--preview", preview_file(field), "--height", "100%", "--reverse", *extra)
     lines = out.split("\n")
     key, name = (lines + ["", ""])[:2]
     if not name:
         return 0
+    name = path_of(name, extra)
     read = key != "ctrl-e"
     if not place.pane:
         os.chdir(root)
@@ -80,8 +108,8 @@ def folder_line(path):
     return file_line(path.rstrip("/") or path)
 
 
-def folder_preview():
-    return "ls -A -p -- {}"
+def folder_preview(field="{}"):
+    return f"ls -A -p -- {field}"
 
 
 def quick_folder(folder, home):
@@ -98,14 +126,15 @@ def quick_folder(folder, home):
     if place.pane:
         header = "Type to filter. Enter views the folder, or opens a shell there. Esc closes."
         header += "\nCtrl+V opens a shell there on the right, Alt+V on the left, Ctrl+S below, Alt+S above, Ctrl+T in a new tab."
-    out = ui.run_fzf_from("Quick open a folder", search.folders_command(), root,
-                          lambda line: ui.dim_folders([folder_line(line)])[0], "--ansi", "--prompt", "Folder > ",
-                          "--header", header, "--expect", ",".join(KEYS), "--preview", folder_preview(),
-                          "--height", "100%", "--reverse")
+    shown, extra, field = with_icons(home, lambda line: ui.dim_folders([folder_line(line)])[0], True)
+    out = ui.run_fzf_from("Quick open a folder", search.folders_command(), root, shown, "--ansi", "--prompt",
+                          "Folder > ", "--header", header, "--expect", ",".join(KEYS), "--preview",
+                          folder_preview(field), "--height", "100%", "--reverse", *extra)
     lines = out.split("\n")
     key, name = (lines + ["", ""])[:2]
     if not name:
         return 0
+    name = path_of(name, extra)
     path = os.path.normpath(os.path.join(root, name))
     if not place.pane:
         print(path)
@@ -143,8 +172,10 @@ def go_folder(place, path, where, home):
 def find_file(folder, search_in):
     need("fzf", "hopen --find")
     need_terminal("hopen --find")
-    name = ui.run_fzf_from("Find a file", search.files_command(search_in), folder, dimmed, "--ansi", "--prompt",
-                           "Open file > ", "--preview", preview_file(), "--height", "80%", "--reverse").rstrip("\n")
+    shown, extra, field = with_icons(os.environ.get("HOME", ""), dimmed)
+    name = path_of(ui.run_fzf_from("Find a file", search.files_command(search_in), folder, shown, "--ansi",
+                                   "--prompt", "Open file > ", "--preview", preview_file(field), "--height", "80%",
+                                   "--reverse", *extra).rstrip("\n"), extra)
     if not name:
         return 0
     os.chdir(folder)

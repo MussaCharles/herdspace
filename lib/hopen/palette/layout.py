@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import panes, prefix, templates, terminal, treepane, ui
+from .. import icons, panes, prefix, templates, terminal, treepane, ui
 from . import then_wait
 
 # The text size belongs to the terminal on the computer of the person, not to
@@ -18,6 +18,13 @@ SIZES = [
     ("smaller", "decrease_font_size:1", "Make the text smaller"),
     ("reset", "reset_font_size", "Reset the text size"),
 ]
+# The choices of "Show or hide the file icons". See icons.py.
+ICON_CHOICES = [
+    ("on", "Show the icons"),
+    ("off", "Hide the icons"),
+    ("auto", "Show them in Ghostty and in Herdr, and hide them in a terminal that is not known"),
+]
+assert tuple(value for value, _ in ICON_CHOICES) == icons.CHOICES
 
 
 def template_dir(home):
@@ -39,6 +46,8 @@ def items(ctx):
         ctx.add("tree", "Layout", "Show, focus, or hide the project tree on the left", f"Cmd+B, {key} E")
     ctx.add("templates", "Layout", "Show every template", "hopen --templates")
     ctx.add("text-size", "Layout", "Change the text size", "Cmd+= Cmd+- Cmd+0")
+    ctx.add("icons", "Layout", "Show or hide the file icons of the tree, the folder view, and quick open",
+            "hopen --icons")
 
 
 def can_script():
@@ -85,6 +94,18 @@ def text_size(ctx, action):
             return then_wait(print, SIZE_KEYS)
 
 
+def file_icons(ctx, action):
+    """Choose on, off, or auto for the file icons, and show the result."""
+    rows = "\n".join(f"{value}\t{label}" for value, label in ICON_CHOICES)
+    try:
+        pick = ui.choose("File icons", rows)
+    except ui.NoItem:
+        pick = ""
+    if not pick:
+        return 0
+    return then_wait(ctx.self_path, "--icons", pick)
+
+
 ACTIONS = {
     "apply:": lambda ctx, action: then_wait(ctx.self_path, "--apply", action[len("apply:"):]),
     "split-right": lambda ctx, action: panes.split_run(ctx.place, "right", ctx.dir),
@@ -94,4 +115,5 @@ ACTIONS = {
     "tree": lambda ctx, action: treepane.toggle(ctx.home, ctx.place, ctx.dir),
     "templates": lambda ctx, action: then_wait(ctx.self_path, "--templates"),
     "text-size": text_size,
+    "icons": file_icons,
 }

@@ -15,7 +15,7 @@ import os
 import signal
 import time
 
-from . import cells, core, mode, pager, ui
+from . import cells, core, icons, mode, pager, ui
 
 PLACES_KEPT = 200  # The list keeps the place of this many folders while it runs.
 CHECK = 1.0  # The list looks for a change of the folder or of git after this many idle seconds.
@@ -143,6 +143,8 @@ class FolderView(pager.Pager):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "viewer"), fd_in, fd_out)
         self.home, self.look = home, look
         self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
+        self.icons = icons.enabled(home)
+        self.icon_codes = icons.codes(look) if self.icons else {}
         self.show_ignored = False
         self.places = {}  # {folder: (top, chosen name)} while the list runs.
         self.git_busy = self.git_again = False
@@ -244,7 +246,13 @@ class FolderView(pager.Pager):
         kind = self.marks.get(entry.name)
         gutter = codes[MARK_STYLES[kind]] + GLYPHS[kind] + cells.RESET if kind else " "
         size = self.size_of(entry)
-        room = max(1, self.cols - 2 - len(size) - 2)
+        lead, lead_width = "", 0
+        if self.icons:
+            glyph, family = icons.icon(entry.name, entry.is_dir)
+            lead = (ui.sgr(ui.UI_DIM) if entry.name in self.ignored else self.icon_codes[family]) + glyph + \
+                cells.RESET + " "
+            lead_width = 2
+        room = max(1, self.cols - 2 - len(size) - 2 - lead_width)
         name = cells.cut(entry.shown, room)
         if self.query and self.query_folded in entry.name.casefold():
             name = pager.mark(name, [(i, i + len(self.query)) for i in self.found_in(name)])
@@ -254,8 +262,8 @@ class FolderView(pager.Pager):
             color = codes["head"] + cells.BOLD
         else:
             color = ""
-        gap = " " * max(1, self.cols - 2 - cells.width_of(entry.shown[:len(name)]) - len(size) - 1)
-        text = color + name + cells.RESET + gap + codes["number"] + size + cells.RESET
+        gap = " " * max(1, self.cols - 2 - lead_width - cells.width_of(entry.shown[:len(name)]) - len(size) - 1)
+        text = lead + color + name + cells.RESET + gap + codes["number"] + size + cells.RESET
         if chosen:
             return gutter + cells.bg(ui.UI_ROW) + text.replace(cells.RESET, cells.RESET + cells.bg(ui.UI_ROW)) + \
                 cells.RESET

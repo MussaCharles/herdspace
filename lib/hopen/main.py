@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-from . import completion, convert, core, lists, mode, palette, panes, ports, prefix, quickopen, reader, search, sessions, tasks, templates, terminal, tree, treepane, ui, viewer
+from . import completion, convert, core, icons, lists, mode, palette, panes, ports, prefix, quickopen, reader, search, sessions, tasks, templates, terminal, tree, treepane, ui, viewer
 
 USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] [--trust]
        hopen            (in a terminal: choose a list from a menu)
@@ -34,6 +34,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --view FILE[:LINE] [--line N] [--search TEXT]
        hopen --view FOLDER
        hopen --tree | --tree-here [FOLDER]
+       hopen --icons [on|off|auto]
        hopen --palette
        hopen --version"""
 
@@ -50,6 +51,7 @@ class Options:
         self.action, self.attach, self.trust, self.print_only = "one", True, False, False
         self.task = self.grep = self.read = self.read_line = self.read_search = self.view = ""
         self.images = "auto"
+        self.icons = ""
         self.search_in = []
 
 
@@ -89,6 +91,10 @@ def parse(argv, version):
             o.action = "tree-here"
             if args and not args[0].startswith("-"):
                 o.view = args.pop(0)
+        elif arg == "--icons":
+            o.action = "icons"
+            if args and not args[0].startswith("-"):
+                o.icons = args.pop(0)
         elif arg == "--quick-open":
             o.action = "quick"
         elif arg == "--quick-folder":
@@ -258,6 +264,10 @@ def main(version, self_path, argv):
         return terminal.toggle(home, panes.Place.active(), here())
     if action == "tree":
         return treepane.toggle(home, panes.Place.active(), here())
+    if action == "icons":
+        text, code = icons.show(home, o.icons)
+        print(text, file=sys.stderr if code else sys.stdout)
+        return code
     if action == "tree-here":
         return tree.view(os.path.abspath(o.view or here()), home)
     if action == "read":

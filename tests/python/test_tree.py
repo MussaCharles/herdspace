@@ -70,6 +70,7 @@ class Base(unittest.TestCase):
         self.addCleanup(env.stop)
         for name in [n for n in os.environ if n.startswith("HERDR_")]:
             del os.environ[name]
+        os.environ["HOPEN_ICONS"] = "off"  # The rows of these tests have no icons.
         self.dir = tempfile.mkdtemp()
         self.home = os.path.join(self.dir, "home")
         os.makedirs(self.home)

@@ -26,7 +26,7 @@ import shlex
 import signal
 import time
 
-from . import cells, core, folder, mode, pager, ui
+from . import cells, core, folder, icons, mode, pager, ui
 
 CHECK = 0.5  # The tree looks for a change after this many idle seconds.
 SETTLE = 0.3  # A refresh waits until nothing changed for this long...
@@ -274,6 +274,8 @@ class Tree(pager.Pager):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "viewer"), fd_in, fd_out)
         self.home, self.look = home, look
         self.codes = {style: ui.sgr(color) for style, color in mode.tree_colors(look).items()}
+        self.icons = icons.enabled(home)
+        self.icon_codes = icons.codes(look) if self.icons else {}
         self.start = os.path.abspath(start)
         self.root = find_root(self.start)
         self.git = None  # What load_git returned, when it is done.
@@ -524,7 +526,12 @@ class Tree(pager.Pager):
                                                      "\u2212%d" % found[1] if found[1] else "") if text)
         opened = self.is_open(node.rel)
         lead = "  " * node.depth + ((UP if opened else CLOSED) if node.is_dir else "  ")
-        room = self.cols - 2 - cells.width_of(lead)  # The letter, and one cell of room, are at the right.
+        room = self.cols - 2 - cells.width_of(lead)
+        if self.icons:
+            glyph, family = icons.icon(node.name, node.is_dir, opened)
+            lead += (self.codes["t_ignored"] if kind == "ignored" else self.icon_codes[family]) + glyph + \
+                cells.RESET + " "
+            room -= 2  # The letter, and one cell of room, are at the right.
         name = node.shown + ("/" if node.is_dir else "")
         if counts and cells.width_of(name) + len(counts) + 1 > room:
             counts = ""  # The counts show only when the whole name fits with them.
