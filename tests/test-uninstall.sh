@@ -216,7 +216,7 @@ cat >"$tmp/bin4/brew" <<'SH'
 #!/usr/bin/env bash
 case "$1 $2" in
   "list --formula") cat "$FAKE/formulas" ;;
-  "list --cask") cat "$FAKE/casks" ;;
+  "list --cask") [ ! -f "$FAKE/cask-fails" ] || exit 1; cat "$FAKE/casks" ;;
   "uninstall --formula")
     echo "brew uninstall $3" >>"$STUB_LOG"
     # gitdep is needed by lazygit, as Homebrew refuses to remove a needed formula.
@@ -275,6 +275,17 @@ fresh() {
   ' </dev/null >/dev/null 2>&1
 }
 un4() { HOME="$H" PATH="$tmp/bin4:$PATH" "$H/.local/bin/herdspace" uninstall "$@" 2>&1 </dev/null; }
+
+# A package manager that cannot list its packages at the first setup: the
+# setup goes on, the record says so, and no package counts as added, so the
+# uninstall offers to remove none.
+touch "$FAKE/cask-fails"
+fresh unknown
+rm -f "$FAKE/cask-fails"
+here "$H/.local/share/herdspace/before/packages-unknown" 'a package list that fails is in the record'
+here "$H/.local/bin/herdspace" 'the setup goes on after a package list that fails'
+[ ! -s "$H/.local/share/herdspace/before/added" ] && pass 'with a package list that fails, no package counts as added' || fail "with a package list that fails, no package counts as added: $(cat "$H/.local/share/herdspace/before/added")"
+lacks "$(un4 --check)" 'Homebrew: ' 'with a package list that fails, the uninstall offers no package'
 
 fresh four
 contains "$(cat "$H/.local/share/herdspace/before/shell")" '/bin/bash' 'the record keeps the login shell from before the setup'

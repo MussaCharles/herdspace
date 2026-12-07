@@ -6,6 +6,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
+- The setup no longer stops with no message when Homebrew or apt cannot list its packages at the start, for example `brew list --cask` with an error. The record of the first setup then says that the package list is unknown, and no package counts as added, so `herdspace uninstall` never offers to remove a package that was there before the setup.
 - On macOS, the setup prints paths in the home folder as `~/...` again. The bash of macOS (bash 3.2) printed `\~/...`, so a command in a message, for example the undo command after a Ctrl-C or the command that puts a backup back, did not run when you copied it.
 
 ## [0.30.0] - 2026-12-07
