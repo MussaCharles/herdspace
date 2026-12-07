@@ -15,15 +15,11 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 ### Fixed
 
 - On macOS, the setup no longer fails at "Python 3.11 or later for hopen" when an older `python3` comes first on PATH, for example from pyenv, conda, or the python.org installer. The check looks for any Python 3.11 or later: on PATH under each name, and then in the Homebrew folders, so it finds the Python that `brew install python` just installed. If the install really fails, the message says why, and it no longer tells you to run the command that just failed. The setup saves the Python that it found in `~/.local/share/herdspace/python`, and `hopen` starts that Python, so an older `python3` first on PATH does not run `hopen` either. The real program behind a pyenv shim is saved, because a shim can start another Python in each folder.
+- A setup that stops before its end (Ctrl-C, a lost connection, a kill, or an error) no longer leaves a half-written file. Each file, the manifest, and each program goes in place with one rename. The setup writes a marker at its start and removes it at its end. When a setup stops, it says how to finish or undo it, the next run says that the last setup stopped and cleans up after it, and `--check` lists it. On Linux, the next run first finishes a package install that stopped in the middle. `herdspace uninstall` works after a stopped setup, and removes its temporary files.
 
 ### Security
 
 - mermaid-cli moves to Puppeteer 25, which no longer uses `extract-zip`. That package had two security alerts with no fix (GHSA-jmr9-qjv8-65gv and GHSA-7pqw-9j4j-h8q3): an archive with symlinks could write outside its folder when Puppeteer unpacked Chromium. Puppeteer 25 needs Node.js 22.12 or later. On Linux with an older Node.js, such as Node.js 18 on Debian 12 and Ubuntu 24.04, `herdspace add mermaid-cli` downloads a pinned Node.js from nodejs.org to `~/.local/share/herdspace/node`, checks it against its checksum, and runs mermaid-cli with it. The Node.js of the system stays as it is. `herdspace update` installs the new version when mermaid-cli is added. `herdspace remove mermaid-cli` removes that Node.js too.
-
-### Fixed
-
-- A setup that stops before its end (Ctrl-C, a lost connection, a kill, or an error) no longer leaves a half-written file. Each file, the manifest, and each program goes in place with one rename. The setup writes a marker at its start and removes it at its end. When a setup stops, it says how to finish or undo it, the next run says that the last setup stopped and cleans up after it, and `--check` lists it. On Linux, the next run first finishes a package install that stopped in the middle. `herdspace uninstall` works after a stopped setup, and removes its temporary files.
-
 
 ## [0.29.0] - 2026-12-04
 
