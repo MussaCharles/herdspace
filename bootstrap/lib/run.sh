@@ -107,6 +107,7 @@ finish_run() {
     fi
     exit 0
   fi
+  record_added_packages
   summary_table
   if [ -n "$KEPT_LIST" ]; then
     info "Kept $(ui_count file "$EDITED") that differ from this repository:"

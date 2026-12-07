@@ -59,6 +59,8 @@ prereq_fix_line() {
 
 run_prereqs() {
   local i missing=() necessary_left=0
+  # The state before any change, for the uninstall.
+  save_before_state
   step "Prerequisites"
   for i in "${!PREREQ_LABELS[@]}"; do
     if "${PREREQ_READY[$i]}"; then

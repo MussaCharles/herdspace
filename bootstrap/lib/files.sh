@@ -70,6 +70,7 @@ write_file() {
   mkdir -p "$(dirname "$dest")"
   if [ -e "$dest" ] || [ -L "$dest" ]; then
     cp -pP "$dest" "${dest}.bak-${STAMP}"
+    before_note_backup "$dest" "${dest}.bak-${STAMP}"
     info "Saved a backup: ${dest}.bak-${STAMP}"
     BACKUP_LIST="${BACKUP_LIST}${dest}
 "
