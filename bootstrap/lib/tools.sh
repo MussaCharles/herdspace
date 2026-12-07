@@ -29,6 +29,15 @@ git_pin() {
   git -C "$dest" -c advice.detachedHead=false checkout -q --force FETCH_HEAD
 }
 
+# hs_limit SECONDS COMMAND... runs COMMAND, and stops it with SIGALRM after
+# SECONDS. macOS has no timeout command, and perl is on macOS and in each
+# Debian and Ubuntu (perl-base).
+hs_limit() {
+  local seconds="$1"
+  shift
+  perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]\n"' "$seconds" "$@"
+}
+
 # load_homebrew adds Homebrew to PATH, if it is installed.
 load_homebrew() {
   if ! have brew; then

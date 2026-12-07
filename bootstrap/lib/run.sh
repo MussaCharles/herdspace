@@ -18,9 +18,12 @@ run_part() {
   fi
   step "$label"
   start="$SECONDS"
+  # A step that could not finish, for example a failed download, sets
+  # PART_RESULT=failed and goes on. The summary then does not say "done".
+  PART_RESULT=""
   "$apply_fn" "$@"
   CHANGED=$((CHANGED + 1))
-  SUMMARY="${SUMMARY}${label}|done|$((SECONDS - start))
+  SUMMARY="${SUMMARY}${label}|${PART_RESULT:-done}|$((SECONDS - start))
 "
 }
 
@@ -34,7 +37,7 @@ summary_table() {
     [ -n "$label" ] || continue
     n=$((n + 1))
     color="$C_GREEN" mark="$M_OK"
-    case "$result" in missing) color="$C_RED" mark="$M_BAD" ;; esac
+    case "$result" in missing) color="$C_RED" mark="$M_BAD" ;; failed) color="$C_YELLOW" mark="$M_WARN" ;; esac
     printf '  %-4s %-34s %s%s %-8s%s %s\n' "$n" "${label:0:34}" "$color" "$mark" "$result" "$C_RESET" "$(ui_time "$secs")"
   done <<<"$SUMMARY"
   printf '\n'

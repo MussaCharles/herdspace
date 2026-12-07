@@ -6,6 +6,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
+- The setup no longer waits forever when Neovim cannot download its plugin manager, lazy.nvim, for example with no network. Neovim waited for a key press that a setup with no screen never sends. Each try of the plugin step now stops after 10 minutes. A failed download prints a warning with the command to try again, and the summary says "failed", not "done". The step also checks that lazy.nvim loads, so a half download from a stopped setup counts as missing. Neovim now downloads lazy.nvim again when its folder exists but has no files, which a stopped setup can leave.
+
+### Fixed
+
 - On macOS, a Ctrl-C at the moment when the setup wrote a file could leave a copy of that file, for example `init.lua`, in the folder where you ran the setup. bash still ran the copy after the Ctrl-C stopped the part that names its temporary file, and macOS `cp` with an empty name copies into the current folder. The setup now names its temporary files with no subshell. In the same way, `herdspace remove` no longer takes a folder name from a part that a Ctrl-C can stop, so a Ctrl-C there cannot remove the whole `~/.local/bin` folder.
 
 ### Fixed
