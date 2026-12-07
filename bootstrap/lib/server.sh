@@ -499,6 +499,12 @@ setup_optional_tools() {
   fi
   run_part "Optional tools" optional_tools_ready tools_keep_current
   [ "$MODE" = "check" ] || tools_offer "${HS_RELEASE:-}"
+  # A tool that the person agreed to, and that could not be installed, shows as failed.
+  local failed
+  for failed in $TOOLS_FAILED; do
+    SUMMARY="${SUMMARY}${failed}|failed|0
+"
+  done
 }
 
 setup_server_common() {

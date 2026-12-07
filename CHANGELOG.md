@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- The setup and `herdspace add mermaid-cli` no longer print `[ok]` when the download of Chromium for the diagrams fails. npm still succeeds in that case, and `mmdc` fails later, when the viewer or the Markdown reader draws a diagram. After the install, herdspace now draws a one-line diagram to a temporary file. If that fails, it prints a warning with the command to try again (`herdspace add mermaid-cli`), installs nothing, and shows the step as failed in the summary. The rest of the setup goes on.
+
 ## [0.30.1] - 2026-12-07
 
 ### Fixed

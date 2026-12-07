@@ -23,6 +23,10 @@
 # herdspace update, herdspace remove, and herdspace uninstall use that list, so
 # they never touch a tool that you installed yourself.
 
+# TOOLS_FAILED lists the tools that an offer in the setup could not install,
+# so that the summary of the setup can show them as failed.
+TOOLS_FAILED=""
+
 # The tools, and what each one does.
 OPTIONAL_TOOLS="lazydocker btop ncdu mermaid-cli"
 
@@ -368,8 +372,34 @@ tool_npm_install() {
   printf '#!/bin/sh\n# herdspace: %s with the settings of Puppeteer for this machine.\nexec %s -p "%s" "$@"\n' \
     "$name" "$run" "${dir}/puppeteer.json" >"${HOME}/.local/bin/${cmd}"
   chmod 755 "${HOME}/.local/bin/${cmd}"
+  # npm ci succeeds when the download of Chromium failed, because the
+  # postinstall of Puppeteer only warns. Draw one diagram to find out.
+  if ! tool_npm_check "$name" "${HOME}/.local/bin/${cmd}"; then
+    rm -rf "$dir" "${HOME}/.local/bin/${cmd}" "$(tools_state)/installed/${name}"
+    printf '  [warn] %s is not ready: its Chromium did not download or does not start, so it cannot draw a diagram.\n' "$name" >&2
+    printf '         Try again with: herdspace add %s\n' "$name" >&2
+    printf '         The reader shows the source of each diagram until then.\n' >&2
+    return 1
+  fi
   tool_npm_stamp "$name" >"$(tools_state)/installed/${name}"
   printf '  [ok]   %s %s: %s is in ~/.local/bin.\n' "$name" "$version" "$cmd"
+}
+
+# tool_npm_check NAME COMMAND draws a one-line diagram to a temporary file with
+# COMMAND, which starts the Chromium of Puppeteer. It succeeds only when the
+# file has a picture. It stops after two minutes (perl alarm; macOS has no timeout).
+tool_npm_check() {
+  local work rc=0
+  work="$(mktemp -d "${TMPDIR:-/tmp}/herdspace-check.XXXXXX")" || return 1
+  printf 'graph LR\n  A --> B\n' >"${work}/in.mmd"
+  if command -v perl >/dev/null 2>&1; then
+    perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]\n"' 120 "$2" -i "${work}/in.mmd" -o "${work}/out.svg" >/dev/null 2>&1 </dev/null || rc=1
+  else
+    "$2" -i "${work}/in.mmd" -o "${work}/out.svg" >/dev/null 2>&1 </dev/null || rc=1
+  fi
+  [ "$rc" -eq 0 ] && [ -s "${work}/out.svg" ] || rc=1
+  rm -rf "$work"
+  return "$rc"
 }
 
 # tool_install NAME installs NAME, and adds it to the list of herdspace.
@@ -470,6 +500,9 @@ tools_keep_current() {
     tool_known "$name" || continue
     tool_current "$name" || tool_install "$name" || rc=1
   done
+  # A step that could not finish shows as failed in the summary, not as done.
+  # shellcheck disable=SC2034  # PART_RESULT is read by run_part in bootstrap/lib/run.sh.
+  [ "$rc" -eq 0 ] || PART_RESULT=failed
   return "$rc"
 }
 
@@ -505,7 +538,7 @@ tools_offer() {
       printf '  Add %s? [y/N] ' "$name"
     fi
     IFS= read -r answer || answer=""
-    case "$answer" in y | Y | yes | Yes) tool_install "$name" || true ;; esac
+    case "$answer" in y | Y | yes | Yes) tool_install "$name" || TOOLS_FAILED="${TOOLS_FAILED:+${TOOLS_FAILED} }${name}" ;; esac
   done
   mkdir -p "$(tools_state)"
   printf '%s\n' "$version" >"$asked"

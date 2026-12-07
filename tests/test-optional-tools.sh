@@ -27,12 +27,27 @@ tar -czf "$tmp/release/btop.tar.gz" -C "$tmp/release/btop" btop
 printf '#!/bin/sh\necho ncdu 2.9.1\n' >"$tmp/release/ncdu/ncdu"
 chmod 755 "$tmp/release/ncdu/ncdu"
 tar -czf "$tmp/release/ncdu.tar.gz" -C "$tmp/release/ncdu" ncdu
+# The stub mmdc prints its version, and draws a diagram (-o FILE) only when the
+# Chromium of Puppeteer is in ~/.cache/puppeteer. The stub npm puts it there, as
+# the postinstall of Puppeteer does, unless FAKE_CHROMIUM_FAIL is set.
+cat >"$tmp/mmdc-stub" <<'STUB'
+#!/bin/sh
+out=""
+while [ "$#" -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
+if [ -z "$out" ]; then echo "11.17.1 TAG"; exit 0; fi
+[ -d "$HOME/.cache/puppeteer/chrome" ] || { echo "Error: Could not find Chrome" >&2; exit 1; }
+echo '<svg></svg>' >"$out"
+STUB
+sed 's/ TAG//' "$tmp/mmdc-stub" >"$tmp/mmdc-plain"
+sed 's/TAG/own/' "$tmp/mmdc-stub" >"$tmp/mmdc-own"
+export MMDC_PLAIN="$tmp/mmdc-plain" MMDC_OWN="$tmp/mmdc-own"
+
 # A Node.js release, as nodejs.org has it: a folder with bin/node and bin/npm.
 # Its node prints its version, or runs the script that it gets. Its npm logs
 # each call, and makes the command of the package as the stub npm does.
 mkdir -p "$tmp/release/node/node-v24.22.3-linux-x64/bin"
 printf '#!/bin/sh\n[ "$1" = --version ] && { echo v24.22.3; exit 0; }\nexec sh "$@"\n' >"$tmp/release/node/node-v24.22.3-linux-x64/bin/node"
-printf '#!/bin/sh\necho "own npm $* with node $(node --version)" >>"$HOME/npm.log"\nmkdir -p node_modules/.bin\nprintf "#!/bin/sh\\necho 11.17.1 own\\n" >node_modules/.bin/mmdc\nchmod 755 node_modules/.bin/mmdc\n' >"$tmp/release/node/node-v24.22.3-linux-x64/bin/npm"
+printf '#!/bin/sh\necho "own npm $* with node $(node --version)" >>"$HOME/npm.log"\nmkdir -p node_modules/.bin\n[ -n "$FAKE_CHROMIUM_FAIL" ] || mkdir -p "$HOME/.cache/puppeteer/chrome"\ncp "$MMDC_OWN" node_modules/.bin/mmdc\nchmod 755 node_modules/.bin/mmdc\n' >"$tmp/release/node/node-v24.22.3-linux-x64/bin/npm"
 chmod 755 "$tmp/release/node/node-v24.22.3-linux-x64/bin/node" "$tmp/release/node/node-v24.22.3-linux-x64/bin/npm"
 tar -czf "$tmp/release/node.tar.gz" -C "$tmp/release/node" node-v24.22.3-linux-x64
 pins() {
@@ -73,7 +88,8 @@ cat >"$tmp/bin/npm" <<'STUB'
 #!/usr/bin/env bash
 echo "npm $* in $PWD with $(ls | tr '\n' ' ') chrome-skip=${PUPPETEER_CHROME_SKIP_DOWNLOAD:-}" >>"$HOME/npm.log"
 mkdir -p node_modules/.bin
-printf '#!/bin/sh\necho 11.17.1\n' >node_modules/.bin/mmdc
+[ -n "$FAKE_CHROMIUM_FAIL" ] || mkdir -p "$HOME/.cache/puppeteer/chrome"
+cp "$MMDC_PLAIN" node_modules/.bin/mmdc
 chmod 755 node_modules/.bin/mmdc
 STUB
 # The stub node prints the version in FAKE_NODE, so that the test does not
@@ -122,6 +138,23 @@ contains "$out" '.cache/puppeteer stays' 'remove says that Chromium stays'
 [ ! -e "$HOME/.local/bin/mmdc" ] && [ ! -e "$STATE/npm/mermaid-cli" ] && pass 'remove drops mmdc and its packages' || fail 'remove drops mmdc and its packages'
 ! grep -q 'extract-zip' "$ROOT/lib/herdspace/mermaid-cli/package-lock.json" && pass 'the lockfile has no extract-zip' || fail 'the lockfile has no extract-zip'
 grep -q '"puppeteer": "25\.' "$ROOT/lib/herdspace/mermaid-cli/package.json" && pass 'mermaid-cli uses Puppeteer 25' || fail 'mermaid-cli uses Puppeteer 25'
+
+# Chromium does not download: npm ci still succeeds, but mmdc cannot draw. The add
+# must not say [ok]. It prints a warning with the command to try again, and installs nothing.
+rm -rf "$HOME/.cache/puppeteer"
+out="$(FAKE_CHROMIUM_FAIL=1 hs add mermaid-cli </dev/null)"; rc=$?
+contains "$out" '[warn] mermaid-cli is not ready' 'a failed Chromium download gives a warning'
+contains "$out" 'Try again with: herdspace add mermaid-cli' 'the warning names the command to try again'
+lacks "$out" '[ok]' 'a failed Chromium download shows no [ok]'
+[ "$rc" -ne 0 ] && [ ! -e "$HOME/.local/bin/mmdc" ] && [ ! -e "$STATE/npm/mermaid-cli" ] && ! grep -qx mermaid-cli "$STATE/tools" && pass 'a failed Chromium download installs nothing' || fail 'a failed Chromium download installs nothing'
+# The setup goes on, and its summary shows the step as failed. The next run tries again.
+echo mermaid-cli >>"$STATE/tools"
+out="$(FAKE_CHROMIUM_FAIL=1 STATE="$STATE" bash -c 'source "$1/lib/herdspace/tools.sh"; PART_RESULT=""; tools_keep_current; echo "PART_RESULT=$PART_RESULT"' _ "$ROOT" 2>&1)"
+contains "$out" 'PART_RESULT=failed' 'the step of the setup is failed when Chromium does not download'
+out="$(STATE="$STATE" bash -c 'source "$1/lib/herdspace/tools.sh"; PART_RESULT=""; tools_keep_current; echo "PART_RESULT=$PART_RESULT"' _ "$ROOT" 2>&1)"
+contains "$out" 'mermaid-cli 11.17.1: mmdc is in ~/.local/bin' 'the next run installs mermaid-cli when Chromium downloads'
+lacks "$out" 'PART_RESULT=failed' 'the step of the setup is not failed then'
+hs remove mermaid-cli >/dev/null
 
 # With a Node.js older than Puppeteer needs, add downloads the pinned Node.js
 # to the state folder, and runs npm and mmdc with it. The system node stays.
