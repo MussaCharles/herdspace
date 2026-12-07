@@ -92,11 +92,13 @@ def new_tab_run(place, label, folder, command):
 FLIP = {"left": "right", "up": "down"}
 
 
-def split_run(place, direction, folder, command=""):
+def split_run(place, direction, folder, command="", ratio=""):
     """Split the current pane on the side DIRECTION (right, down, left, or up),
-    and run COMMAND in the new pane, which gets the focus."""
+    and run COMMAND in the new pane, which gets the focus. RATIO is the share
+    of the first of the two panes (the current pane, before a swap). Returns the ID of the new pane."""
+    extra = ["--ratio", ratio] if ratio else []
     pane = herdr_json("pane.pane_id", "pane", "split", "--pane", place.pane, "--direction",
-                      FLIP.get(direction, direction), "--cwd", folder, "--focus")
+                      FLIP.get(direction, direction), *extra, "--cwd", folder, "--focus")
     if not pane:
         raise core.Fail("Herdr did not split the pane.")
     if direction in FLIP:
@@ -105,6 +107,7 @@ def split_run(place, direction, folder, command=""):
     if command:
         pane_ready(pane)
         run_in(pane, command)
+    return pane
 
 
 def focus_step(layout, target):

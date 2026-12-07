@@ -110,6 +110,7 @@ These keys work only inside Herdr. In a plain Ghostty window, the `Cmd` keys and
 | Next or previous pane in the tab | `Alt+Up`, `Alt+Down` | The same |
 | Open lazygit over the pane | `Cmd+Shift+G` | `Ctrl+Shift+G` |
 | Show or hide the terminal below the editor (`hopen --terminal`) | `Cmd+J` | `Ctrl+Shift+J`, or `Alt+Space`, then `T` |
+| Show, focus, or hide the project tree on the left, with the git status of each file (`hopen --tree`) | `Cmd+B` | `Ctrl+Shift+B`, or `Alt+Space`, then `E` |
 | Open the command palette (`hopen --palette`): every action, in groups | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 | Quick open a file of the project: in the Neovim of the tab, or else in the code viewer (`hopen --quick-open`). `Ctrl+E` opens the editor. | `Cmd+P` | `Alt+Space`, then `F` |
 | View a file of code with its git changes (`hopen --view FILE`): the palette action "Files: View a file of code" | `Cmd+Shift+P` | `Ctrl+Shift+P` |

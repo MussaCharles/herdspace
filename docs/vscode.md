@@ -24,6 +24,7 @@ herdspace brings these actions into one terminal, next to your agents, so that y
 | A task that runs at the start | `on_open` in a list |
 | Environment values and a `.env` file | `env` and `env_file` in a list |
 | The terminal panel | `Cmd+J` (Linux: `Ctrl+Shift+J`) shows or hides a terminal below the editor, with `hopen --terminal`. Its shell keeps running while it is hidden. The [Panes and layout page](layout.md#panes) has the keys to split a pane. |
+| The Explorer, as a read-only tree | `Cmd+B` (Linux: `Ctrl+Shift+B`) shows, focuses, or hides a project tree on the left, with the git status of each file, with `hopen --tree`. See [The project tree](files.md#the-project-tree). |
 | The Ports view | `hopen --ports` |
 
 ## Git and agents

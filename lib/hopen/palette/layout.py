@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import panes, prefix, templates, terminal, ui
+from .. import panes, prefix, templates, terminal, treepane, ui
 from . import then_wait
 
 # The text size belongs to the terminal on the computer of the person, not to
@@ -36,6 +36,7 @@ def items(ctx):
         ctx.add("split-down", "Layout", "Split down", f"{key} -")
         ctx.add("zoom", "Layout", "Zoom the pane, or return", f"{key} Z")
         ctx.add("terminal", "Layout", "Show or hide the terminal below", f"Cmd+J, {key} T")
+        ctx.add("tree", "Layout", "Show, focus, or hide the project tree on the left", f"Cmd+B, {key} E")
     ctx.add("templates", "Layout", "Show every template", "hopen --templates")
     ctx.add("text-size", "Layout", "Change the text size", "Cmd+= Cmd+- Cmd+0")
 
@@ -90,6 +91,7 @@ ACTIONS = {
     "split-down": lambda ctx, action: panes.split_run(ctx.place, "down", ctx.dir),
     "zoom": lambda ctx, action: panes.herdr_run("pane", "zoom", "--pane", ctx.pane, "--toggle"),
     "terminal": lambda ctx, action: terminal.toggle(ctx.home, ctx.place, ctx.dir),
+    "tree": lambda ctx, action: treepane.toggle(ctx.home, ctx.place, ctx.dir),
     "templates": lambda ctx, action: then_wait(ctx.self_path, "--templates"),
     "text-size": text_size,
 }

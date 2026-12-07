@@ -172,6 +172,42 @@ Quick open for folders shows the chosen folder in this list by default. See [Qui
 
 When the output is a pipe or a file, `hopen --view FOLDER` prints the names, one on each line.
 
+### The project tree
+
+`hopen --tree` opens a read-only project tree in a pane on the left of the current pane, so that you see the project, and the files that an agent changed, without leaving the tab. It shows the git repository of the folder of the pane, from the top of the repository. In Herdr, `Cmd+B` (Mac), `Ctrl+Shift+B` (Linux), or the prefix, then `E`, runs it. The key does three things:
+
+- With no tree in the tab, it opens one on the left, with the focus on it.
+- With a tree that has no focus, it moves the focus to the tree.
+- With the focus in the tree, it closes the tree.
+
+The palette action "Layout: Show, focus, or hide the project tree on the left" does the same. The tree never creates, renames, moves, or deletes a file.
+
+Each row has the color of its git status: green for an added file, yellow for a changed file, cyan for a file that git does not know yet, red and struck through for a deleted file, pink for a conflict, and dim for a file that `.gitignore` names. A folder is yellow when a file inside it changed. The letter of the status is also at the right edge (`A`, `M`, `?`, `D`, `U` for a conflict, `!` for an ignored entry, and a dot for a folder with changes inside), so you do not need the colors to read it. A changed file also shows its added and removed lines, for example `+12 -3`, when its whole name fits in the pane.
+
+Press `b` to show only the files that the branch changed, with their line counts, against the default branch: the branch that `origin/HEAD` names, or else `main`, `master`, `trunk`, or `develop`. The tree counts from the commit where the branch left the default branch, and it also shows the changes that you did not commit. Press `b` again to go back to the whole tree.
+
+`Enter` on a file shows it in the [code viewer](#view-a-file-of-code), in a pane next to the tree. It uses the same rules as [quick open](hopen.md#quick-open): a Neovim in the tab gets the file first, and a Markdown file opens in the reader. `o` asks first where to open the file, with the menu of quick open. `d` shows the git diff of the file in a pane next to the tree: against the last commit, or against the default branch in branch mode, and the whole file for a file that git does not know. Press `Enter` in that pane to close it.
+
+The tree shows at once, also in a large repository, and it never waits for git. It reads only the folders that you open, with no walk of the whole repository. git runs in the background, and the colors, the letters, and the counts show when git is done. The first frame shows no color until then. After a change on the disk or in git, the tree reads again only the open folders that changed, and waits until a burst of changes has stopped, so that a burst makes one refresh. It sees a change of a file that shows on the screen. Press `r` to read everything again, for example for a change of a file that is out of sight.
+
+| Action | Keys |
+|--------|------|
+| Move the cursor | `j`, `k`, the arrow keys, or the mouse wheel |
+| Move a page, or half a page | `Space` and `Ctrl+B`, or `Ctrl+D` and `u` |
+| Go to the first, or the last row | `g`, `G` |
+| Open a folder, or go into an open folder | `l`, or the right arrow key |
+| Close a folder, or go to the folder above | `h`, or the left arrow key |
+| Open a file, or open or close a folder | `Enter`, or a click on the chosen row |
+| Open the file in a pane that you choose | `o` |
+| Show the git diff of the file | `d` |
+| Show the files that the branch changed, or the whole tree | `b` |
+| Find a file of the project (quick open) | `/` |
+| Read the folders and git again | `r` |
+| Show the keys | `?` |
+| Close the tree | `q` |
+
+`hopen --tree-here [FOLDER]` shows the tree in the current terminal, with no pane. Outside Herdr, the tree cannot open a file or a diff in another pane.
+
 ## References
 
 - [Herdr documentation](https://herdr.dev/tui/docs/)

@@ -83,6 +83,18 @@ def syntax_colors(mode):
     return {style: p[key] for style, key in SYNTAX.items()}
 
 
+# The palette color of each git status in the project tree (hopen
+# --tree-here), on top of the styles of the code viewer.
+TREE = {"t_add": "green", "t_mod": "yellow", "t_new": "cyan", "t_del": "red", "t_conflict": "pink",
+        "t_ignored": "dim"}
+
+
+def tree_colors(mode):
+    """The color of each style of the project tree in MODE."""
+    p = PALETTES.get(mode, PALETTES["dark"])
+    return {**syntax_colors(mode), **{style: p[key] for style, key in TREE.items()}}
+
+
 def current(home):
     """The mode of the Herdr configuration: auto with auto_switch, light with a
     light theme, else dark."""

@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- A read-only project tree in a pane beside the agent. `hopen --tree` (the key `Cmd+B` on a Mac, `Ctrl+Shift+B` on Linux, or the prefix, then `E`, and the palette action "Layout: Show, focus, or hide the project tree on the left") opens the tree on the left of the current pane, focuses a tree that shows, and closes a tree that has the focus. The tree shows the git repository of the pane. Each file and folder has the color and the letter of its git status (added, changed, new, deleted, conflict, ignored), and a changed file shows its added and removed lines. `b` shows only the files that the branch changed against the default branch. `Enter` opens a file in the code viewer in a pane next to the tree, `o` asks where, and `d` shows the git diff of the file. The tree draws at once, reads only the folders that you open, runs git in the background, and refreshes once after a burst of changes. `hopen --tree-here` shows the tree in the current terminal. See [The project tree](docs/files.md#the-project-tree).
+
 ## [0.30.1] - 2026-12-07
 
 ### Fixed

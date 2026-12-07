@@ -127,6 +127,7 @@ A template splits a project into named panes, and it starts a program in each pa
 | Next or previous pane | `Alt+Up`, `Alt+Down` | The same |
 | lazygit over the pane | `Cmd+Shift+G` | `Ctrl+Shift+G` |
 | Show or hide the terminal below the editor | `Cmd+J` | `Ctrl+Shift+J` |
+| Show, focus, or hide the project tree, with the git status of each file | `Cmd+B` | `Ctrl+Shift+B` |
 
 The palette lists every action, as in VS Code: projects, tasks, files, git, agents, layout, tabs, sessions, Docker, the system, and help. Type a few letters to find an action. See [The command palette](docs/hopen.md#the-command-palette).
 

@@ -18,6 +18,7 @@ An ordinary pane closes with no question, and its program stops.
 | Swap the pane with the pane on the left, below, above, or right | `alt+space`, `shift+h`, `shift+j`, `shift+k`, `shift+l` |
 | Zoom the pane, or return | `alt+space`, `z` |
 | Show or hide the terminal below the editor (`hopen --terminal`). A hidden terminal waits in its own tab, and its shell keeps running. | `alt+space`, `t`, or `Cmd+J` (Linux: `Ctrl+Shift+J`) |
+| Show, focus, or hide the project tree on the left, with the git status of each file (`hopen --tree`). See [The project tree](files.md#the-project-tree). | `alt+space`, `e`, or `Cmd+B` (Linux: `Ctrl+Shift+B`) |
 | Resize mode | `alt+space`, `r` |
 | Rename pane | `alt+space`, `shift+p` |
 | Close pane | `alt+space`, `x` |

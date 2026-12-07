@@ -14,6 +14,7 @@ By default, the client setup changes some keys of Ghostty and macOS. With the ch
 | `Cmd+E` | `Ctrl+Shift+E` | Ghostty: search for the selected text on a Mac, or split down on Linux | Neovim: go to the file tree. On a Mac, Ghostty still searches when you select text in Ghostty. |
 | `Cmd+Shift+G` | `Ctrl+Shift+G` | Ghostty, on a Mac: go to the previous search result | Herdr: open lazygit over the pane. On a Mac, Ghostty still uses it while its search is open. |
 | `Cmd+J` | `Ctrl+Shift+J` | Ghostty: scroll to the selection on a Mac, or write the screen to a file and paste its path on Linux | Herdr: show or hide the terminal below the editor (`hopen --terminal`). On a Mac, Ghostty still uses it when you select text in Ghostty. On Linux, `Ctrl+Alt+Shift+J` keeps the Ghostty action. |
+| `Cmd+B` | `Ctrl+Shift+B` | Ghostty: nothing | Herdr: show, focus, or hide the project tree on the left (`hopen --tree`) |
 | `Cmd+Shift+O` | `Ctrl+Shift+O` | Ghostty, on Linux: split the terminal on the right | Herdr: quick open a folder (`hopen --quick-folder`). On Linux, `Ctrl+Alt+Shift+O` keeps the Ghostty split. |
 | `Cmd+P` | | Ghostty: nothing | Herdr: quick open, a file in the editor of the tab. On Linux, use `Alt+Space`, then `F`, because `Ctrl+P` stays with the shell and Neovim. |
 | `Cmd+Shift+P` | `Ctrl+Shift+P` | Ghostty: the command palette of Ghostty | Herdr: the command palette of `hopen` |
@@ -76,6 +77,7 @@ The prefix key of Herdr is `Alt+Space`. Press it, release it, and then press the
 | Quick open a file | `Alt+Space`, then `F` |
 | Quick open a folder | `Alt+Space`, then `Shift+F` |
 | Show or hide the terminal below the editor | `Alt+Space`, then `T` |
+| Show, focus, or hide the project tree | `Alt+Space`, then `E` |
 
 ## The prefix key
 

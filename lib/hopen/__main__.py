@@ -53,6 +53,10 @@ if sys.argv[1:2] == ["hopen"] and sys.argv[4:5] == ["--view"]:
     from hopen import viewer  # noqa: E402
     sys.exit(viewer.main(sys.argv[5:]))
 
+if sys.argv[1:2] == ["hopen"] and sys.argv[4:5] == ["--tree-here"]:
+    from hopen import tree  # noqa: E402
+    sys.exit(tree.main(sys.argv[5:]))
+
 from hopen import cli  # noqa: E402
 
 sys.exit(cli.main(sys.argv[1:]))
