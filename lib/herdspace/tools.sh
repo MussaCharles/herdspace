@@ -375,7 +375,8 @@ tool_npm_install() {
   # npm ci succeeds when the download of Chromium failed, because the
   # postinstall of Puppeteer only warns. Draw one diagram to find out.
   if ! tool_npm_check "$name" "${HOME}/.local/bin/${cmd}"; then
-    rm -rf "$dir" "${HOME}/.local/bin/${cmd}" "$(tools_state)/installed/${name}"
+    # The path comes from a parameter, not from $(...), which a Ctrl-C can leave empty.
+    rm -rf "$dir" "${HOME}/.local/bin/${cmd}" "${STATE:-${STATE_DIR:-${HOME}/.local/share/herdspace}}/installed/${name}"
     printf '  [warn] %s is not ready: its Chromium did not download or does not start, so it cannot draw a diagram.\n' "$name" >&2
     printf '         Try again with: herdspace add %s\n' "$name" >&2
     printf '         The reader shows the source of each diagram until then.\n' >&2
