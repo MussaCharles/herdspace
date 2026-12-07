@@ -276,6 +276,9 @@ tool_npm_stamp() {
 # its checksum, and removes the older ones that herdspace installed.
 node_fetch() {
   local line version url sha tmp file dir
+  # The folder comes from a variable, not $(tools_state): a Ctrl-C can stop
+  # a $(...), and bash then runs rm with an empty folder name.
+  local st="${STATE:-${STATE_DIR:-${HOME}/.local/share/herdspace}}"
   line="$(tool_pin node)"
   [ -n "$line" ] || { printf '  [err]  No pinned Node.js for this processor (%s). Run herdspace update, and try again.\n' "$(uname -m)" >&2; return 1; }
   version="$(printf '%s' "$line" | cut -f2)"
@@ -296,10 +299,10 @@ node_fetch() {
     printf '  [err]  The checksum of Node.js %s does not match. Nothing was installed.\n' "$version" >&2
     return 1
   fi
-  rm -rf "$(tools_state)/node"
+  rm -rf "${st}/node"
   mkdir -p "$dir"
   if ! tar -xzf "$file" -C "$dir" --strip-components 1 || ! node_ok "${dir}/bin/node"; then
-    rm -rf "$tmp" "$(tools_state)/node"
+    rm -rf "$tmp" "${st}/node"
     printf '  [err]  Node.js %s does not run on this system.\n' "$version" >&2
     return 1
   fi
@@ -385,13 +388,17 @@ tool_install() {
 
 # tool_uninstall NAME removes NAME, and drops it from the list of herdspace.
 tool_uninstall() {
+  local cmd st="${STATE:-${STATE_DIR:-${HOME}/.local/share/herdspace}}"
   if tool_npm "$1"; then
-    rm -rf "$(tools_state)/npm/$1" "$(tools_state)/node" "${HOME}/.local/bin/$(tool_command "$1")" "$(tools_state)/installed/$1"
+    cmd="$(tool_command "$1")"
+    # A Ctrl-C can stop the $(...) and leave cmd empty: then rm must not get the whole folder.
+    [ -n "$cmd" ] || return 1
+    rm -rf "${st}/npm/$1" "${st}/node" "${HOME}/.local/bin/${cmd}" "${st}/installed/$1"
     printf '  The copy of Chromium in ~/.cache/puppeteer stays, because other programs can use it. To free the space, remove that folder.\n'
   elif [ "$(uname -s)" = "Darwin" ]; then
     ! brew list --formula "$1" >/dev/null 2>&1 || brew uninstall "$1" || return 1
   else
-    rm -f "${HOME}/.local/bin/$1" "$(tools_state)/installed/$1"
+    rm -f "${HOME}/.local/bin/$1" "${st}/installed/$1"
   fi
   tool_forget "$1"
 }

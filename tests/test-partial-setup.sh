@@ -211,5 +211,34 @@ touch "$H/.oh-my-zsh/.git/index.lock"
 seed "$H" "git_pin 'file://$up' \"\$HOME/.oh-my-zsh\" '$ref'" >/dev/null
 here "$H/.oh-my-zsh/.git/index.lock" 'with no stopped setup, the lock file stays'
 
+# ---------- 7: a Ctrl-C while the setup names a temporary file
+# bash still runs a command after a Ctrl-C stopped one of its $(...), with
+# the empty output, and its INT trap runs only after that command. On macOS,
+# cp FILE "" then copies FILE into the current folder. Slow dirname and
+# basename programs make the setup spend most of its time in a $(...).
+mkdir -p "$tmp/slow"
+for c in dirname basename; do
+  printf '#!/usr/bin/env bash\nsleep 0.05\nexec /usr/bin/%s "$@"\n' "$c" >"$tmp/slow/$c"
+done
+chmod 755 "$tmp/slow/"*
+H="$tmp/seven"
+mkdir -p "$H/cwd"
+LOOP='start_run_mark; mkdir -p "$HOME/w"; : >"$HOME/ready"; while :; do rm -f "$HOME/w/init.lua"; write_file "${REPO_ROOT}/config/nvim/init.lua" "$HOME/w/init.lua" 644; done'
+for _ in $(seq 1 40); do
+  rm -f "$H/ready"
+  (cd "$H/cwd" && PATH="$tmp/slow:$PATH" exec perl -e 'setpgrp(0, 0); $SIG{INT} = "DEFAULT"; exec @ARGV' "$tmp/seed.sh" "$H" "$LOOP" </dev/null >/dev/null 2>&1) &
+  pid=$!
+  for _ in $(seq 1 100); do [ -f "$H/ready" ] && break; sleep 0.05; done
+  sleep "0.$((RANDOM % 20 + 5))"
+  kill -INT -- "-$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+done
+[ -z "$(ls -A "$H/cwd")" ] && pass 'a Ctrl-C while the setup writes a file leaves no file in the current folder' || fail "a Ctrl-C leaves files in the current folder: $(ls -A "$H/cwd" | head -n 3)"
+
+# No cp, mv, or rm of the setup or the herdspace command takes a path from a
+# $(...), which a Ctrl-C can leave empty.
+bad="$(grep -nE '(^|[;&|[:space:]])(cp|mv|rm)( -[a-zA-Z]+)* [^#]*"[^"]*\$\(' "$ROOT"/bootstrap/lib/*.sh "$ROOT"/bootstrap/platforms/*.sh "$ROOT"/lib/herdspace/*.sh "$ROOT"/bin/herdspace "$ROOT"/bootstrap.sh "$ROOT"/install.sh | grep -v "printf '" || true)"
+[ -z "$bad" ] && pass 'no cp, mv, or rm takes a path from a $(...)' || fail "cp, mv, or rm with a path from a \$(...): ${bad}"
+
 echo "RESULT failures=${failures}"
 exit $((failures > 0))
