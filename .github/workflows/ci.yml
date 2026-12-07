@@ -181,6 +181,15 @@ jobs:
       - name: Server check
         if: needs.changes.outputs.code == 'true'
         run: ./bootstrap.sh server --check --skip-nvim-tools </dev/null
+      - name: TEMP loop the partial test
+        if: needs.changes.outputs.code == 'true'
+        run: |
+          fails=0
+          for i in $(seq 1 25); do
+            out="$(tests/run-macos.sh partial 2>&1)"
+            if grep -q '^FAIL' <<<"$out"; then fails=$((fails+1)); echo "== run $i"; echo "$out"; fi
+          done
+          echo "LOOP fails=${fails}"
       - name: macOS scripts with stubs
         if: needs.changes.outputs.code == 'true'
         run: tests/run-macos.sh
