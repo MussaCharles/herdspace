@@ -190,6 +190,15 @@ jobs:
       - name: Ctrl-C at a terminal
         if: needs.changes.outputs.code == 'true'
         run: tests/test-ctrl-c.sh
+      - name: The uninstall after a stopped setup, with the bash of macOS
+        if: needs.changes.outputs.code == 'true'
+        # /bin/bash, bash 3.2, comes first: a Homebrew bash on the PATH
+        # would hide a problem with the bash that macOS ships.
+        run: |
+          mkdir -p "$RUNNER_TEMP/bash32"
+          ln -sf /bin/bash "$RUNNER_TEMP/bash32/bash"
+          PATH="$RUNNER_TEMP/bash32:$PATH" tests/test-partial-setup.sh
+          PATH="$RUNNER_TEMP/bash32:$PATH" tests/test-uninstall.sh
       - name: Show the logs
         if: failure()
         run: tail -n 80 tests/.work/*.log || true

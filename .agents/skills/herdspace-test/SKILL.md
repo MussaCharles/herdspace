@@ -39,7 +39,7 @@ Run each check. Do not install a missing tool without the agreement of the perso
 | A setup script or a configuration file | `tests/test-install.sh`, `tests/run-macos.sh`, `tests/run-linux.sh` |
 | `bin/herdspace` or `lib/herdspace/` | `tests/test-herdspace-cmd.sh` and `tests/test-uninstall.sh`, then `tests/run-linux.sh` and `tests/run-rollback.sh`, which runs `herdspace update --version` |
 | A file in `bootstrap/lib/` | `tests/test-ui.sh` and the other fast tests, then every `tests/run-*.sh` script |
-| How the setup writes a file, the run marker, or the uninstall | `tests/test-partial-setup.sh` and `tests/test-uninstall.sh`, then `tests/run-macos.sh server` and `tests/run-linux.sh`. Both stop a real setup in the middle; `run-macos.sh` stops its whole process group, as a Ctrl-C does |
+| How the setup writes a file, the run marker, or the uninstall | `tests/test-partial-setup.sh` and `tests/test-uninstall.sh`, then `tests/run-macos.sh server` and `tests/run-linux.sh`. Both stop a real setup in the middle; `run-macos.sh` stops its whole process group, as a Ctrl-C does. On a Mac, also run both scripts with a folder that links `bash` to `/bin/bash` first on the `PATH`: a Homebrew bash hides bash 3.2 problems |
 | How the setup finds Python | `tests/test-python-path.sh` |
 | What a Ctrl-C at a terminal does, or how a message prints a path | `tests/test-ctrl-c.sh` (macOS, through `curl \| bash` in a pseudo terminal) and `tests/test-ui.sh`, which also runs `ui_home` with `/bin/bash`, the bash 3.2 of macOS |
 | A key, or the client setup | `tests/run-client-linux.sh` too |
