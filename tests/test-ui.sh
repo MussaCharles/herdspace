@@ -102,6 +102,11 @@ contains "$out" '# <<< herdspace extras <<<' 'the extras block goes at the end'
 out="$(zask 'k\r' 'alias mine=1\n')"
 contains "$out" 'ANSWER=keep' 'k keeps your ~/.zshrc with no change'
 
+out="$(python3 "$ROOT/tests/pty_run.py" 6 '' env TERM=xterm-256color "$tmp/run.sh" "rm -f \$HOME/.zshrc*; printf 'alias mine=1\n' >\$HOME/.zshrc; source $ROOT/bootstrap/lib/shell.sh; MODE=ask ASSUME_YES=1; setup_zshrc; echo ANSWER=\$ZSHRC_ANSWER; cat \$HOME/.zshrc" 2>&1)"
+lacks "$out" 'Your choice' '--yes asks nothing about your own ~/.zshrc'
+contains "$out" 'ANSWER=extras' '--yes adds only the extras block to your own ~/.zshrc'
+contains "$out" 'alias mine=1' '--yes keeps your own lines in ~/.zshrc'
+
 # The questions about changed files, at a terminal.
 question() {
   # question KEYS [FILES]: a changed ~/.p10k.zsh, answered with KEYS.
@@ -130,6 +135,26 @@ contains "$out" 'DECISION=replace ASK_ALL=review' 'r in the review replaces the 
 out="$(question '\r' '')"
 lacks "$out" 'Review one file at a time' 'one changed file gets no question about all files'
 contains "$out" 'differs from the herdspace version' 'one changed file gets its own question'
+
+# --yes, at a terminal: no question, the changed file is replaced after a backup.
+out="$(python3 "$ROOT/tests/pty_run.py" 6 '' env TERM=xterm-256color "$tmp/run.sh" "
+  printf 'mine\n' >\$HOME/.p10k.zsh
+  MODE=ask ASSUME_YES=1 CHANGED_FILES_READY=1 CHANGED_FILES=\"\$HOME/.p10k.zsh
+\$HOME/.config/a\"
+  install_file $tmp/files/new \$HOME/.p10k.zsh
+  echo DECISION=\$DECISION; ls \$HOME/.p10k.zsh.bak-* >/dev/null && echo BACKUP=yes; printf '%s' \"\$YES_NOTES\"" 2>&1)"
+lacks "$out" 'Your choice' '--yes asks nothing about a changed file'
+contains "$out" 'DECISION=replace' '--yes replaces a changed file'
+contains "$out" 'BACKUP=yes' '--yes keeps a backup of the changed file'
+contains "$out" 'Replaced ~/.p10k.zsh with the herdspace version' '--yes records the answer for the summary'
+out="$(python3 "$ROOT/tests/pty_run.py" 6 '' env TERM=xterm-256color "$tmp/run.sh" "
+  printf 'mine\n' >\$HOME/.p10k.zsh; MODE=keep ASSUME_YES=1
+  install_file $tmp/files/new \$HOME/.p10k.zsh; echo DECISION=\$DECISION" 2>&1)"
+contains "$out" 'DECISION=keep' '--keep-existing wins over --yes'
+out="$(run "YES_NOTES='Replaced ~/.p10k.zsh with the herdspace version. Your file is in its backup.
+'; HS_DOC_BASE=https://example.test/blob/1.0; finish_run client")"
+contains "$out" '--yes answered these questions:' 'the summary lists the answers of --yes'
+contains "$out" 'Replaced ~/.p10k.zsh with the herdspace version' 'the summary names each answer of --yes'
 
 # A changed file of a folder, for example the Neovim files, gets its question too.
 out="$(python3 "$ROOT/tests/pty_run.py" 6 'r\r' env TERM=xterm-256color "$tmp/run.sh" "
@@ -226,6 +251,10 @@ contains "$out" 'rm ~/.local/share/herdspace/own-nvim' 'the setup says how to be
 out="$(nvq 'r\r' 'MODE=keep')"
 lacks "$out" 'Use the herdspace editor' '--keep-existing asks nothing about your own Neovim'
 contains "$out" 'DIR=nvim' '--keep-existing keeps your own Neovim'
+out="$(nvq '' 'ASSUME_YES=1')"
+lacks "$out" 'Use the herdspace editor' '--yes asks nothing about your own Neovim'
+contains "$out" 'DIR=nvim' '--yes keeps your own Neovim, the answer of Enter'
+lacks "$out" 'SAVED=keep' '--yes saves no answer, so a run at a terminal can still ask'
 out="$(nvq '' 'MODE=replace')"
 contains "$out" 'DIR=nvim.bak-test' '--replace-all moves your own Neovim to a backup'
 out="$(nvq '' 'ASK_ALL=keep')"
