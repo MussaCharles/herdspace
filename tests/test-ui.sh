@@ -46,6 +46,14 @@ contains "$out" '✓' 'at a terminal, ok shows a check mark'
 out="$(python3 "$ROOT/tests/pty_run.py" 5 '' env NO_COLOR=1 TERM=xterm-256color "$tmp/run.sh" 'ok Homebrew' 2>&1)"
 contains "$out" '[ok]   Homebrew' 'with NO_COLOR at a terminal, the output stays plain'
 
+# At a terminal, a path in the home folder starts with ~/, also in bash 3.2,
+# the bash of macOS (/bin/bash there). A command with \~/ does not run.
+for sh in bash /bin/bash; do
+  out="$(python3 "$ROOT/tests/pty_run.py" 5 '' env TERM=xterm-256color "$sh" "$tmp/run.sh" 'info "Run: $HOME/.local/bin/herdspace uninstall"' 2>&1)"
+  contains "$out" 'Run: ~/.local/bin/herdspace uninstall' "at a terminal, $sh prints ~/ for the home folder"
+  lacks "$out" '\~' "at a terminal, $sh prints no \\~"
+done
+
 # The own lines of a file.
 mkdir -p "$tmp/files"
 printf 'export ZSH="$HOME/.oh-my-zsh"\nsource $ZSH/oh-my-zsh.sh\nalias ls=eza\n' >"$tmp/files/new"
