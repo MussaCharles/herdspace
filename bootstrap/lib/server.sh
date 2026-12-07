@@ -217,28 +217,45 @@ done_mark() {
 
 nvim_lock_sha() { file_sha "${REPO_ROOT}/config/nvim/lazy-lock.json"; }
 
-nvim_plugins_ready() {
-  have nvim && [ -d "${NVIM_DATA}/lazy/LazyVim" ] && done_ready herdspace-nvim-plugins "$(nvim_lock_sha)"
+# nvim_lazy_loads succeeds when lazy.nvim, the plugin manager, loads. A
+# folder alone is not enough: a stopped download can leave a part of it. The
+# check starts Neovim with only lazy.nvim, so it downloads nothing.
+nvim_lazy_loads() {
+  local lazy="${NVIM_DATA}/lazy/lazy.nvim"
+  [ -f "${lazy}/lua/lazy/core/config.lua" ] || return 1
+  hs_limit 60 nvim --headless --clean --cmd "set rtp^=${lazy}" \
+    "+lua vim.cmd(pcall(require, 'lazy.core.config') and 'qa!' or 'cq!')" </dev/null >/dev/null 2>&1
 }
 
+nvim_plugins_ready() {
+  have nvim && [ -d "${NVIM_DATA}/lazy/LazyVim" ] && done_ready herdspace-nvim-plugins "$(nvim_lock_sha)" && nvim_lazy_loads
+}
+
+# HS_NVIM_PLUGIN_RETRY is the command that downloads the plugins again by hand.
+HS_NVIM_PLUGIN_RETRY="NVIM_APPNAME=${HS_NVIM_APPNAME} nvim --headless \"+Lazy! restore\" +qa"
+
 # install_nvim_plugins restores the plugins of lazy-lock.json. Lazy can exit 0
-# when a download fails, so the step looks for LazyVim, and tries one more
-# time. With LazyVim still missing, it writes no done mark, and the next run
-# tries again.
+# when a download fails, so the step looks for LazyVim and checks that
+# lazy.nvim loads, and tries one more time. Each try stops after
+# HS_NVIM_PLUGIN_LIMIT seconds (600), so a download that hangs cannot stop
+# the setup. When the plugins are still missing, the step warns, writes no
+# done mark, and the summary says "failed". The next run tries again.
 # nvim_plugin_total and nvim_plugin_count give the progress of the plugin step:
 # the plugins in lazy-lock.json, and the plugin folders that exist.
 nvim_plugin_total() { grep -c '": {' "${NVIM_DIR}/lazy-lock.json" 2>/dev/null || echo 0; }
 nvim_plugin_count() { find "${NVIM_DATA}/lazy" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' '; }
 
 install_nvim_plugins() {
-  local _try
+  local _try ready=0
   for _try in 1 2; do
-    hs_nvim --headless "+Lazy! restore" +qa >/dev/null 2>&1 &
+    hs_limit "${HS_NVIM_PLUGIN_LIMIT:-600}" env NVIM_APPNAME="$HS_NVIM_APPNAME" nvim --headless "+Lazy! restore" +qa </dev/null >/dev/null 2>&1 &
     ui_wait $! "Neovim plugins" "$(nvim_plugin_total)" nvim_plugin_count || true
-    [ -d "${NVIM_DATA}/lazy/LazyVim" ] && break
+    if [ -d "${NVIM_DATA}/lazy/LazyVim" ] && nvim_lazy_loads; then ready=1; break; fi
   done
-  if [ ! -d "${NVIM_DATA}/lazy/LazyVim" ]; then
-    warn "Neovim could not download its plugins. Check the network, and run the setup again."
+  if [ "$ready" -eq 0 ]; then
+    warn "Neovim could not download its plugins. Check the network, and run the setup again, or run: ${HS_NVIM_PLUGIN_RETRY}"
+    # shellcheck disable=SC2034 # run_part in bootstrap/lib/run.sh reads it.
+    PART_RESULT=failed
     return 0
   fi
   done_mark herdspace-nvim-plugins "$(nvim_lock_sha)"
