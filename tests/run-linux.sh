@@ -57,6 +57,7 @@ for base in "$@"; do
     echo RESULT unsigned-source-warned
     echo \"RESULT bench setup=\$((\$(date +%s) - start))s\"
     tests/verify-server.sh linux
+    for i in 1 2 3 4 5 6 7 8; do echo \"LOOPV \$i\"; tests/verify-server.sh linux 2>&1 | grep -E '^FAIL|nvim:|Neovim check' | sed 's/^/LOOPV /' || true; done
     tests/bench-hopen.sh
     tests/test-install.sh
     echo '== idempotent'
