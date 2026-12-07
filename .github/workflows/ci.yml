@@ -130,6 +130,9 @@ jobs:
           persist-credentials: false
       - name: Server setup in a container
         if: needs.changes.outputs.code == 'true'
+        # A run takes about 10 minutes. A step limit below the job limit
+        # lets "Show the logs" run after a hang.
+        timeout-minutes: 30
         env:
           IMAGE: ${{ matrix.image }}
           # The weekly run also installs the Neovim language tools.
@@ -140,8 +143,15 @@ jobs:
         if: needs.changes.outputs.code == 'true' && matrix.image == 'ubuntu:24.04'
         run: tests/run-prereqs.sh
       - name: Show the logs
-        if: failure()
-        run: tail -n 80 tests/.work/*.log
+        if: failure() || cancelled()
+        run: |
+          tail -n 80 tests/.work/*.log || true
+          docker ps -a || true
+          for c in $(docker ps -q); do
+            echo "== container $c"
+            docker exec "$c" ps -ef || true
+            docker exec "$c" sh -c 'tail -n 40 /tmp/*.log' || true
+          done
 
   linux-services:
     name: Linux login service and client keys

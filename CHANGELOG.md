@@ -8,6 +8,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
+- A setup that stopped in the middle of a git download, for example of Oh My Zsh, could leave a git lock file such as `~/.oh-my-zsh/.git/index.lock`. The next run, which cleans up after the stopped setup, then stopped with `Unable to create '.../index.lock': File exists`. The next run now removes the lock files of the repositories that the setup pins, only after a stopped setup.
 - The setup no longer stops with no message when Homebrew or apt cannot list its packages at the start, for example `brew list --cask` with an error. The record of the first setup then says that the package list is unknown, and no package counts as added, so `herdspace uninstall` never offers to remove a package that was there before the setup.
 - On macOS with the bash that macOS ships (bash 3.2), `herdspace uninstall` after a stopped setup now removes the temporary files of that setup. Before, it printed `ambiguous redirect` and `command not found`, and left files such as `~/.config/herdspace/.extras.zsh.hs-tmp.<number>`.
 - On macOS, the setup prints paths in the home folder as `~/...` again. The bash of macOS (bash 3.2) printed `\~/...`, so a command in a message, for example the undo command after a Ctrl-C or the command that puts a backup back, did not run when you copied it.
