@@ -14,6 +14,8 @@ PREREQ_READY=()
 PREREQ_APPLY=()
 PREREQ_PASSWORD=()
 PREREQ_FIX=()
+# PREREQ_REASON is set by an install function that fails, to say why.
+PREREQ_REASON=""
 
 # prereq_add LABEL KIND READY_FN APPLY_FN PASSWORD FIX
 #   KIND      necessary or optional. The setup cannot run without a necessary item.
@@ -109,10 +111,11 @@ run_prereqs() {
       continue
     fi
     step "$label"
+    PREREQ_REASON=""
     if "${PREREQ_APPLY[$i]}" && "${PREREQ_READY[$i]}"; then
       ok "$label"
     else
-      warn "Could not install ${label}. ${PREREQ_FIX[$i]}"
+      warn "Could not install ${label}. ${PREREQ_REASON:-${PREREQ_FIX[$i]}}"
       [ "$kind" != "necessary" ] || necessary_left=1
     fi
   done
@@ -156,18 +159,52 @@ is_admin() { id -Gn | tr ' ' '\n' | grep -qx admin; }
 # Mac with two accounts, Homebrew can belong to the other account.
 brew_writable() { have brew && [ -w "$(brew --prefix)" ] && [ -w "$(brew --prefix)/Cellar" ]; }
 
-# python_ready exits 0 if python3 is Python 3.11 or later. hopen needs it to
-# read a herdspace.toml list. Without the Command Line Tools, /usr/bin/python3
-# only opens an install window, so the check does not run it then.
-python_ready() {
-  local py
-  py="$(command -v python3)" || return 1
-  if [ "$py" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
+# python_ok PATH exits 0 if PATH is a Python 3.11 or later. hopen needs it to
+# read a herdspace.toml list.
+python_ok() { "$1" -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; }
+
+# find_python prints the path of a Python 3.11 or later, or fails. It does not
+# stop at the first python3 on PATH, because an older one from pyenv, conda,
+# or python.org can come first. After the names on PATH, it looks in the
+# Homebrew folders, so that it finds a Python that brew just installed. On a
+# Mac without the Command Line Tools, /usr/bin/python3 only opens an install
+# window, so it skips that one.
+find_python() {
+  local name py prefix
+  for name in python3 python3.14 python3.13 python3.12 python3.11; do
+    py="$(command -v "$name" 2>/dev/null)" || continue
+    case "$py" in /*) ;; *) continue ;; esac
+    if [ "$py" = /usr/bin/python3 ] && [ "$(uname -s)" = Darwin ] && ! xcode-select -p >/dev/null 2>&1; then
+      continue
+    fi
+    python_ok "$py" && { printf '%s\n' "$py"; return 0; }
+  done
+  # A test sets HS_BREW_DIRS to look only in its own folders.
+  # shellcheck disable=SC2086 # The list splits on spaces.
+  for prefix in "${HOMEBREW_PREFIX:-}" ${HS_BREW_DIRS-/opt/homebrew /usr/local}; do
+    [ -n "$prefix" ] || continue
+    for py in "${prefix}/bin/python3" "${prefix}/opt/python/libexec/bin/python3" "${prefix}"/bin/python3.1[1-9]; do
+      [ -x "$py" ] && python_ok "$py" && { printf '%s\n' "$py"; return 0; }
+    done
+  done
+  return 1
+}
+
+python_ready() { find_python >/dev/null; }
+
+# install_python installs Python with Homebrew. If brew fails, or if it
+# installs a Python that the check still cannot find, PREREQ_REASON says why,
+# so that the setup does not tell the person to run the command that failed.
+install_python() {
+  if ! brew install python; then
+    PREREQ_REASON="brew install python failed. Read the brew output above, fix the cause (for example the network), and run the setup again."
     return 1
   fi
-  "$py" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null
+  if ! find_python >/dev/null; then
+    PREREQ_REASON="brew installed Python, but no Python 3.11 or later is in $(brew --prefix 2>/dev/null || echo /opt/homebrew)/bin. Run: brew doctor"
+    return 1
+  fi
 }
-install_python() { brew install python; }
 
 ghostty_ready() { [ -d /Applications/Ghostty.app ] || { have brew && brew list --cask ghostty >/dev/null 2>&1; }; }
 # install_ghostty_app installs the Ghostty app. Homebrew can write to

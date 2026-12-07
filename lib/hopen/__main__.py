@@ -16,10 +16,16 @@ import sys
 NEWER = ("python3.14", "python3.13", "python3.12", "python3.11")
 
 
+# Homebrew installs Python here, also when PATH does not have the folder.
+BREW = ("/opt/homebrew/bin", "/usr/local/bin")
+
+
 def newer_python():
-    """The path of a Python 3.11 or later, or None."""
+    """The path of a Python 3.11 or later, or None. The folders of PATH come
+    first, then the folders of Homebrew."""
+    folders = os.environ.get("PATH", "").split(os.pathsep) + list(BREW)
     for name in NEWER:
-        for folder in os.environ.get("PATH", "").split(os.pathsep):
+        for folder in folders:
             path = os.path.join(folder or ".", name)
             if os.path.isfile(path) and os.access(path, os.X_OK):
                 return path
