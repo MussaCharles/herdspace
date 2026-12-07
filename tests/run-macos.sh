@@ -4,7 +4,7 @@
 # commands that change the system, so the real account does not change.
 #
 # The test needs Homebrew with the tools installed.
-# Usage: tests/run-macos.sh [server|client|prereqs|keys|both]...   Default: server client prereqs keys both
+# Usage: tests/run-macos.sh [server|client|prereqs|keys|both|partial]...   Default: server client prereqs keys both
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ "$(uname -s)" = Darwin ] || { echo 'This test runs only on macOS.'; exit 1; }
@@ -99,6 +99,7 @@ stop_setup_at() {
     sleep 0.2
   done
   pgid="$(cat "$pgfile" 2>/dev/null)"
+  STOPPED_PGID="$pgid"
   [ -n "$pgid" ] || { echo 'FAIL partial: the setup wrote no process group'; status=1; return 0; }
   kill "-$2" -- "-$pgid" 2>/dev/null || true
   for _ in $(seq 1 50); do
@@ -114,15 +115,47 @@ stop_setup_at() {
   wait "$pid" 2>/dev/null || true
 }
 
+# now_ms prints the time in milliseconds.
+now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
+
+# partial_diagnose LEFT T_BEFORE T_AFTER prints what a failed check needs: the
+# process of each temporary file that stays, its time against the uninstall,
+# and the output of the uninstall.
+partial_diagnose() {
+  local file pid
+  echo "  stopped setup: process group ${STOPPED_PGID:-?}; uninstall: process $(cat "${TEST_HOME}/uninstall.pid" 2>/dev/null)"
+  echo "  uninstall from ${2} ms to ${3} ms"
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    pid="${file##*.}"
+    echo "  ${file}: process ${pid}, changed at $(perl -MTime::HiRes=stat -e 'printf "%d", (stat($ARGV[0]))[9] * 1000' "$file" 2>/dev/null) ms"
+    ps -o pid=,pgid=,ppid=,command= -p "$pid" 2>/dev/null | sed 's/^/    /' || true
+  done <<<"$1"
+  echo '  processes of the test home:'
+  ps -axo pid=,pgid=,ppid=,command= | grep -F "$TEST_HOME" | grep -v grep | sed 's/^/    /' || true
+  echo '  the uninstall said:'
+  sed 's/^/    /' "${TEST_HOME}/uninstall.log"
+}
+
 # partial_runs stops the setup at several points, and checks that the
 # uninstall works after a stop and that the next run cleans up.
 partial_runs() {
   local state="${TEST_HOME}/home/.local/share/herdspace" left
   stop_setup_at 1 KILL
   [ -f "${state}/run-in-progress" ] && echo 'PASS partial: a stopped setup leaves the run marker' || { echo 'FAIL partial: a stopped setup leaves the run marker'; status=1; }
-  out="$(run "$ROOT/bin/herdspace" uninstall --yes 2>&1)" && echo 'PASS partial: the uninstall works after a stop' || { echo "FAIL partial: the uninstall works after a stop: ${out}"; status=1; }
+  t_before="$(now_ms)"
+  # sh writes its process ID and then becomes the uninstall, so the ID is the one in a temporary name of the uninstall.
+  run sh -c 'echo $$ >"$1"; shift; exec "$@"' sh "${TEST_HOME}/uninstall.pid" "$ROOT/bin/herdspace" uninstall --yes >"${TEST_HOME}/uninstall.log" 2>&1
+  rc=$?
+  t_after="$(now_ms)"
+  out="$(cat "${TEST_HOME}/uninstall.log")"
+  [ "$rc" -eq 0 ] && echo 'PASS partial: the uninstall works after a stop' || { echo "FAIL partial: the uninstall works after a stop: ${out}"; status=1; }
   left="$(find "${TEST_HOME}/home/.local/share/herdspace" "${TEST_HOME}/home/.local/lib/herdspace" "${TEST_HOME}/home/.config/herdspace" -type f 2>/dev/null | head -n 3)"
-  [ -z "$left" ] && echo 'PASS partial: the uninstall after a stop leaves no file of herdspace' || { echo "FAIL partial: files are left: ${left}"; status=1; }
+  [ -z "$left" ] && echo 'PASS partial: the uninstall after a stop leaves no file of herdspace' || {
+    echo "FAIL partial: files are left: ${left}"
+    status=1
+    partial_diagnose "$left" "$t_before" "$t_after"
+  }
   stop_setup_at 20 INT
   grep -q 'The setup stopped before its end' "${TEST_HOME}/stopped.log" && echo 'PASS partial: Ctrl-C prints how to finish the setup' || { echo 'FAIL partial: Ctrl-C prints how to finish the setup'; tail -n 5 "${TEST_HOME}/stopped.log"; status=1; }
   stop_setup_at 60 KILL
@@ -138,6 +171,7 @@ status=0
 
 for target in "$@"; do
   case "$target" in
+    partial) partial_runs ;;
     server)
       partial_runs
       run "$ROOT/bootstrap.sh" server --skip-nvim-tools || status=1
