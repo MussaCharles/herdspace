@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- The install of mermaid-cli no longer prints a deprecation warning for KaTeX. The lockfile of mermaid-cli forced KaTeX 0.18.11, which its authors marked as deprecated, because they published it with breaking changes. It now forces KaTeX 0.19.1, which has the same security fixes. Diagrams with math still draw.
+
 ## [0.30.1] - 2026-12-07
 
 ### Fixed
