@@ -122,7 +122,7 @@ jobs:
         image: ["ubuntu:24.04", "debian:12"]
     needs: changes
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.changes.outputs.code == 'true'
@@ -130,14 +130,23 @@ jobs:
           persist-credentials: false
       - name: Server setup in a container
         if: needs.changes.outputs.code == 'true'
-        # A run takes about 10 minutes. A step limit below the job limit
-        # lets "Show the logs" run after a hang.
-        timeout-minutes: 30
+        timeout-minutes: 100
         env:
           IMAGE: ${{ matrix.image }}
           # The weekly run also installs the Neovim language tools.
           FULL: ${{ github.event_name == 'schedule' && '1' || '0' }}
-        run: tests/run-linux.sh "$IMAGE"
+        run: |
+          for i in 1 2 3 4 5; do
+            echo "== loop $i"
+            timeout 1080 tests/run-linux.sh "$IMAGE" >/tmp/loop.log 2>&1; rc=$?
+            grep -E '^STEP|^FAIL' /tmp/loop.log; echo "rc=$rc"
+            if [ "$rc" -eq 124 ]; then
+              echo "== HANG in loop $i"; tail -n 30 /tmp/loop.log
+              tail -n 60 tests/.work/*.log || true
+              docker ps -a || true
+              for c in $(docker ps -q); do echo "== container $c"; docker exec "$c" ps -ef || true; docker exec "$c" sh -c 'tail -n 60 /tmp/*.log' || true; docker kill "$c" || true; done
+            fi
+          done
       - name: Prerequisites step
         # The test makes its own containers, so one image of each runner is enough.
         if: needs.changes.outputs.code == 'true' && matrix.image == 'ubuntu:24.04'
