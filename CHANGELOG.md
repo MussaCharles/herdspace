@@ -9,13 +9,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 ### Fixed
 
 - The setup no longer waits forever when Neovim cannot download its plugin manager, lazy.nvim, for example with no network. Neovim waited for a key press that a setup with no screen never sends. Each try of the plugin step now stops after 10 minutes. A failed download prints a warning with the command to try again, and the summary says "failed", not "done". The step also checks that lazy.nvim loads, so a half download from a stopped setup counts as missing. Neovim now downloads lazy.nvim again when its folder exists but has no files, which a stopped setup can leave.
-
-### Fixed
-
 - On macOS, a Ctrl-C at the moment when the setup wrote a file could leave a copy of that file, for example `init.lua`, in the folder where you ran the setup. bash still ran the copy after the Ctrl-C stopped the part that names its temporary file, and macOS `cp` with an empty name copies into the current folder. The setup now names its temporary files with no subshell. In the same way, `herdspace remove` no longer takes a folder name from a part that a Ctrl-C can stop, so a Ctrl-C there cannot remove the whole `~/.local/bin` folder.
-
-### Fixed
-
 - A setup that stopped in the middle of a git download, for example of Oh My Zsh, could leave a git lock file such as `~/.oh-my-zsh/.git/index.lock`. The next run, which cleans up after the stopped setup, then stopped with `Unable to create '.../index.lock': File exists`. The next run now removes the lock files of the repositories that the setup pins, only after a stopped setup.
 - The setup no longer stops with no message when Homebrew or apt cannot list its packages at the start, for example `brew list --cask` with an error. The record of the first setup then says that the package list is unknown, and no package counts as added, so `herdspace uninstall` never offers to remove a package that was there before the setup.
 - On macOS with the bash that macOS ships (bash 3.2), `herdspace uninstall` after a stopped setup now removes the temporary files of that setup. Before, it printed `ambiguous redirect` and `command not found`, and left files such as `~/.config/herdspace/.extras.zsh.hs-tmp.<number>`.
