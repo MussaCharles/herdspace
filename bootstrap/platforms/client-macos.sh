@@ -13,7 +13,9 @@
 #   --check          Report what is done, missing, or different. Change nothing.
 #   --keep-existing  Add what is missing, and change no existing file.
 #   --replace-all    Use the repository version of every file, with backups.
-#   --yes            Install the missing prerequisites with no question.
+#   -y, --yes        Answer every question with no prompt: install the
+#                    missing prerequisites, replace each changed file after a
+#                    backup, and keep the other defaults.
 #   --keep-terminal-keys  Keep the keys of Ghostty and macOS. The choice stays.
 #   --use-herdspace-keys  Use the editor keys of herdspace again (the default).
 #   --keep-terminal-look  Keep the look of Ghostty: no herdspace colors or size.

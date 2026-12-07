@@ -68,7 +68,7 @@ load_keys() {
   case "$KEYS" in
     herdspace | terminal) ;;
     *)
-      if [ "$MODE" = "ask" ] && [ -t 0 ]; then
+      if [ "$MODE" = "ask" ] && [ -t 0 ] && [ "${ASSUME_YES:-0}" != "1" ]; then
         ask_keys
       else
         KEYS="herdspace"

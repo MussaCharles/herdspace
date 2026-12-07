@@ -51,6 +51,12 @@ curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bo
 
 It installs Herdr, `hopen`, Neovim and its tools, and the shell.
 
+The setup asks before it changes a file of yours. To answer every question with its default and see no prompt, add `--yes`. Each file that it replaces gets a backup first, and the summary lists every answer:
+
+```bash
+curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- server --yes
+```
+
 ### Client machine
 
 Run this on the machine that you type on:

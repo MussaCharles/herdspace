@@ -40,6 +40,9 @@ CHANGED_FILES_READY=0
 ZSHRC_KEPT_NO_EXTRAS=0
 # shellcheck disable=SC2034 # prereqs.sh reads ASSUME_YES.
 ASSUME_YES=0
+# The answers that --yes gave in place of a question, one line each, for the
+# summary at the end.
+YES_NOTES=""
 MANIFEST="${STATE_DIR}/manifest.tsv"
 
 # apply_mode_flag sets MODE. It returns 1 if the option is something else.
@@ -49,10 +52,14 @@ apply_mode_flag() {
     --check) MODE="check" ;;
     --keep-existing) MODE="keep" ;;
     --replace-all) MODE="replace" ;;
-    --yes) ASSUME_YES=1 ;;
+    --yes | -y) ASSUME_YES=1 ;;
     *) return 1 ;;
   esac
 }
+
+# yes_note TEXT records an answer that --yes gave in place of a question.
+yes_note() { YES_NOTES="${YES_NOTES}${1}
+"; }
 
 # print_usage prints the comment at the top of a script.
 print_usage() {

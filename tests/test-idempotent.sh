@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # test-idempotent.sh proves how a script behaves on a machine that it already
-# set up: a complete run, a partial run, and each way to handle a changed file.
+# set up: a complete run, a partial run, and each way to handle a changed file,
+# also --yes.
 #
 # Usage: tests/test-idempotent.sh SCRIPT SAMPLE_FILE [script options...]
 set -uo pipefail
@@ -74,6 +75,15 @@ echo '# a line that a person added' >>"$SAMPLE"
 out="$(run_script --replace-all "$@")"
 if cmp -s "$SAMPLE" "${SAMPLE}.saved"; then pass 'replace-all: uses the repository file'; else fail 'replace-all: uses the repository file'; fi
 [ "$(backups)" = 1 ] && pass 'replace-all: keeps a backup' || fail 'replace-all: keeps a backup'
+clear_backups
+
+# --yes, with no terminal: no question, the file is replaced after a backup,
+# and the summary says so.
+echo '# a line that a person added' >>"$SAMPLE"
+out="$(run_script --yes "$@")"
+if cmp -s "$SAMPLE" "${SAMPLE}.saved"; then pass 'yes: uses the repository file'; else fail 'yes: uses the repository file'; fi
+[ "$(backups)" = 1 ] && pass 'yes: keeps a backup' || fail "yes: keeps a backup: $(backups)"
+contains "$out" '--yes answered these questions:' 'yes: the summary lists the answers'
 clear_backups
 
 # A file from an older version that no person changed.

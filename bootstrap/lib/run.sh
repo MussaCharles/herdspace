@@ -117,6 +117,10 @@ finish_run() {
     info "Your ~/.zshrc does not load the herdspace shell: the prompt, ff, fif, the completion of hopen, and the fzf keys."
     info "To add a block that loads it, run the setup again and answer f or e for ~/.zshrc."
   fi
+  if [ -n "$YES_NOTES" ]; then
+    info "--yes answered these questions:"
+    printf '%s' "$YES_NOTES" | while IFS= read -r f; do printf '    %s\n' "$f"; done
+  fi
   if [ -n "$BACKUP_LIST" ]; then
     info "Saved $(ui_count backup "$(printf '%s' "$BACKUP_LIST" | grep -c .)"). To put a file back, run its command:"
     printf '%s' "$BACKUP_LIST" | while IFS= read -r f; do printf '    mv %s.bak-%s %s\n' "$(short_home "$f")" "$STAMP" "$(short_home "$f")"; done

@@ -81,6 +81,12 @@ decide_edit() {
     DECISION="$ASK_ALL"
     return 0
   fi
+  # --yes replaces a changed file with the herdspace version, after a backup.
+  if [ "${ASSUME_YES:-0}" = "1" ]; then
+    DECISION="replace"
+    yes_note "Replaced $(short_home "$dest") with the herdspace version. Your file is in its backup."
+    return 0
+  fi
   if [ ! -t 0 ]; then
     DECISION="keep"
     return 0
