@@ -122,6 +122,9 @@ contains "$out" '.cache/puppeteer stays' 'remove says that Chromium stays'
 [ ! -e "$HOME/.local/bin/mmdc" ] && [ ! -e "$STATE/npm/mermaid-cli" ] && pass 'remove drops mmdc and its packages' || fail 'remove drops mmdc and its packages'
 ! grep -q 'extract-zip' "$ROOT/lib/herdspace/mermaid-cli/package-lock.json" && pass 'the lockfile has no extract-zip' || fail 'the lockfile has no extract-zip'
 grep -q '"puppeteer": "25\.' "$ROOT/lib/herdspace/mermaid-cli/package.json" && pass 'mermaid-cli uses Puppeteer 25' || fail 'mermaid-cli uses Puppeteer 25'
+# npm prints a warning for each deprecated package of the lockfile. The lockfile must have none,
+# and KaTeX must stay at a version that has the fixes for its security alerts (0.18.2 or later).
+! grep -q '"deprecated"' "$ROOT/lib/herdspace/mermaid-cli/package-lock.json" && pass 'the lockfile has no deprecated package' || fail "the lockfile has no deprecated package: $(grep -B6 '"deprecated"' "$ROOT/lib/herdspace/mermaid-cli/package-lock.json" | grep -E 'node_modules|deprecated')"
 
 # With a Node.js older than Puppeteer needs, add downloads the pinned Node.js
 # to the state folder, and runs npm and mmdc with it. The system node stays.

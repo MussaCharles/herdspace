@@ -8,6 +8,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 - The pinned tools move to newer releases: delta 0.23.0, Node.js 24.23.0 (the Node.js that herdspace downloads on Linux for mermaid-cli), the herdr-auto-title plugin 0.26.0, and the Oh My Zsh commit of the shell. The Neovim plugin lock moves gitsigns.nvim, nvim-lspconfig, nvim-treesitter, render-markdown.nvim, SchemaStore.nvim, and tokyonight.nvim to newer commits. None of the release notes lists a breaking change that herdspace uses.
 
+### Fixed
+
+- The install of mermaid-cli no longer prints a deprecation warning for KaTeX. The lockfile of mermaid-cli forced KaTeX 0.18.11, which its authors marked as deprecated, because they published it with breaking changes. It now forces KaTeX 0.19.1, which has the same security fixes. Diagrams with math still draw.
+
 ## [0.30.1] - 2026-12-07
 
 ### Fixed
