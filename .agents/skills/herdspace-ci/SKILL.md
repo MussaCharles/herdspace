@@ -36,7 +36,7 @@ Only `pins.yml` has a write permission: `issues: write`, to open or update its i
 gh api repos/MussaCharles/herdspace/actions/jobs/<job-id>/logs --allow-escape-sequences
 ```
 
-The job IDs are in `gh run view <run-id> --json jobs`. Remove the color codes with `sed 's/\x1b\[[0-9;]*m//g'` before you search the log.
+The job IDs are in `gh run view <run-id> --json jobs`. Each Linux server job also uploads its full setup logs from `tests/.work/*.log` as the artifact `linux-server-logs-<runner>-<index>`, kept 14 days. Get them with `gh run download <run-id> -n <name>`. The step needs `include-hidden-files: true`, because `actions/upload-artifact` skips hidden folders such as `tests/.work`. Remove the color codes with `sed 's/\x1b\[[0-9;]*m//g'` before you search the log.
 
 A new push to the branch of a pull request cancels the run that still goes. If you want the result of the slow jobs, commit the next fix, but push it after the run ends.
 
