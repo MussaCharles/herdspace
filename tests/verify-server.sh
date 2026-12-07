@@ -60,7 +60,10 @@ contains "$lg_out" 'Status' 'lazygit opens'
 lacks "$lg_out" 'field' 'lazygit accepts its configuration'
 
 # Neovim loads the configuration and the preview logic works.
+# The body runs in pcall, and Neovim always quits: a headless Neovim with an
+# error before its qa! waits forever, and once held a CI job until its limit.
 cat >"$work/test.lua" <<'LUA'
+local ok, err = pcall(function()
 local preview = require("preview")
 local a, b = vim.fn.tempname(), vim.fn.tempname()
 vim.fn.writefile({ "a" }, a); vim.fn.writefile({ "b" }, b)
@@ -85,10 +88,16 @@ result.md_checkbox = md.checkbox and md.checkbox.enabled == true
 result.image_off = not (Snacks.config.image and Snacks.config.image.enabled)
 result.ctrl_q = vim.fn.maparg("<C-q>", "n") ~= ""
 vim.fn.writefile({ vim.json.encode(result) }, vim.env.RESULT)
+end)
+if not ok then vim.fn.writefile({ vim.json.encode({ error = tostring(err) }) }, vim.env.RESULT) end
 vim.cmd("qa!")
 LUA
-RESULT="$work/result.json" nvim --headless "+luafile $work/test.lua" >/dev/null 2>&1
+# perl stops Neovim after 40 seconds with SIGALRM, also on macOS, which has no timeout command.
+(cd "$work" && RESULT="$work/result.json" perl -e 'alarm shift; exec @ARGV or die' 40 nvim --headless "+luafile $work/test.lua" >"$work/test.out" 2>&1)
+rc=$?
 nv="$(cat "$work/result.json" 2>/dev/null)"
+if [ "$rc" -eq 0 ] && [ -n "$nv" ]; then pass 'the Neovim check ends'; else fail "the Neovim check ends: exit ${rc}"; tail -n 20 "$work/test.out" | sed 's/^/  nvim: /'; fi
+lacks "$nv" '"error"' 'the Neovim check runs with no error'
 contains "$nv" '"colors":"onedark"' 'neovim theme'
 contains "$nv" '"ok":true' 'neo-tree loads'
 contains "$nv" '"replaced":true' 'preview replaces the old buffer'
