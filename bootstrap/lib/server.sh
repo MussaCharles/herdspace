@@ -172,6 +172,7 @@ decide_own_nvim() {
 backup_old_nvim() {
   local backup="${OLD_NVIM_DIR}.bak-${STAMP}"
   mv "$OLD_NVIM_DIR" "$backup"
+  before_note_backup "$OLD_NVIM_DIR" "$backup"
   BACKUP_LIST="${BACKUP_LIST}${OLD_NVIM_DIR}
 "
   CHANGED=$((CHANGED + 1))

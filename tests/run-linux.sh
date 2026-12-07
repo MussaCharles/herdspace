@@ -26,6 +26,9 @@ for base in "$@"; do
     echo 'deb file:/var/unsigned-repo stable main' | sudo tee /etc/apt/sources.list.d/unsigned.list >/dev/null
     # An export in ~/.bashrc. With no terminal, the setup names it and changes nothing.
     echo 'export HS_TEST_TOKEN=test-value' >>\$HOME/.bashrc
+    # The machine before the setup, to compare after the uninstall.
+    dpkg -l | awk '/^ii/ {print \$2}' | sort >/tmp/pkgs-before
+    getent passwd tester | cut -d: -f7 >/tmp/shell-before
     start=\$(date +%s)
     ./bootstrap.sh server ${flags} 2>&1 | tee /tmp/setup.log
     grep -q 'export variables that zsh does not have: HS_TEST_TOKEN' /tmp/setup.log
@@ -65,7 +68,14 @@ for base in "$@"; do
     \$HOME/.local/bin/herdspace uninstall --check >/tmp/un-check.log 2>&1 || { cat /tmp/un-check.log; exit 1; }
     test -x \$HOME/.local/bin/hopen
     test -d \$HOME/.local/share/herdspace
-    \$HOME/.local/bin/herdspace uninstall --yes >/tmp/un.log 2>&1 || { cat /tmp/un.log; exit 1; }
+    grep -q 'restore   the login shell' /tmp/un-check.log || { cat /tmp/un-check.log; exit 1; }
+    grep -q 'The setup installed these packages' /tmp/un-check.log || { cat /tmp/un-check.log; exit 1; }
+    \$HOME/.local/bin/herdspace uninstall --yes --remove-packages >/tmp/un.log 2>&1 || { cat /tmp/un.log; exit 1; }
+    # The machine is as before the setup: the login shell and the packages.
+    getent passwd tester | cut -d: -f7 | cmp -s - /tmp/shell-before || { cat /tmp/un.log; getent passwd tester; exit 1; }
+    echo RESULT uninstall-login-shell-back
+    dpkg -l | awk '/^ii/ {print \$2}' | sort | diff /tmp/pkgs-before - || { cat /tmp/un.log; exit 1; }
+    echo RESULT uninstall-packages-back
     test ! -e \$HOME/.local/bin/hopen
     test ! -e \$HOME/.local/bin/herdspace
     test ! -e \$HOME/.local/share/herdspace

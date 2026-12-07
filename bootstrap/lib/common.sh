@@ -68,6 +68,8 @@ print_usage() {
 
 # shellcheck source=bootstrap/lib/files.sh
 source "${BOOTSTRAP_LIB}/files.sh"
+# shellcheck source=bootstrap/lib/before.sh
+source "${BOOTSTRAP_LIB}/before.sh"
 # shellcheck source=bootstrap/lib/ask.sh
 source "${BOOTSTRAP_LIB}/ask.sh"
 # shellcheck source=bootstrap/lib/run.sh

@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `herdspace uninstall` puts the machine back in the state that it had before the first setup. The first setup records the login shell and the installed packages in `~/.local/share/herdspace/before`, and each file or folder of yours that it replaces, with its backup. The uninstall puts back each replaced file or folder from its backup (when you did not change the herdspace copy), sets the login shell back on Linux (when the setup changed it and it is still zsh), and lists the Homebrew and apt packages that the setup added. It removes those packages only when you answer yes, or with the new `--remove-packages`. A package from before the setup never goes. `herdspace uninstall --check` shows all of it first. A setup from an older release has no record, so its uninstall works as before, and says so.
+
 ### Changed
 
 - `--yes` (and the new short form `-y`) now answers every question of the setup, not only the prerequisites. A changed file gets the herdspace version after a backup, as with `--replace-all`. Your own `~/.zshrc` gets only the block of the shell extras, your own `~/.config/nvim` stays, the keys are the herdspace keys, no optional tool is added, and no export moves from your bash files. `--keep-existing` still wins for the files. The summary at the end lists each answer that `--yes` gave. It works with `bootstrap.sh`, `herdspace update --yes`, and `herdspace uninstall --yes`. A password for `sudo` is still asked for.

@@ -31,6 +31,11 @@ UN_DIRS=""
 UN_SELF_KEEP=0
 # UN_SELF_LIBS holds the modules of this command. They go last, with the command.
 UN_SELF_LIBS=""
+# 1 with --remove-packages, or when the person says yes to the question.
+UN_PACKAGES=0
+UN_YES=0
+# 1 when the login shell went back to the one from before the setup.
+UN_SHELL_DONE=0
 UN_UNIT="${HOME}/.config/systemd/user/herdr.service"
 UN_PLIST="${HOME}/Library/LaunchAgents/local.herdr.server.plist"
 
@@ -280,6 +285,162 @@ un_tools() {
   done
 }
 
+# un_before_dir prints the record of the state before the first setup, or
+# fails for a setup from before that record.
+un_before_dir() { [ -d "${STATE}/before" ] && printf '%s' "${STATE}/before"; }
+
+# un_restore_files puts back each file or folder of the person that the setup
+# replaced, from its backup, when the herdspace copy is gone: the uninstall
+# removed it because no person changed it. When you changed the herdspace
+# copy, both stay, and the line says how to put the old one back.
+un_restore_files() {
+  local before path backup
+  before="$(un_before_dir)" || return 0
+  [ -f "${before}/files.tsv" ] || return 0
+  while IFS=$'\t' read -r path backup; do
+    [ -n "$path" ] && { [ -e "$backup" ] || [ -L "$backup" ]; } || continue
+    if un_is_gone "$path" || { [ ! -e "$path" ] && [ ! -L "$path" ]; }; then
+      [ "$UN_CHECK" -eq 1 ] || mv "$backup" "$path"
+      un_say restore "$(un_home "$path") (your version from before the setup)"
+    else
+      printf '  %-9s %s\n' keep "$(un_home "$path") (you changed it) and its backup from before the setup. To use the old one: mv $(un_home "$backup") $(un_home "$path")"
+    fi
+  done <"${before}/files.tsv"
+}
+
+# un_login_shell sets the login shell back to the one from before the setup.
+# Without sudo or a terminal for the password, it says the command.
+un_login_shell() {
+  local before old now user
+  before="$(un_before_dir)" || return 0
+  # Only a login shell that the setup changed goes back. On a Mac, the setup
+  # does not change it.
+  [ -f "${before}/shell-set" ] || return 0
+  old="$(cat "${before}/shell" 2>/dev/null)"
+  [ -n "$old" ] || return 0
+  if [ "$(uname -s)" = "Darwin" ]; then
+    now="$(dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null | awk '{print $2}')"
+  else
+    now="$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7)"
+  fi
+  [ "$old" != "$now" ] || return 0
+  # The setup sets zsh. A shell that you chose after the setup stays.
+  case "$now" in */zsh) ;; *) return 0 ;; esac
+  if [ ! -x "$old" ]; then
+    printf '  %-9s %s\n' keep "the login shell ${now}: the one from before the setup, ${old}, is gone"
+    return 0
+  fi
+  if [ "$UN_CHECK" -eq 1 ]; then
+    un_say restore "the login shell: ${now} goes back to ${old}"
+    return 0
+  fi
+  user="$(id -un)"
+  if { [ "$(id -u)" -eq 0 ] && chsh -s "$old" "$user" >/dev/null 2>&1; } ||
+    { command -v sudo >/dev/null 2>&1 && sudo -n chsh -s "$old" "$user" >/dev/null 2>&1; } ||
+    { [ -t 0 ] && chsh -s "$old"; }; then
+    UN_SHELL_DONE=1
+    un_say restore "the login shell: ${old} (it starts in a new login)"
+  else
+    printf '  %-9s %s\n' keep "the login shell ${now}. To go back to ${old}, run: chsh -s ${old}"
+  fi
+}
+
+# un_packages_now prints the installed packages, as packages_now in
+# bootstrap/lib/before.sh does: one "KIND<TAB>NAME" line each.
+un_packages_now() {
+  if command -v brew >/dev/null 2>&1; then
+    brew list --formula -1 2>/dev/null | sed 's/^/brew-formula\t/'
+    brew list --cask -1 2>/dev/null | sed 's/^/brew-cask\t/'
+  fi
+  if command -v dpkg-query >/dev/null 2>&1; then
+    dpkg-query -W -f '${Status}\t${Package}\n' 2>/dev/null | awk -F '\t' '$1 ~ /(install|hold) ok installed$/ {print "apt\t" $2}'
+  fi
+  return 0
+}
+
+# un_added_packages prints the packages that a setup added and that are still
+# installed, one "KIND<TAB>NAME" line each.
+un_added_packages() {
+  local before
+  before="$(un_before_dir)" || return 0
+  [ -s "${before}/added" ] || return 0
+  comm -12 <(sort -u "${before}/added") <(un_packages_now | sort -u)
+}
+
+# un_remove_apt NAME... removes apt packages only when apt removes no other
+# package with them.
+un_remove_apt() {
+  local sudo="" plan extra
+  [ "$(id -u)" -eq 0 ] || sudo="sudo"
+  plan="$(apt-get remove -s "$@" 2>/dev/null | awk '/^Remv / {print $2}')"
+  extra="$(comm -23 <(printf '%s\n' "$plan" | sort -u) <(printf '%s\n' "$@" | sort -u) | grep . || true)"
+  if [ -n "$extra" ]; then
+    printf '  %-9s %s\n' keep "the apt packages $*: apt would also remove $(printf '%s' "$extra" | tr '\n' ' ')"
+    return 1
+  fi
+  if [ -z "$sudo" ] || sudo -n true 2>/dev/null || [ -t 0 ]; then
+    $sudo env DEBIAN_FRONTEND=noninteractive apt-get remove -y -q "$@" >/dev/null 2>&1 && return 0
+  fi
+  printf '  %-9s %s\n' keep "the apt packages. Remove them with: sudo apt-get remove $*"
+  return 1
+}
+
+# un_packages removes the packages that the setup added, which were not there
+# before it, with --remove-packages or when the person says yes. A package of
+# the person, from before the setup, never goes. Homebrew keeps a formula that
+# another formula needs.
+un_packages() {
+  local list kind name formulas="" casks="" apts="" answer left
+  list="$(un_added_packages)"
+  [ -n "$list" ] || return 0
+  while IFS=$'\t' read -r kind name; do
+    case "$kind" in
+      brew-formula) formulas="${formulas} ${name}" ;;
+      brew-cask) casks="${casks} ${name}" ;;
+      apt) apts="${apts} ${name}" ;;
+    esac
+  done <<<"$list"
+  printf '\n  The setup installed these packages, which were not here before it:\n'
+  [ -z "$formulas" ] || printf '    Homebrew:%s\n' "$formulas"
+  [ -z "$casks" ] || printf '    Homebrew casks:%s\n' "$casks"
+  [ -z "$apts" ] || printf '    apt:%s\n' "$apts"
+  if [ "$UN_CHECK" -eq 1 ]; then
+    printf '  They stay, unless you add --remove-packages or say yes when the uninstall asks.\n\n'
+    return 0
+  fi
+  if [ "$UN_PACKAGES" -eq 0 ] && [ "$UN_YES" -eq 0 ] && [ -t 0 ]; then
+    printf '  Remove them too? Other programs of yours can use them. [y/N] '
+    IFS= read -r answer || answer=""
+    case "$answer" in y | Y | yes) UN_PACKAGES=1 ;; esac
+  fi
+  if [ "$UN_PACKAGES" -eq 0 ]; then
+    printf '  They stay. To remove them later, run: herdspace uninstall --remove-packages (before the uninstall), or remove each by hand.\n\n'
+    return 0
+  fi
+  if [ -n "$casks" ]; then
+    # shellcheck disable=SC2086 # One word for each cask.
+    brew uninstall --cask $casks >/dev/null 2>&1 || printf '  [warn] Homebrew could not remove each cask:%s\n' "$casks"
+  fi
+  # A formula that another formula needs goes in a later pass, or stays.
+  left="$formulas"
+  for _ in 1 2 3 4 5; do
+    [ -n "$left" ] || break
+    formulas="$left"
+    left=""
+    for name in $formulas; do
+      brew uninstall --formula "$name" >/dev/null 2>&1 || left="${left} ${name}"
+    done
+    [ "$left" != "$formulas" ] || break
+  done
+  [ -z "$left" ] || printf '  %-9s %s\n' keep "these Homebrew formulas, because other formulas need them:${left}"
+  if [ -n "$apts" ]; then
+    # shellcheck disable=SC2086 # One word for each package.
+    un_remove_apt $apts || true
+  fi
+  un_say remove "the packages that the setup added$([ -z "$left" ] || printf ', except the ones above')"
+  printf '\n'
+}
+
 # un_stays says what the uninstall leaves, and how to remove it by hand.
 un_stays() {
   printf '\n  What stays:\n'
@@ -291,9 +452,15 @@ un_stays() {
     printf '      Remove a package by hand: sudo apt-get remove <name>. For a tool in ~/.local/bin: rm ~/.local/bin/<name>\n'
     printf '      Remove the Neovim of the setup: rm -r ~/.local/opt/neovim. Turn off the linger of the login service: loginctl disable-linger\n'
   fi
-  printf '    Your login shell. To go back to bash: chsh -s /bin/bash\n'
+  if [ "$UN_SHELL_DONE" -eq 0 ] && ! un_before_dir >/dev/null; then
+    printf '    Your login shell. To go back to bash: chsh -s /bin/bash\n'
+  fi
   printf '    Oh My Zsh and its plugins. Remove them by hand: rm -rf ~/.oh-my-zsh\n'
-  printf '    The backups of the setup, named *.bak-<date>. Delete them when you do not need them.\n'
+  printf '    The backups of the setup, named *.bak-<date>, besides the ones that went back in place. Delete them when you do not need them.\n'
+  if ! un_before_dir >/dev/null; then
+    printf '\n  This setup is older than herdspace 0.30.0, so it has no record of the machine before it.\n'
+    printf '  The uninstall does not put back your old files, your login shell, or remove packages. Use the backups above.\n'
+  fi
   printf '    The integrations and the plugin of Herdr. See: herdr integration --help and herdr plugin --help\n'
 }
 
@@ -303,8 +470,9 @@ cmd_uninstall() {
   for a in "$@"; do
     case "$a" in
       --check) UN_CHECK=1 ;;
-      --yes | -y) yes=1 ;;
-      *) printf "herdspace: 'uninstall' does not know '%s'. Use --check or --yes.\n" "$a" >&2; exit 2 ;;
+      --yes | -y) yes=1; UN_YES=1 ;;
+      --remove-packages) UN_PACKAGES=1 ;;
+      *) printf "herdspace: 'uninstall' does not know '%s'. Use --check, --yes, or --remove-packages.\n" "$a" >&2; exit 2 ;;
     esac
   done
   [ -d "$STATE" ] || [ -e "${HOME}/.local/bin/herdspace" ] || die "herdspace is not set up here. ${STATE} does not exist."
@@ -323,11 +491,14 @@ cmd_uninstall() {
   fi
   un_service_off
   un_files
+  un_restore_files
   un_blocks
   un_mission_control
   un_generated
   un_prune
   un_tools
+  un_login_shell
+  un_packages
   [ "$UN_CHECK" -eq 1 ] || ! command -v systemctl >/dev/null 2>&1 || systemctl --user daemon-reload >/dev/null 2>&1 || true
   un_state
   un_stays

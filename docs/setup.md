@@ -388,9 +388,25 @@ The command does these steps:
 4. On Linux, it turns off the Herdr service that starts at boot, and removes its file. On a Mac, it removes the LaunchAgent. A running Herdr server keeps running, and every pane stays open.
 5. On a Mac, if the setup turned off the Ctrl arrow shortcuts of Mission Control, it turns them on again. The setup records that in `~/.local/share/herdspace/done/mission-control`.
 6. It removes the [optional tools](#optional-tools) that `herdspace add` installed.
-7. It removes the data of the herdspace Neovim, your choice of keys and look, the cache, and the state folder. A backup file keeps its folder. It removes the `herdspace` command last.
+7. It puts the machine back in the state that it had before the first setup, from the record in `~/.local/share/herdspace/before` (see below).
+8. It removes the data of the herdspace Neovim, your choice of keys and look, the cache, and the state folder. A backup file keeps its folder. It removes the `herdspace` command last.
 
-The command never removes a project, a Herdr session, Herdr, or a package that apt or Homebrew installed, except the optional tools that `herdspace add` installed. It never changes a file of yours. The output ends with what stays and how to remove it by hand: Herdr and the other tools, your login shell, Oh My Zsh in `~/.oh-my-zsh`, the backups named `*.bak-<date>`, and the integrations and the plugin of Herdr.
+The command never removes a project, a Herdr session, or Herdr. It never changes a file of yours. The output ends with what stays and how to remove it by hand: Herdr and the other tools, Oh My Zsh in `~/.oh-my-zsh`, the backups named `*.bak-<date>` that did not go back in place, and the integrations and the plugin of Herdr.
+
+### Back to the state before the setup
+
+The first setup on a machine records the state before it changes anything, in `~/.local/share/herdspace/before`: the login shell, the installed Homebrew or apt packages, and later each file or folder of yours that the setup replaced, with its backup. Each later setup adds the packages that it installed. The uninstall uses the record:
+
+- A file or a folder of yours that the setup replaced goes back from its backup, when you did not change the herdspace copy. If you changed it, both stay, and the output gives the `mv` command that puts your old file back.
+- On Linux, the login shell goes back to the shell from before the setup, when the setup changed it and it is still zsh. On a Mac, the setup does not change the login shell. A shell that you chose later stays. Without `sudo` or a terminal for the password, the output gives the `chsh` command.
+- The packages that the setup installed, which were not there before it, are listed. They stay, unless you answer yes to the question, or add `--remove-packages`. `--yes` alone keeps them. A package that was there before the setup never goes. Homebrew keeps a formula that another formula needs, and apt removes nothing if it would remove another package with them. Homebrew itself stays.
+
+```bash
+herdspace uninstall --check
+herdspace uninstall --yes --remove-packages
+```
+
+A setup from a release older than 0.30.0 has no record. Its uninstall works as before: it puts back no file, no login shell, and no package, and it says so.
 
 The block `# >>> herdspace bash env >>>` in `~/.zshenv` stays. It holds the exports that the setup moved from your bash files, and zsh needs them. See [Exports from your bash files](#exports-from-your-bash-files).
 

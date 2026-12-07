@@ -207,5 +207,139 @@ contains "$out" 'This is a check' 'a check with no manifest works'
 out="$(HOME="$tmp/empty" "$ROOT/bin/herdspace" uninstall --check 2>&1)"; rc=$?
 [ "$rc" -ne 0 ] && contains "$out" 'is not set up here' 'a home with no herdspace says so' || fail 'a home with no herdspace fails'
 
+# ---------- scenario 4: the state before the first setup goes back
+# Stubs for the package managers and the login shell, which log each call
+# and change only files in $FAKE. A real one would change this machine.
+FAKE="$tmp/fake"
+mkdir -p "$FAKE" "$tmp/bin4"
+cat >"$tmp/bin4/brew" <<'SH'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "list --formula") cat "$FAKE/formulas" ;;
+  "list --cask") cat "$FAKE/casks" ;;
+  "uninstall --formula")
+    echo "brew uninstall $3" >>"$STUB_LOG"
+    # gitdep is needed by lazygit, as Homebrew refuses to remove a needed formula.
+    [ "$3" = gitdep ] && grep -qx lazygit "$FAKE/formulas" && exit 1
+    grep -vx "$3" "$FAKE/formulas" >"$FAKE/f.tmp"; mv "$FAKE/f.tmp" "$FAKE/formulas" ;;
+  "uninstall --cask") shift 2; echo "brew uninstall --cask $*" >>"$STUB_LOG" ;;
+esac
+SH
+cat >"$tmp/bin4/dpkg-query" <<'SH'
+#!/usr/bin/env bash
+while IFS= read -r p; do [ -n "$p" ] && printf 'install ok installed\t%s\n' "$p"; done <"$FAKE/apt"
+SH
+cat >"$tmp/bin4/apt-get" <<'SH'
+#!/usr/bin/env bash
+if [ "$2" = -s ]; then shift 2; for p in "$@"; do echo "Remv $p"; done; [ ! -f "$FAKE/apt-extra" ] || echo "Remv $(cat "$FAKE/apt-extra")"; exit 0; fi
+echo "apt-get $*" >>"$STUB_LOG"
+SH
+cat >"$tmp/bin4/getent" <<'SH'
+#!/usr/bin/env bash
+echo "me:x:1:1::/home/me:$(cat "$FAKE/shell")"
+SH
+cat >"$tmp/bin4/dscl" <<'SH'
+#!/usr/bin/env bash
+echo "UserShell: $(cat "$FAKE/shell")"
+SH
+cat >"$tmp/bin4/chsh" <<'SH'
+#!/usr/bin/env bash
+echo "chsh $*" >>"$STUB_LOG"; echo "$2" >"$FAKE/shell"
+SH
+cat >"$tmp/bin4/sudo" <<'SH'
+#!/usr/bin/env bash
+[ "$1" = -n ] && shift; "$@"
+SH
+chmod 755 "$tmp/bin4/"*
+export FAKE
+
+# fresh HOME: a home with files of the person, and a machine with git and curl.
+fresh() {
+  H="$tmp/$1"; rm -rf "$H"; mkdir -p "$H/.config/lazygit" "$H/.config/nvim"
+  printf 'git\n' >"$FAKE/formulas"; : >"$FAKE/casks"; printf 'curl\n' >"$FAKE/apt"; echo /bin/bash >"$FAKE/shell"; rm -f "$FAKE/apt-extra"
+  echo 'mine: 1' >"$H/.config/lazygit/config.yml"
+  echo 'my p10k' >"$H/.p10k.zsh"
+  echo 'vim.o.number = true' >"$H/.config/nvim/init.lua"
+  : >"$STUB_LOG"
+  PATH="$tmp/bin4:$PATH" "$tmp/seed.sh" "$H" '
+    save_before_state
+    : >"${STATE_DIR}/before/shell-set"
+    printf "git\nlazygit\ngitdep\n" >"$FAKE/formulas"; printf "ghostty\n" >"$FAKE/casks"; printf "curl\nzsh\n" >"$FAKE/apt"; echo /bin/zsh >"$FAKE/shell"
+    MODE=replace
+    install_file "${REPO_ROOT}/config/lazygit/config.yml" "${HOME}/.config/lazygit/config.yml"
+    install_file "${REPO_ROOT}/config/shell/p10k.zsh" "${HOME}/.p10k.zsh"
+    mv "${HOME}/.config/nvim" "${HOME}/.config/nvim.bak-20260101-000000"; before_note_backup "${HOME}/.config/nvim" "${HOME}/.config/nvim.bak-20260101-000000"
+    install_tree "${REPO_ROOT}/lib/herdspace" "${HOME}/.local/lib/herdspace"
+    install_file "${REPO_ROOT}/bin/herdspace" "${HOME}/.local/bin/herdspace" 755
+    record_added_packages
+  ' </dev/null >/dev/null 2>&1
+}
+un4() { HOME="$H" PATH="$tmp/bin4:$PATH" "$H/.local/bin/herdspace" uninstall "$@" 2>&1 </dev/null; }
+
+fresh four
+contains "$(cat "$H/.local/share/herdspace/before/shell")" '/bin/bash' 'the record keeps the login shell from before the setup'
+contains "$(cat "$H/.local/share/herdspace/before/added")" 'brew-formula	lazygit' 'the record lists a package that the setup added'
+lacks "$(cat "$H/.local/share/herdspace/before/added")" 'brew-formula	git
+' 'a package from before the setup is not in the added list'
+lacks "$(cat "$H/.local/share/herdspace/before/added")" 'apt	curl' 'an apt package from before the setup is not in the added list'
+# The person changes the herdspace copy of one replaced file after the setup.
+echo '# my edit' >>"$H/.p10k.zsh"
+before4="$(snapshot "$H")"
+out="$(un4 --check)"
+[ "$before4" = "$(snapshot "$H")" ] && pass 'a check with a record changes no file' || fail 'a check with a record changes a file'
+contains "$out" 'restore   ~/.config/lazygit/config.yml (your version from before the setup)' '--check lists a file that goes back'
+contains "$out" 'restore   ~/.config/nvim (your version from before the setup)' '--check lists a folder that goes back'
+contains "$out" 'restore   the login shell: /bin/zsh goes back to /bin/bash' '--check lists the login shell'
+contains "$out" 'Homebrew: gitdep lazygit' '--check lists the Homebrew packages that the setup added'
+contains "$out" 'apt: zsh' '--check lists the apt packages that the setup added'
+lacks "$out" 'older than herdspace 0.30.0' 'a setup with a record gets no note about an older setup'
+out="$(un4 --yes)"
+[ "$(cat "$H/.config/lazygit/config.yml")" = 'mine: 1' ] && pass 'the uninstall puts back your file from before the setup' || fail "the uninstall puts back your file: $(cat "$H/.config/lazygit/config.yml" 2>&1)"
+[ "$(cat "$H/.config/nvim/init.lua")" = 'vim.o.number = true' ] && pass 'the uninstall puts back your folder from before the setup' || fail 'the uninstall puts back your folder'
+contains "$(cat "$H/.p10k.zsh")" '# my edit' 'a herdspace copy that you changed stays'
+here "$(ls -d "$H"/.p10k.zsh.bak-* | head -n 1)" 'the backup of a file that you changed stays'
+contains "$out" 'To use the old one: mv ~/.p10k.zsh.bak-' 'the uninstall says how to put back the old file'
+[ "$(cat "$FAKE/shell")" = /bin/bash ] && pass 'the login shell goes back' || fail "the login shell goes back: $(cat "$FAKE/shell")"
+contains "$out" 'They stay' 'with --yes and no --remove-packages, the packages stay'
+lacks "$(cat "$STUB_LOG")" 'uninstall' 'no package is removed without --remove-packages'
+
+fresh fourb
+echo /usr/bin/fish >"$FAKE/shell"
+out="$(un4 --yes)"
+[ "$(cat "$FAKE/shell")" = /usr/bin/fish ] && pass 'a login shell that you chose after the setup stays' || fail 'a login shell that you chose after the setup stays'
+
+fresh fourc
+rm -f "$H/.local/share/herdspace/before/shell-set"
+out="$(un4 --yes)"
+[ "$(cat "$FAKE/shell")" = /bin/zsh ] && pass 'a login shell that the setup did not change stays' || fail 'a login shell that the setup did not change stays'
+
+fresh five
+out="$(un4 --yes --remove-packages)"
+grep -qx git "$FAKE/formulas" && pass 'a Homebrew package from before the setup stays' || fail 'a Homebrew package from before the setup stays'
+grep -qx lazygit "$FAKE/formulas" && fail 'an added Homebrew package goes' || pass 'an added Homebrew package goes'
+grep -qx gitdep "$FAKE/formulas" && fail 'a needed formula goes in a later pass' || pass 'a needed formula goes in a later pass'
+contains "$(cat "$STUB_LOG")" 'brew uninstall --cask ghostty' 'an added cask goes'
+contains "$(cat "$STUB_LOG")" 'apt-get remove -y -q zsh' 'an added apt package goes'
+lacks "$(cat "$STUB_LOG")" 'curl' 'an apt package from before the setup stays'
+
+fresh six
+echo libimportant >"$FAKE/apt-extra"
+out="$(un4 --yes --remove-packages)"
+contains "$out" 'apt would also remove libimportant' 'apt removes nothing when it would take another package along'
+lacks "$(cat "$STUB_LOG")" 'apt-get remove' 'no apt remove runs then'
+
+# A setup from before the record keeps the old behavior, and says so.
+H="$tmp/seven"; mkdir -p "$H"
+seed "$H" '
+  install_tree "${REPO_ROOT}/lib/herdspace" "${HOME}/.local/lib/herdspace"
+  install_file "${REPO_ROOT}/bin/herdspace" "${HOME}/.local/bin/herdspace" 755
+  rm -rf "${STATE_DIR}/before"
+'
+contains "$(HOME="$H" "$H/.local/bin/herdspace" uninstall --check 2>&1)" 'older than herdspace 0.30.0' 'a setup with no record says that it cannot put back the old state'
+# A second setup of a machine with a manifest makes no record.
+H="$tmp/eight"; mkdir -p "$H"
+seed "$H" 'install_file "${REPO_ROOT}/bin/herdspace" "${HOME}/.local/bin/herdspace" 755; rm -rf "${STATE_DIR}/before"; save_before_state'
+[ ! -d "$H/.local/share/herdspace/before" ] && pass 'an older setup with a manifest gets no record' || fail 'an older setup with a manifest gets no record'
+
 echo "RESULT failures=${failures}"
 exit $((failures > 0))
