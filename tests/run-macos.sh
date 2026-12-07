@@ -168,6 +168,12 @@ partial_runs() {
 
 before="$(stat -f %m "$HOME/.config/herdr/config.toml" 2>/dev/null) $(find "$HOME/Library/LaunchAgents" -type f | wc -l)"
 status=0
+# The test runs from an empty folder in its sandbox, so that a file that a
+# command writes to the current folder stays out of the repository, and the
+# end checks that this folder and the repository stay clean.
+repo_before="$(git -C "$ROOT" status --porcelain --untracked-files=all 2>/dev/null)"
+mkdir -p "${TEST_HOME}/cwd"
+cd "${TEST_HOME}/cwd" || exit 1
 
 for target in "$@"; do
   case "$target" in
@@ -241,5 +247,8 @@ done
 
 after="$(stat -f %m "$HOME/.config/herdr/config.toml" 2>/dev/null) $(find "$HOME/Library/LaunchAgents" -type f | wc -l)"
 if [ "$before" = "$after" ]; then echo 'PASS the real account did not change'; else echo 'FAIL the real account changed'; status=1; fi
+left="$(find "${TEST_HOME}/cwd" -mindepth 1 | head -n 3)"
+[ -z "$left" ] && echo 'PASS no file in the current folder' || { echo "FAIL files in the current folder: ${left}"; status=1; }
+[ "$(git -C "$ROOT" status --porcelain --untracked-files=all 2>/dev/null)" = "$repo_before" ] && echo 'PASS the repository did not change' || { echo "FAIL the repository changed: $(git -C "$ROOT" status --porcelain --untracked-files=all | head -n 3)"; status=1; }
 echo "RESULT exit=${status}"
 exit "$status"
