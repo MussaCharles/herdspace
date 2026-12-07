@@ -20,8 +20,24 @@ setup_server_files() {
   # The bash modules of an older hopen, which the Python package replaced.
   prune_tree "${REPO_ROOT}/lib/hopen" "${HOME}/.local/lib/hopen"
   install_file "${REPO_ROOT}/bin/hopen" "${HOME}/.local/bin/hopen" 755
+  save_hopen_python
   install_file "${REPO_ROOT}/bin/herdr-update-check" "${HOME}/.local/bin/herdr-update-check" 755
   install_tree "${REPO_ROOT}/config/templates" "${HOME}/.config/hopen/templates"
+}
+
+# save_hopen_python writes the path of a Python 3.11 or later to
+# ~/.local/share/herdspace/python. bin/hopen starts that Python, so that an
+# older python3 that comes first on PATH does not run hopen. A pyenv shim can
+# start another Python in each folder, so the file gets the real program of
+# the Python behind the shim.
+save_hopen_python() {
+  local py file="${STATE_DIR}/python"
+  [ "$MODE" != "check" ] || return 0
+  py="$(find_python)" || { rm -f "$file"; return 0; }
+  case "$py" in */shims/*) py="$("$py" -I -c 'import sys; print(sys.executable)' 2>/dev/null)" || return 0 ;; esac
+  [ "$(cat "$file" 2>/dev/null)" = "$py" ] && return 0
+  mkdir -p "$STATE_DIR"
+  printf '%s\n' "$py" >"${file}.tmp" && mv -f "${file}.tmp" "$file"
 }
 
 # shellcheck source=lib/herdspace/herdrconf.sh
@@ -118,6 +134,13 @@ decide_own_nvim() {
   esac
   if [ "$ASK_ALL" = "keep" ] || [ "$ASK_ALL" = "replace" ]; then
     DECISION="$ASK_ALL"
+    return 0
+  fi
+  # --yes gives the answer of Enter: keep your own Neovim. It saves no
+  # answer, so that a run at a terminal can still ask.
+  if [ "${ASSUME_YES:-0}" = "1" ] && [ ! -f "$OWN_NVIM_ANSWER" ]; then
+    DECISION="keep"
+    yes_note "Kept your own $(short_home "$OLD_NVIM_DIR"). The herdspace editor starts with: NVIM_APPNAME=herdspace-nvim nvim"
     return 0
   fi
   if [ -f "$OWN_NVIM_ANSWER" ] || [ ! -t 0 ]; then

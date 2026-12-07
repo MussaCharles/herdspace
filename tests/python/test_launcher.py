@@ -56,6 +56,20 @@ class LauncherTest(unittest.TestCase):
         out = subprocess.run([sys.executable, "-B", "-c", code, str(helpers.MAIN)], capture_output=True, text=True, env=env)
         self.assertEqual(out.stdout.strip(), "hopen dev", "no loop: the second start goes on")
 
+    def test_newer_python_looks_in_the_homebrew_folders_after_path(self):
+        """With no python3.N on PATH, the Homebrew folders still give one."""
+        import ast
+        from unittest import mock
+        tree = ast.parse(helpers.MAIN.read_text())
+        keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "newer_python"
+                or isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("NEWER", "BREW")]
+        scope = {"os": os}
+        exec(compile(ast.Module(body=keep, type_ignores=[]), "main", "exec"), scope)
+        wanted = "/opt/homebrew/bin/python3.13"
+        with mock.patch.dict(os.environ, {"PATH": self.home}), \
+                mock.patch("os.path.isfile", lambda p: p == wanted), mock.patch("os.access", lambda p, m: True):
+            self.assertEqual(scope["newer_python"](), wanted)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -69,6 +69,8 @@ jobs:
         run: tests/test-links.sh
       - name: Setup output and questions
         run: tests/test-ui.sh
+      - name: The Python of hopen with an older python3 on PATH
+        run: tests/test-python-path.sh
       - name: Ghostty file of the client
         run: tests/test-ghostty.sh
       - name: List of older file versions

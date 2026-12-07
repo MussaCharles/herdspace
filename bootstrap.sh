@@ -13,7 +13,9 @@
 #   --check               Report what is done, missing, or different. Change nothing.
 #   --keep-existing       Add what is missing, and change no existing file.
 #   --replace-all         Use the repository version of every file, with backups.
-#   --yes                 Install the missing prerequisites with no question.
+#   -y, --yes             Answer every question with no prompt: install the
+#                         missing prerequisites, replace each changed file
+#                         after a backup, and keep the other defaults.
 #   --version TAG         With curl: the release to download. The default is
 #                         the release of this file.
 #   -h, --help            Show this help.
@@ -205,7 +207,7 @@ save_setup() {
     printf 'role=%s\n' "$ROLE"
     [ -z "$OS_GIVEN" ] || printf 'os=%s\n' "$OS_GIVEN"
     for a in ${PASS[@]+"${PASS[@]}"}; do
-      case "$a" in --replace-all | --keep-existing | --yes) continue ;; esac
+      case "$a" in --replace-all | --keep-existing | --yes | -y) continue ;; esac
       printf 'arg=%s\n' "$a"
     done
   } >"${state}/last-setup"

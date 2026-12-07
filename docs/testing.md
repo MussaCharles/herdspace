@@ -42,6 +42,7 @@ The Linux tests use throwaway Docker containers. The macOS test runs on a Mac wi
 | `tests/test-omz-update.sh` | `config/shell/zshrc.zsh` with a stub Oh My Zsh that prints its update mode: the mode is `disabled`, also when `~/.zshrc` set another mode before the herdspace shell. It needs zsh, and no network. |
 | `tests/test-extras-ls.sh` | `ls` and `ll` of `config/shell/extras.zsh` in a terminal, with stub `eza` and `ls` commands: the flags that run `eza`, the flags that run the standard `ls`, `-F` as `--classify=always`, a name after `--`, an own alias or function, and the herdspace shell. CI also runs it with zsh 5.8. It needs zsh and Python 3, and no network. |
 | `tests/test-partial-setup.sh` | A setup that stops before its end. Stub `cp` and `mv` commands stop the setup with a kill at chosen points. Each file stays the whole old file, a `~/.zshrc` link stays a link and keeps its file permissions, the stop prints how to finish or undo the setup, `--check` lists it, the next run cleans up and finishes, and the uninstall works after a stop. It needs no network. `tests/run-macos.sh server` also stops a real setup at three points, and `tests/run-linux.sh` stops one with `kill -9` during the packages. |
+| `tests/test-python-path.sh` | How the setup and `hopen` find a Python 3.11 or later when an older `python3` comes first on PATH, with fake Pythons. It checks the Homebrew folders, the check after `brew install python`, the message of a failed install, the saved Python, and `bin/hopen`. It needs no network. |
 | `tests/test-ui.sh` | The output and the questions of the setup. It tests plain text with no terminal, and boxes and colors at a terminal. It tests the answers for a changed file, the own lines, the backups, and the next steps. It needs no network. |
 | `tests/test-skills.sh` | Each skill follows the Agent Skills specification, and each Claude Code link points at its skill. |
 | `tests/run-release-check.sh` | Each option of the Quick start works from a published release, with the command of the README, in fresh containers and macOS VMs. See [After a release](#after-a-release). |
@@ -134,6 +135,7 @@ tests/test-links.sh
 
 ```bash
 tests/test-ui.sh
+tests/test-python-path.sh
 ```
 
 ```bash
