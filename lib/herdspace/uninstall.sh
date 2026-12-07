@@ -285,6 +285,20 @@ un_tools() {
   done
 }
 
+# un_tmp_dirs prints the folders where a stopped setup can leave a temporary
+# file: the folders of the manifest, and the folders of the setup, also below
+# them, as hs_tmp_dirs in bootstrap/lib/before.sh. The list is a function and
+# not a comment inside < <(...): bash 3.2, the bash of macOS, reads such a
+# comment as commands, and the uninstall then found no temporary file.
+un_tmp_dirs() {
+  {
+    printf '%s\n' "$HOME" "$STATE"
+    [ ! -f "${STATE}/manifest.tsv" ] || awk -F '\t' '{ sub(/\/[^\/]*$/, "", $1); print $1 }' "${STATE}/manifest.tsv"
+    find "${HOME}/.config" "${HOME}/.local/bin" "${HOME}/.local/lib/herdspace" "${HOME}/.local/lib/hopen" \
+      "${HOME}/Library/LaunchAgents" "${HOME}/Library/Application Support/lazygit" -maxdepth 4 -type d 2>/dev/null
+  } | sort -u
+}
+
 # un_partial handles a setup that stopped before its end: it says so, and
 # removes the temporary files that such a setup leaves next to the files that
 # it writes (.NAME.hs-tmp.PID). They are always files of herdspace.
@@ -298,13 +312,7 @@ un_partial() {
       [ "$UN_CHECK" -eq 1 ] || rm -f "$file"
       un_say remove "$(un_home "$file") (a temporary file of the stopped setup)"
     done < <(find "$dir" -maxdepth 1 -type f \( -name '.*.hs-tmp.*' -o -name '.*.hs-new' \) 2>/dev/null)
-  done < <({
-    printf '%s\n' "$HOME" "$STATE"
-    [ ! -f "${STATE}/manifest.tsv" ] || awk -F '\t' '{ sub(/\/[^\/]*$/, "", $1); print $1 }' "${STATE}/manifest.tsv"
-    # The folders of the setup, also below them, as hs_tmp_dirs in bootstrap/lib/before.sh.
-    find "${HOME}/.config" "${HOME}/.local/bin" "${HOME}/.local/lib/herdspace" "${HOME}/.local/lib/hopen" \
-      "${HOME}/Library/LaunchAgents" "${HOME}/Library/Application Support/lazygit" -maxdepth 4 -type d 2>/dev/null
-  } | sort -u)
+  done < <(un_tmp_dirs)
   if [ -d "${HOME}/.local/opt/neovim.hs-new" ]; then
     [ "$UN_CHECK" -eq 1 ] || rm -rf "${HOME}/.local/opt/neovim.hs-new"
     un_say remove "$(un_home "${HOME}/.local/opt/neovim.hs-new") (a half download of the stopped setup)"
