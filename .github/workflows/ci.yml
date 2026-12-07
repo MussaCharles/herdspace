@@ -186,7 +186,7 @@ jobs:
         run: |
           fails=0
           for i in $(seq 1 25); do
-            out="$(tests/run-macos.sh partial 2>&1)"
+            out="$(tests/run-macos.sh partial 2>&1)" || true
             if grep -q '^FAIL' <<<"$out"; then fails=$((fails+1)); echo "== run $i"; echo "$out"; fi
           done
           echo "LOOP fails=${fails}"
