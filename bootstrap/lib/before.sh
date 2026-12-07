@@ -47,10 +47,10 @@ before_add_lines() {
   mv -f "$tmp" "$file"
 }
 
-# packages_since FILE prints the packages that are installed now and that are
-# not in FILE.
+# packages_since FILE [NOW] prints the packages that are installed now (or in
+# the list NOW) and that are not in FILE.
 packages_since() {
-  packages_now | sort -u | comm -13 <([ ! -f "$1" ] || sort -u "$1") -
+  if [ -n "${2:-}" ]; then sort -u "$2"; else packages_now | sort -u; fi | comm -13 <([ ! -f "$1" ] || sort -u "$1") -
 }
 
 # save_before_state runs at the start of each setup, before any change. On a
@@ -70,17 +70,22 @@ save_before_state() {
     : >"${tmp}/files.tsv"
     mv "$tmp" "$BEFORE_DIR"
   fi
-  # A run that stopped before its end left run-start. Count what it added.
-  [ ! -f "${BEFORE_DIR}/run-start" ] || record_added_packages
-  packages_now | sort -u >"${BEFORE_DIR}/run-start.tmp" && mv -f "${BEFORE_DIR}/run-start.tmp" "${BEFORE_DIR}/run-start"
+  # One list of the packages now. A run that stopped before its end left
+  # run-start: count what it added from the same list that becomes the new
+  # run-start, so that a package that its apt-get, still running, installs
+  # in between counts too.
+  packages_now | sort -u >"${BEFORE_DIR}/run-start.tmp"
+  [ ! -f "${BEFORE_DIR}/run-start" ] || record_added_packages "${BEFORE_DIR}/run-start.tmp"
+  mv -f "${BEFORE_DIR}/run-start.tmp" "${BEFORE_DIR}/run-start"
 }
 
-# record_added_packages adds the packages that this run installed, and that
-# were not there before the first setup, to the list of added packages.
+# record_added_packages [NOW] adds the packages that this run installed (up to
+# the list NOW), and that were not there before the first setup, to the list
+# of added packages.
 record_added_packages() {
   local new
   [ -d "$BEFORE_DIR" ] && [ -f "${BEFORE_DIR}/run-start" ] || return 0
-  new="$(packages_since "${BEFORE_DIR}/run-start" | comm -23 - <(sort -u "${BEFORE_DIR}/packages"))"
+  new="$(packages_since "${BEFORE_DIR}/run-start" "${1:-}" | comm -23 - <(sort -u "${BEFORE_DIR}/packages"))"
   before_add_lines "${BEFORE_DIR}/added" "$new"
   rm -f "${BEFORE_DIR}/run-start"
 }
