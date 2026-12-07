@@ -6,7 +6,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
-- The setup no longer waits forever when Neovim cannot download its plugin manager, lazy.nvim, for example with no network. Neovim waited for a key press that a setup with no screen never sends. Each try of the plugin step now stops after 10 minutes. A failed download prints a warning with the command to try again, and the summary says "failed", not "done". The step also checks that lazy.nvim loads, so a half download from a stopped setup counts as missing, and the next run downloads it again.
+- The setup no longer waits forever when Neovim cannot download its plugin manager, lazy.nvim, for example with no network. Neovim waited for a key press that a setup with no screen never sends. Each try of the plugin step now stops after 10 minutes. A failed download prints a warning with the command to try again, and the summary says "failed", not "done". The step also checks that lazy.nvim loads, so a half download from a stopped setup counts as missing. Neovim now downloads lazy.nvim again when its folder exists but has no files, which a stopped setup can leave.
 
 ### Fixed
 

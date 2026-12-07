@@ -73,6 +73,15 @@ if command -v nvim >/dev/null 2>&1; then
   took=$(($(date +%s) - start))
   [ "$rc" -eq 0 ] && [ "$took" -lt 100 ] && pass "a failed lazy.nvim download ends the step (${took}s)" || fail "a failed lazy.nvim download ends the step: exit ${rc} after ${took}s: ${out: -600}"
   case "$out" in *"could not download its plugins"*NOT_READY*) pass "a failed lazy.nvim download gives a warning and is not ready" ;; *) fail "a failed lazy.nvim download gives a warning and is not ready: ${out: -600}" ;; esac
+  # A stopped setup can leave a lazy.nvim folder with no files. Neovim must
+  # download it again, and not skip the download because the folder exists.
+  home="${tmp}/realhalf"
+  mkdir -p "${home}/bin" "${home}/.config" "${home}/.local/share/herdspace-nvim/lazy/lazy.nvim/.git"
+  cp -R "${ROOT}/config/nvim" "${home}/.config/herdspace-nvim"
+  printf '#!/bin/sh\necho "$*" >>"$HOME/git-calls"\nexit 128\n' >"${home}/bin/git"
+  chmod 755 "${home}/bin/git"
+  HOME="$home" PATH="${home}/bin:$PATH" NVIM_APPNAME=herdspace-nvim perl -e 'alarm shift; exec @ARGV' 60 nvim --headless +qa </dev/null >/dev/null 2>&1
+  grep -q "clone.*lazy.nvim" "${home}/git-calls" 2>/dev/null && pass "a half lazy.nvim folder is downloaded again" || fail "a half lazy.nvim folder is downloaded again: git calls: $(cat "${home}/git-calls" 2>/dev/null)"
 else
   echo "SKIP a failed lazy.nvim download with a real Neovim: no nvim here"
 fi
