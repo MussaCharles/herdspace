@@ -574,12 +574,25 @@ class Viewer(pager.Pager):
                 stamp.append(0)
         return tuple(stamp)
 
+    def apply_look(self, look):
+        """Use the colors of a new look: the syntax colors, the status line, and
+        the lines that were drawn with the old colors."""
+        before = mode.kind(self.look)
+        super().apply_look(look)
+        mode.apply_ui(look)
+        self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
+        self.rows_cache = {}
+        if self.bat is not None and mode.kind(look) != before:
+            self.bat = None  # The colors of bat belong to the light or dark kind.
+            self.spans_cache = {}
+            self.start_bat()
+
     def start_bat(self):
         if self.lexer or self.binary or self.bat_busy or self.seen[1] > BAT_BYTES or not self.lines:
             return
         import threading
         self.bat_busy = True
-        path, theme, lines = self.path, BAT_THEMES.get(self.look, "Dracula"), self.lines
+        path, theme, lines = self.path, BAT_THEMES.get(mode.kind(self.look), "Dracula"), self.lines
 
         def job():
             try:
@@ -710,7 +723,7 @@ def view(path, home, line=0, query=""):
         raise core.Fail(f"No file {path}.")
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         return print_file(path)
-    look = mode.current(home)
+    look = mode.look(home)
     mode.apply_ui(look)
     sys.stdout.flush()
     return Viewer(path, home, line=line, query=query, look=look).run()

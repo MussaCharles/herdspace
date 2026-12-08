@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import icons, panes, prefix, templates, terminal, treepane, ui
+from .. import icons, look, mode, panes, prefix, templates, terminal, treepane, ui
 from . import then_wait
 
 # The text size belongs to the terminal on the computer of the person, not to
@@ -48,6 +48,8 @@ def items(ctx):
     ctx.add("text-size", "Layout", "Change the text size", "Cmd+= Cmd+- Cmd+0")
     ctx.add("icons", "Layout", "Show or hide the file icons of the tree, the folder view, and quick open",
             "hopen --icons")
+    ctx.add("view-theme", "Layout", "Choose the colors of the viewer, the folder view, the tree, and the reader",
+            f"now {mode.setting(ctx.home)}")
 
 
 def can_script():
@@ -106,6 +108,20 @@ def file_icons(ctx, action):
     return then_wait(ctx.self_path, "--icons", pick)
 
 
+def view_theme(ctx, action):
+    """Choose a theme for the viewer, the folder view, the tree, and the reader
+    (or herdr, to follow Herdr), with a sample of each, and show the result."""
+    now = mode.setting(ctx.home)
+    print(f"  The theme of hopen: {now}. Choose a new one. Esc keeps it.", flush=True)
+    try:
+        pick = ui.choose("Theme", look.view_rows(now, look.menu_colors()), ansi=True)
+    except ui.NoItem:
+        pick = ""
+    if not pick or pick == now:
+        return 0
+    return then_wait(ctx.self_path, "--theme", pick)
+
+
 ACTIONS = {
     "apply:": lambda ctx, action: then_wait(ctx.self_path, "--apply", action[len("apply:"):]),
     "split-right": lambda ctx, action: panes.split_run(ctx.place, "right", ctx.dir),
@@ -116,4 +132,5 @@ ACTIONS = {
     "templates": lambda ctx, action: then_wait(ctx.self_path, "--templates"),
     "text-size": text_size,
     "icons": file_icons,
+    "view-theme": view_theme,
 }

@@ -152,6 +152,14 @@ class FolderView(pager.Pager):
         self.checked = 0.0
         self.open_folder(os.path.abspath(path))
 
+    def apply_look(self, look):
+        """Use the colors of a new look, and draw the rows again."""
+        super().apply_look(look)
+        mode.apply_ui(look)
+        self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
+        self.icon_codes = icons.codes(look) if self.icons else {}
+        self.rows_cache = {}
+
     # The folder --------------------------------------------------------------
 
     def open_folder(self, path, choose=""):
@@ -609,7 +617,7 @@ def view(path, home):
     import sys
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         return print_folder(path)
-    look = mode.current(home)
+    look = mode.look(home)
     mode.apply_ui(look)
     sys.stdout.flush()
     try:

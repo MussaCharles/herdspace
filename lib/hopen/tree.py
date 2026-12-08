@@ -305,6 +305,14 @@ class Tree(pager.Pager):
 
     # The folders --------------------------------------------------------------
 
+    def apply_look(self, look):
+        """Use the colors of a new look. The rows are built when they show, so
+        the next frame has the new colors."""
+        super().apply_look(look)
+        mode.apply_ui(look)
+        self.codes = {style: ui.sgr(color) for style, color in mode.tree_colors(look).items()}
+        self.icon_codes = icons.codes(look) if self.icons else {}
+
     def path_of(self, rel):
         return os.path.join(self.root, rel) if rel else self.root
 
@@ -937,7 +945,7 @@ def view(path, home):
         raise core.Fail(f"No folder {path}.")
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         return print_tree(path)
-    look = mode.current(home)
+    look = mode.look(home)
     mode.apply_ui(look)
     sys.stdout.flush()
     try:

@@ -35,6 +35,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --view FOLDER
        hopen --tree | --tree-here [FOLDER]
        hopen --icons [on|off|auto]
+       hopen --theme [herdr|NAME]
        hopen --palette
        hopen --version"""
 
@@ -51,7 +52,7 @@ class Options:
         self.action, self.attach, self.trust, self.print_only = "one", True, False, False
         self.task = self.grep = self.read = self.read_line = self.read_search = self.view = ""
         self.images = "auto"
-        self.icons = ""
+        self.icons = self.theme = ""
         self.search_in = []
 
 
@@ -95,6 +96,10 @@ def parse(argv, version):
             o.action = "icons"
             if args and not args[0].startswith("-"):
                 o.icons = args.pop(0)
+        elif arg == "--theme":
+            o.action = "theme"
+            if args and not args[0].startswith("-"):
+                o.theme = args.pop(0)
         elif arg == "--quick-open":
             o.action = "quick"
         elif arg == "--quick-folder":
@@ -227,6 +232,9 @@ def complete(o, home):
         run = sessions.Run(home)
         for line in templates.show_templates(run.template_dir)[1:]:
             print(line.split(" ")[0])
+    elif o.complete == "themes":
+        for name in mode.CHOICES:
+            print(name)
     elif o.complete == "tasks":
         match = tasks.project_for_dir(home, os.environ.get("PWD") or os.getcwd())
         if match:
@@ -246,7 +254,7 @@ def here():
 
 def main(version, self_path, argv):
     home = os.environ.get("HOME", "")
-    mode.apply(mode.current(home))
+    mode.apply(mode.look(home))
     if os.path.isabs(self_path or ""):
         # The reader of a Markdown file starts this hopen again.
         os.environ["HOPEN_SELF"] = self_path
@@ -266,6 +274,10 @@ def main(version, self_path, argv):
         return treepane.toggle(home, panes.Place.active(), here())
     if action == "icons":
         text, code = icons.show(home, o.icons)
+        print(text, file=sys.stderr if code else sys.stdout)
+        return code
+    if action == "theme":
+        text, code = mode.show(home, o.theme)
         print(text, file=sys.stderr if code else sys.stdout)
         return code
     if action == "tree-here":

@@ -215,8 +215,8 @@ def icon(name, is_dir, opened=False):
 
 def config_file(home):
     """The file that holds the setting."""
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
-    return os.path.join(base, "hopen", FILE)
+    from . import mode
+    return mode.config_file(home, FILE)
 
 
 def saved(home):

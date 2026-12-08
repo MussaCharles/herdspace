@@ -59,7 +59,8 @@ The setup installs the modules before the command, so that a new command never r
 | `lib/hopen/system.py` | The views of the System group of the palette: disk, memory, CPU, users, uptime, GPU. Each view only reads. |
 | `lib/hopen/prefix.py` | The prefix key of Herdr, and `value()`, which reads a value of the Herdr configuration. |
 | `lib/hopen/look.py` | The themes and the accent colors of Herdr, with a sample of each, for the palette. |
-| `lib/hopen/mode.py` | The colors of the menus, the results, and the reader for each mode of `herdspace mode`: dark, light, and auto. It reads the mode from the Herdr configuration. |
+| `lib/hopen/mode.py` | The colors of the menus, the results, the views, and the reader for each mode of `herdspace mode` (dark, light, and auto) and for each theme. It reads the mode and the theme from the Herdr configuration, chooses the look (`look`), keeps the theme setting of hopen (`hopen --theme`), and has `Watch`, which tells a screen that the look changed. |
+| `lib/hopen/themes.py` | The palette of each built-in theme of Herdr: the background, the text, the selection, the accents, and the syntax colors. The values are final, and `tests/python/test_themes.py` checks the contrast of each pair. |
 | `lib/hopen/convert.py` | `hopen --convert`: write a `herdspace.toml` file from a VS Code workspace file. |
 | `lib/hopen/completion.py` | The shell completion scripts, for zsh and bash. |
 | `lib/hopen/palette/__init__.py` | The menu of the command palette, the recent actions, and `GROUPS`, the groups in the order of the menu. |

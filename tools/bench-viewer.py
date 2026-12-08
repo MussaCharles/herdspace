@@ -24,7 +24,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
-from hopen import folder, tree, viewer  # noqa: E402
+from hopen import folder, mode, themes, tree, viewer  # noqa: E402
 
 ROWS, COLS = 50, 120
 
@@ -257,6 +257,26 @@ def tree_refresh(path, home):
     return took, probe
 
 
+def theme_start(home):
+    """The time to choose the look and build the colors of a screen, as a start
+    does: the theme of Herdr, the palette, and the colors of the syntax, the
+    tree, and the icons. Then the time of one check for a new look, while idle."""
+    config = os.path.join(home, ".config", "herdr", "config.toml")
+    os.makedirs(os.path.dirname(config), exist_ok=True)
+    with open(config, "w") as f:
+        f.write('[theme]\nname = "nord"\n')
+    themes._built.clear()
+    start = time.perf_counter()
+    look = mode.look(home)
+    mode.syntax_colors(look), mode.tree_colors(look), mode.icon_colors(look)
+    took = (time.perf_counter() - start) * 1000
+    watch = mode.Watch(home, look)
+    start = time.perf_counter()
+    for _ in range(100):
+        watch.poll(lambda text: None, 0.0)
+    return took, (time.perf_counter() - start) * 10
+
+
 def best(fn, *args, runs=5):
     return min(fn(*args) for _ in range(runs))
 
@@ -272,6 +292,10 @@ def main():
         mean, worst = scroll_frame(path, home)
         print(f"RESULT scroll_frame_ms mean={mean:.3f} max={worst:.3f}")
         print(f"RESULT jump_to_end_ms={best(jump_end, path, home):.2f}")
+        if hasattr(mode, "look"):
+            took, poll = min(theme_start(home) for _ in range(5))
+            print(f"RESULT theme_start_ms={took:.3f} (the look and the colors of a screen)")
+            print(f"RESULT theme_idle_check_ms={poll:.4f} (each idle second, with the Herdr and the hopen files)")
         hopen = os.path.join(ROOT, "bin", "hopen")
         process_start(path, home, [hopen, "--view", path])  # The first start writes the bytecode cache.
         print(f"RESULT process_start_ms={best(process_start, path, home, [hopen, '--view', path]):.1f}")

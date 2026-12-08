@@ -84,6 +84,17 @@ def theme_rows(now, colors):
     return "\n".join(rows)
 
 
+def view_rows(now, colors):
+    """The rows of the menu for the theme of the viewer, the tree, and the
+    reader: follow Herdr first, then each theme with a sample. NOW is the
+    saved choice, herdr or a theme name."""
+    rows = [f"herdr\t{sample('', '', colors)} herdr      follow the theme of Herdr" + ("  (now)" if now == "herdr" else "")]
+    for name, background, color in THEMES:
+        mark = "  (now)" if name == now else ""
+        rows.append(f"{name}\t{sample(background, color, colors)} {name}{mark}")
+    return "\n".join(rows)
+
+
 def color_rows(now, colors):
     rows = [f"random\t{sample('', '', colors)} Random     a color that is not the current one",
             f"default\t{sample('', '', colors)} Default    the color of the theme" + ("  (now)" if not now else "")]
