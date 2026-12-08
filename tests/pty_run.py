@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Run a command in a pseudo terminal, print its output, and exit with its status.
 
-With PTY_RAW=file, it also writes the raw output, with the escape codes, to the file."""
+With PTY_RAW=file, it also writes the raw output, with the escape codes, to the file.
+
+The keys go out at half of the time limit. With PTY_SEND_ON=text, they go out
+instead when the text shows in the output, so that a slow machine gets the
+whole limit to reach its question. If the text never shows, no key goes out."""
 import fcntl, os, pty, re, select, signal, struct, sys, termios, time
 
 limit, keys, command = float(sys.argv[1]), sys.argv[2], sys.argv[3:]
@@ -10,7 +14,8 @@ if pid == 0:
     os.execvp(command[0], command)
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 45, 180, 0, 0))
 os.kill(pid, signal.SIGWINCH)
-start, output, sent = time.time(), b"", False
+send_on = os.environ.get("PTY_SEND_ON", "").encode()
+start, output, sent, seen = time.time(), b"", False, None
 while time.time() - start < limit:
     ready, _, _ = select.select([fd], [], [], 0.2)
     if ready:
@@ -21,7 +26,10 @@ while time.time() - start < limit:
         if not data:
             break
         output += data
-    if keys and not sent and time.time() - start > limit / 2:
+    if send_on and seen is None and send_on in output:
+        seen = time.time()
+    # A short wait after the text, so that the program reads its answer.
+    if keys and not sent and (seen is not None and time.time() - seen > 0.5 if send_on else time.time() - start > limit / 2):
         os.write(fd, keys.encode().decode("unicode_escape").encode())
         sent = True
 def drain():

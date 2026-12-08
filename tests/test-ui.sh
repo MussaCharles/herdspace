@@ -50,6 +50,14 @@ contains "$out" '✓' 'at a terminal, ok shows a check mark'
 out="$(python3 "$ROOT/tests/pty_run.py" 5 '' env NO_COLOR=1 TERM=xterm-256color "$tmp/run.sh" 'ok Homebrew' 2>&1)"
 contains "$out" '[ok]   Homebrew' 'with NO_COLOR at a terminal, the output stays plain'
 
+# pty_run.py sends its keys when PTY_SEND_ON shows in the output, not at half
+# of its time limit. With a limit of 40 seconds, half would be 20 seconds.
+start="$(date +%s)"
+out="$(PTY_SEND_ON='Ready:' python3 "$ROOT/tests/pty_run.py" 40 'x\n' bash -c 'sleep 3; printf "Ready: "; read -r a; echo "GOT=$a"' 2>&1)"
+took=$(($(date +%s) - start))
+contains "$out" 'GOT=x' 'pty_run.py sends its keys when the text shows'
+if [ "$took" -lt 15 ]; then pass "pty_run.py does not wait for half of its limit (${took}s)"; else fail "pty_run.py does not wait for half of its limit (${took}s)"; fi
+
 # At a terminal, a path in the home folder starts with ~/, also in bash 3.2,
 # the bash of macOS (/bin/bash there). A command with \~/ does not run.
 for sh in bash /bin/bash; do

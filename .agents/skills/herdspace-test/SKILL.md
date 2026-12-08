@@ -129,7 +129,7 @@ tests/run-release-check.sh --version 0.5.0
 - Text that `herdr pane run` sends to a new pane before its shell starts gets lost. `hopen` waits for the prompt with `pane_ready`. A test must also wait until a pane runs the expected program before it sends the next key.
 - At its first start, the herdspace Neovim installs parsers and language tools in the background, and prints many messages. A quit then can wait for a key. A test that quits Neovim must wait long enough. On a failure, it must dump the screen.
 - LazyVim loads `lua/config/keymaps.lua` after startup. A key that must work at once belongs in the `keys` of a plugin spec that loads at startup.
-- `tests/pty_run.py` sends all its keys at once, at half of its time limit, and stops the program at the limit. Give a slow step enough time.
+- `tests/pty_run.py` sends all its keys at once, at half of its time limit, and stops the program at the limit. Give a slow step enough time. For a question, set `PTY_SEND_ON='Your choice:'` (the text of the prompt): the keys then go out when the text shows, and a long limit costs nothing on a fast machine. `tests/test-idempotent.sh` does this, because an arm64 runner once took too long to reach its question.
 - Leave no busy program behind for the next check. For example, close an editor that a check opened, because its first start takes the CPU.
 - When a check fails only on CI, add a dump to the failure: the screen of the pane (`herdr pane read`), and `herdr pane process-info`. Read the dump before you change the code.
 - In a container, a test from a git worktree fails "release build". The `.git` file of a worktree points to a path outside the container. Run the test from a normal clone.

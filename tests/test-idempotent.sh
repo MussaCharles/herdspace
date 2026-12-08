@@ -28,7 +28,12 @@ out="$(run_script "$@")"
 took=$(($(date +%s) - start))
 contains "$out" 'Everything is already set up' 'complete: says that it is done'
 lacks "$out" '[todo]' 'complete: nothing to do'
-if [ "$took" -le 20 ]; then pass "complete: fast (${took}s)"; else fail "complete: fast (${took}s)"; fi
+# A complete machine takes 0 to 3 seconds on a Mac and in a container, also with
+# 0.7 CPU. The slowest run in CI took 24 seconds, on an arm64 runner that took
+# 192 seconds for the first setup, where the other runners took 42 to 53. The
+# limit is 60 seconds, 2.5 times the slowest run. It finds a run that works
+# again or hangs; the check for "[todo]" above finds a step that did not finish.
+if [ "$took" -le 60 ]; then pass "complete: fast (${took}s)"; else fail "complete: fast (${took}s)"; fi
 out="$(run_script --check "$@")"; rc=$?
 contains "$out" 'Everything is already set up' 'check: says that it is done'
 if [ "$rc" -eq 0 ]; then pass 'check: exit 0'; else fail "check: exit ${rc}"; fi
@@ -62,10 +67,13 @@ contains "$(tail -n 1 "$SAMPLE")" 'a person added' 'keep-existing: the file is u
 [ "$(backups)" = 0 ] && pass 'keep-existing: no backup' || fail 'keep-existing: no backup'
 
 # A person answers the question.
-out="$(python3 "${ROOT}/tests/pty_run.py" 16 'k\n' "$SCRIPT" "$@" 2>&1)"
+# The keys go out when the question shows, and the time limit is long, so that a
+# slow runner has time to reach it. The run ends at once on a fast machine.
+ask() { PTY_SEND_ON='Your choice:' python3 "${ROOT}/tests/pty_run.py" 90 "$1" "$SCRIPT" "${@:2}" 2>&1; }
+out="$(ask 'k\n' "$@")"
 contains "$out" 'differs from the herdspace version' 'ask: asks about the file'
 contains "$(tail -n 1 "$SAMPLE")" 'a person added' 'ask: keep leaves the file'
-out="$(python3 "${ROOT}/tests/pty_run.py" 16 'r\n' "$SCRIPT" "$@" 2>&1)"
+out="$(ask 'r\n' "$@")"
 if cmp -s "$SAMPLE" "${SAMPLE}.saved"; then pass 'ask: replace uses the repository file'; else fail 'ask: replace uses the repository file'; fi
 [ "$(backups)" = 1 ] && pass 'ask: replace keeps a backup' || fail "ask: replace keeps a backup: $(backups)"
 clear_backups
