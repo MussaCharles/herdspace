@@ -153,6 +153,22 @@ def preview_send(home):
     return took
 
 
+def copy_lines(path, home):
+    """The time of v, 1,000 lines of selection, and y: the text and the OSC 52
+    escape. The clipboard command is left out (SSH is set), because it is
+    another program."""
+    os.environ["SSH_CONNECTION"] = "bench"
+    try:
+        v = fresh(path, home)
+        v.draw()
+        start = time.perf_counter()
+        v.choose(1)
+        v.handle("v")
+        v.handle("G") if False else v.choose(1000)
+        v.handle("y")
+        return (time.perf_counter() - start) * 1000
+    finally:
+        del os.environ["SSH_CONNECTION"]
 def search_big(work, home):
     """Search in a file of 100,000 lines: the first / (count, first match),
     n to the next match, and the frame that marks the matches. The best of 3
@@ -410,6 +426,7 @@ def main():
             print(f"RESULT search_100k_{label}_ms first={first:.2f} typed={typed:.2f} next={nxt:.2f} frame={frame:.2f} (/ with the count and the first match, n, and a frame with marks)")
         print(f"RESULT viewer_idle_poll_ms={best(viewer_idle_poll, path, home):.4f} (each {viewer.CHECK} s while idle)")
         print(f"RESULT viewer_reload_ms={best(viewer_reload, path, home):.2f} (a changed file of 10,000 lines, to the redraw)")
+        print(f"RESULT copy_1000_lines_ms={best(copy_lines, path, home):.2f} (select and copy 1,000 lines, with the escape)")
         hopen = os.path.join(ROOT, "bin", "hopen")
         process_start(path, home, [hopen, "--view", path])  # The first start writes the bytecode cache.
         print(f"RESULT process_start_ms={best(process_start, path, home, [hopen, '--view', path]):.1f}")

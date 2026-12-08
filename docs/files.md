@@ -127,6 +127,8 @@ The colors follow [`herdspace mode`](look.md#choose-the-light-or-dark-mode). The
 
 Quick open and the search of the palette open a file of code in the viewer when no Neovim runs in the focused pane or the tab: in the focused shell at its prompt, or else in a split on the right. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` open it on a side or in a new tab, and `Ctrl+E` opens Neovim. The palette action "Files: View a file of code, with its git changes" lists the files of the folder, and asks where the viewer opens: in the popup, in a new pane on a side, or in a new tab. To keep Neovim for all files of code, set `export HOPEN_CODE=editor` in your shell.
 
+The copy keys put text on the clipboard with the terminal escape OSC 52, so that they work over SSH too (the terminal must allow it: Ghostty and iTerm2 do, and Herdr passes it on). On the computer that you sit at, not over SSH, the viewer also runs `pbcopy` (Mac), `wl-copy` (Wayland), `xclip`, or `xsel`, for a terminal that blocks OSC 52, and for text longer than 100,000 bytes, which the escape does not carry. Over SSH, only the escape runs, because a clipboard command would fill the clipboard of the server. The message on the status line says what was copied, and by which way. The text of the lines is as the viewer shows it: tabs are spaces, and a control character is a replacement character.
+
 The viewer keeps the place where you stopped in each file, and the choice of `c`, in `~/.cache/herdspace/viewer/settings.json`.
 
 | Action | Keys |
@@ -143,6 +145,10 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 | Go back, or forward again, after a jump | `Backspace` or `Alt+Left`, `Alt+Right`, or the back and forward buttons of a mouse |
 | Choose a line | Click it |
 | Keep this file in its own pane, when the tree opened the viewer (the tree opens its next file in a new pane) | `p` |
+| Copy the path of the file | `yp` (absolute) or `yP` (relative to the folder where the viewer runs) |
+| Copy `path:line` of the chosen line (with no chosen line, the fourth line of the screen, where a jump puts its line) | `yl` (absolute) or `yL` (relative) |
+| Copy the text of the chosen line | `yy` |
+| Select lines, and copy them | `v` starts at the chosen line, `j`, `k`, `Space`, `b`, `d`, `u`, `g`, `G`, or a click move the end, `y` copies the text, `l` or `L` copy `path:first-last`, and `Esc` or `v` stop |
 | Open the file in the editor, at the chosen line | `e` |
 | Load the file again | `r` |
 | Show the keys | `F1` or `g?` |
@@ -203,6 +209,7 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 | Close a folder, or go to the folder above | `h`, or the left arrow key |
 | Open a file, or open or close a folder | `Enter`, or a click on the chosen row |
 | Open the file in a pane of its own, that later `Enter` keys do not reuse | `p` |
+| Copy the path of the row, or the path from the top of the tree | `yp`, `yP` |
 | Open the file in a pane that you choose | `o` |
 | Show the git diff of the file | `d` |
 | Show the files that the branch changed, or the whole tree | `b` |
