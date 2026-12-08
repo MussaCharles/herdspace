@@ -121,6 +121,7 @@ A template splits a project into named panes, and it starts a program in each pa
 |--------|-----|-------|
 | Every action, in groups: the command palette | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 | Quick open a file of the project | `Cmd+P` | `Alt+Space`, then `F` |
+| Open a file, a folder, or a workspace, with the last ones first | `Cmd+O` | `Alt+Space`, then `Shift+O` |
 | Go to a folder of the project | `Cmd+Shift+O` | `Ctrl+Shift+O` |
 | Go to any workspace, tab, or agent | `Cmd+K` | `Ctrl+Shift+K` |
 | New tab, close tab | `Cmd+T`, `Cmd+W` | `Ctrl+Shift+T`, `Ctrl+Shift+W` |
@@ -140,6 +141,7 @@ Each command runs in a shell on the server. In Herdr, the palette and the keys a
 | Command | Effect |
 |---------|--------|
 | `hopen --palette` | The command palette: every action, in groups. In Herdr, `Cmd+Shift+P`. |
+| `hopen --open` | Open a file, a folder, or a workspace (a `herdspace.toml` or a VS Code workspace file), with the last ones first. In Herdr, `Cmd+O`. |
 | `hopen --quick-open` | Choose a file of the project, and open it in the editor of the tab, with the focus on it. In Herdr, `Cmd+P`. |
 | `hopen --quick-folder` | Choose a folder of the project, and go there, or open a shell there in a new pane or tab. In Herdr, `Cmd+Shift+O`. |
 | `ff` | Find a file in the current folder, and open it. |
