@@ -38,7 +38,10 @@ for base in "$@"; do
     # test waits until no process of the group is left.
     setsid ./bootstrap.sh server ${flags} >/tmp/stopped.log 2>&1 </dev/null &
     pg=\$!
-    sleep 25
+    # Wait for the run marker, and then 10 seconds, so that the kill lands in the
+    # packages. A fixed 25 seconds was longer than the whole setup on a fast runner.
+    for _ in \$(seq 1 240); do [ -f \$HOME/.local/share/herdspace/run-in-progress ] && break; sleep 0.5; done
+    sleep 10
     kill -KILL -- -\$pg 2>/dev/null || true
     wait \$pg 2>/dev/null || true
     # The living processes of the group that belong to the test account. A
