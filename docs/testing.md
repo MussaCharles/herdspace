@@ -10,7 +10,9 @@ The Linux tests use throwaway Docker containers. The macOS test runs on a Mac wi
 
 | Test | What it proves |
 |------|----------------|
-| `tests/run-linux.sh` | A full server setup works in Ubuntu and Debian containers, and a second run changes nothing. |
+| `tests/run-linux.sh` | A full server setup works in Ubuntu and Debian containers, and a second run changes nothing. On a system with a glibc older than 2.39 (Debian 12), the setup installs the pinned tree-sitter to `~/.local/bin` (`RESULT tree-sitter-installed`), on Ubuntu 24.04 it installs none (`RESULT tree-sitter-not-needed`), and the uninstall removes it. With `FULL=1`, Neovim must build at least 20 parsers (`RESULT parsers=`): Ubuntu 24.04 builds 27, and Debian 12 built none before the pinned tree-sitter. CI runs `FULL=1` for `debian:12`. |
+| `tests/test-tree-sitter-setup.sh` | When the setup installs the pinned tree-sitter, with stub commands and no network: glibc 2.36 or 2.35 with no working tree-sitter 0.26.1 or later installs it, glibc 2.39 or a working tree-sitter installs nothing, and a new pin installs again. It also checks the pin in `tools/versions.tsv`: both processor types, the version of `tools/tree-sitter-cli.version`, and the checksums. |
+| `tests/test-tree-sitter-binary.sh` | A tree-sitter file runs in `debian:12` and `ubuntu:22.04` containers: its version, its newest glibc symbol (at most 2.35), and a parser build. The workflow `tree-sitter.yml` runs it for each file that it builds. Run `tools/build-tree-sitter.sh`, then `tests/test-tree-sitter-binary.sh dist/tree-sitter/<file> <version>`, to try a build on your machine. |
 | `tests/run-systemd.sh` | The login service starts Herdr in a container with real systemd, and it starts Herdr again after a crash. |
 | `tests/run-client-linux.sh` | A Linux client connects to a server in a second container. Real Ghostty key presses reach Herdr over SSH. |
 | `tests/run-macos.sh` | The macOS scripts work with a temporary home folder and stub commands. It needs Python 3.11 or later from Homebrew. |
@@ -100,6 +102,10 @@ tests/test-known-hashes.sh
 
 ```bash
 tests/test-linux-packages.sh
+```
+
+```bash
+tests/test-tree-sitter-setup.sh
 ```
 
 ```bash

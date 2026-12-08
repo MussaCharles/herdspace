@@ -24,6 +24,10 @@ The [CI guide](../../../docs/ci.md) lists the workflows and the jobs. The [repos
 
 For a pull request that changes only Markdown files, `docs/`, or `LICENSE`, `tools/ci-changes.sh` gives `code=false`. Each step of the long jobs has `if: needs.changes.outputs.code == 'true'`. If you add a step to a long job, add that `if:` too. Do not skip a whole job with `if:`: a skipped matrix job reports its name with the expression unresolved, and the required check never matches. If a new kind of file can change only docs, add it to the pattern in `tools/ci-changes.sh` and to `tests/test-ci-changes.sh`.
 
+## The tree-sitter build workflow
+
+`.github/workflows/tree-sitter.yml` runs for a pull request only when the build files change (`tools/tree-sitter-cli.version`, `tools/build-tree-sitter.sh`, `tests/test-tree-sitter-binary.sh`, or the workflow itself). It has `id-token: write` and `attestations: write` for the build attestation, and it skips the attestation for a pull request from a fork. The build is not reproducible byte for byte, so the checksums in `tools/versions.tsv` are those of the file that `tools/publish-tree-sitter.sh` took from one run. A later push that changes a watched file makes a new run with new bytes. The `herdspace-bootstrap` skill ("The tree-sitter pin") has the steps. The job names of this workflow are not required checks, so it needs no change in `tools/repo-settings.sh`. Debian 12 in the job "Linux server" runs `FULL=1`: that run installs the Neovim language tools from the network, so a failure of Mason or npm there is not always a bug of the change. Read the log of the step before you run it again.
+
 ## A workflow that writes
 
 Only `pins.yml` has a write permission: `issues: write`, to open or update its issue. It runs on a schedule and by hand, never for a pull request, so code from a fork never runs with that token. Keep it that way.

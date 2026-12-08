@@ -80,8 +80,19 @@ for base in "$@"; do
     [ \"\$backups\" -eq 0 ]
     getent passwd tester | grep -q zsh
     echo RESULT login-shell-zsh
+    # A system with a glibc older than 2.39 gets the pinned tree-sitter in
+    # ~/.local/bin. A newer one gets none, because Mason's file runs there.
+    glibc=\$(getconf GNU_LIBC_VERSION | awk '{print \$2}')
+    if [ \"\$(printf '%s\\n2.39\\n' \"\$glibc\" | sort -V | head -n 1)\" = 2.39 ]; then
+      test ! -e \$HOME/.local/bin/tree-sitter
+      echo \"RESULT tree-sitter-not-needed glibc=\$glibc\"
+    else
+      \$HOME/.local/bin/tree-sitter --version | grep -Eq '^tree-sitter 0\\.(2[6-9]|[3-9][0-9])'
+      echo \"RESULT tree-sitter-installed glibc=\$glibc \$(\$HOME/.local/bin/tree-sitter --version)\"
+    fi
     echo \"RESULT parsers=\$(ls \$HOME/.local/share/herdspace-nvim/site/parser 2>/dev/null | wc -l)\"
-    if [ \"${FULL:-0}\" = 1 ]; then [ \"\$(ls \$HOME/.local/share/herdspace-nvim/site/parser | wc -l)\" -gt 0 ]; fi
+    # 27 parsers on Ubuntu 24.04. The limit catches a system with none or a few.
+    if [ \"${FULL:-0}\" = 1 ]; then [ \"\$(ls \$HOME/.local/share/herdspace-nvim/site/parser | wc -l)\" -ge 20 ]; fi
     echo \"RESULT mason=\$(ls \$HOME/.local/share/herdspace-nvim/mason/packages 2>/dev/null | tr '\\n' ' ')\"
     if [ \"${FULL:-0}\" = 1 ]; then ls \$HOME/.local/share/herdspace-nvim/mason/packages | grep -q pyright; fi
     echo '== update with a live session'
@@ -110,6 +121,7 @@ for base in "$@"; do
     ! grep -qs '>>> herdspace' \$HOME/.zshrc \$HOME/.zprofile
     grep -q HS_TEST_TOKEN \$HOME/.bashrc
     test -x \$HOME/.local/bin/herdr
+    test ! -e \$HOME/.local/bin/tree-sitter
     echo RESULT uninstall-clean
   " >>"$log" 2>&1
   rc=$?

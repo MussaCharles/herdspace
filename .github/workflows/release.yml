@@ -21,6 +21,9 @@ jobs:
     # the build, and signs the files with an attestation when they match.
     # It runs for a pre-release too.
     name: Release files match the tag
+    # A release of tools (tree-sitter-cli-VERSION, made by
+    # tools/publish-tree-sitter.sh) holds no herdspace files.
+    if: ${{ !startsWith(github.event.release.tag_name, 'tree-sitter-cli-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -61,7 +64,7 @@ jobs:
 
   linux:
     name: Linux ${{ matrix.option }} (${{ matrix.runner }})
-    if: ${{ !github.event.release.prerelease }}
+    if: ${{ !github.event.release.prerelease && !startsWith(github.event.release.tag_name, 'tree-sitter-cli-') }}
     strategy:
       fail-fast: false
       matrix:
@@ -96,7 +99,7 @@ jobs:
 
   macos:
     name: macOS ${{ matrix.option }}
-    if: ${{ !github.event.release.prerelease }}
+    if: ${{ !github.event.release.prerelease && !startsWith(github.event.release.tag_name, 'tree-sitter-cli-') }}
     strategy:
       fail-fast: false
       matrix:

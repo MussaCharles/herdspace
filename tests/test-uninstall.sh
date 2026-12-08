@@ -352,5 +352,30 @@ H="$tmp/eight"; mkdir -p "$H"
 seed "$H" 'install_file "${REPO_ROOT}/bin/herdspace" "${HOME}/.local/bin/herdspace" 755; rm -rf "${STATE_DIR}/before"; save_before_state'
 [ ! -d "$H/.local/share/herdspace/before" ] && pass 'an older setup with a manifest gets no record' || fail 'an older setup with a manifest gets no record'
 
+# The tree-sitter that the setup installed to ~/.local/bin goes, and a file that
+# changed, or one that the setup did not install, stays.
+H="$tmp/nine"; mkdir -p "$H"
+seed "$H" 'install_tree "${REPO_ROOT}/lib/herdspace" "${HOME}/.local/lib/herdspace"; install_file "${REPO_ROOT}/bin/herdspace" "${HOME}/.local/bin/herdspace" 755'
+mkdir -p "$H/.local/bin" "$H/.local/share/herdspace/installed"
+printf 'tree-sitter file\n' >"$H/.local/bin/tree-sitter"
+if command -v sha256sum >/dev/null 2>&1; then sha="$(sha256sum "$H/.local/bin/tree-sitter" | cut -d ' ' -f 1)"; else sha="$(shasum -a 256 "$H/.local/bin/tree-sitter" | cut -d ' ' -f 1)"; fi
+printf '%s' "$sha" >"$H/.local/share/herdspace/installed/tree-sitter"
+contains "$(HOME="$H" "$H/.local/bin/herdspace" uninstall --check 2>&1)" 'tree-sitter' 'the check lists the tree-sitter of the setup'
+here "$H/.local/bin/tree-sitter" 'the check keeps the tree-sitter'
+HOME="$H" "$H/.local/bin/herdspace" uninstall --yes >/dev/null 2>&1
+gone "$H/.local/bin/tree-sitter" 'the uninstall removes the tree-sitter that the setup installed'
+H="$tmp/ten"; mkdir -p "$H"
+seed "$H" 'install_tree "${REPO_ROOT}/lib/herdspace" "${HOME}/.local/lib/herdspace"; install_file "${REPO_ROOT}/bin/herdspace" "${HOME}/.local/bin/herdspace" 755'
+mkdir -p "$H/.local/bin" "$H/.local/share/herdspace/installed"
+printf 'tree-sitter file\n' >"$H/.local/bin/tree-sitter"
+printf '%s' "0000000000000000000000000000000000000000000000000000000000000000" >"$H/.local/share/herdspace/installed/tree-sitter"
+HOME="$H" "$H/.local/bin/herdspace" uninstall --yes >/dev/null 2>&1
+here "$H/.local/bin/tree-sitter" 'a tree-sitter with another checksum stays'
+H="$tmp/eleven"; mkdir -p "$H"
+seed "$H" 'install_tree "${REPO_ROOT}/lib/herdspace" "${HOME}/.local/lib/herdspace"; install_file "${REPO_ROOT}/bin/herdspace" "${HOME}/.local/bin/herdspace" 755'
+printf 'tree-sitter of the person\n' >"$H/.local/bin/tree-sitter"
+HOME="$H" "$H/.local/bin/herdspace" uninstall --yes >/dev/null 2>&1
+here "$H/.local/bin/tree-sitter" 'a tree-sitter that the setup did not install stays'
+
 echo "RESULT failures=${failures}"
 exit $((failures > 0))

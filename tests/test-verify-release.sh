@@ -2,7 +2,9 @@
 # test-verify-release.sh makes sure that tools/verify-release.sh accepts the
 # files of a release that match the build, and finds each kind of change: a
 # changed script, a changed file in an archive, a new file in an archive, an
-# extra release file, and a file that does not match SHA256SUMS.
+# extra release file, a file that does not match SHA256SUMS, and the pinned
+# tree-sitter files: they must be in the release and match their pinned
+# checksums.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,9 +33,12 @@ fresh() {
 sums() {
   (cd "${work}/release" && if command -v sha256sum >/dev/null 2>&1; then sha256sum ./*.tar.gz ./*.sh; else shasum -a 256 ./*.tar.gz ./*.sh; fi | sed 's|  ./|  |' >SHA256SUMS)
 }
+# The pins of the test. A real run reads tools/versions.tsv. The first list
+# pins no tree-sitter file, and a test of a pinned file writes its own.
+: >"${work}/pins.tsv"
 expect() {
   local want="$1" text="$2" rc=0
-  tools/verify-release.sh "$TAG" --repo "$REPO" --files "${work}/release" >"${work}/out" 2>&1 || rc=$?
+  tools/verify-release.sh "$TAG" --repo "$REPO" --files "${work}/release" --pins "${work}/pins.tsv" >"${work}/out" 2>&1 || rc=$?
   if { [ "$want" = ok ] && [ "$rc" -eq 0 ]; } || { [ "$want" = fail ] && [ "$rc" -ne 0 ]; }; then
     if grep -q -- "$text" "${work}/out"; then
       echo "PASS $want: $text"
@@ -87,5 +92,19 @@ expect fail "extra in the release: extra.sh"
 fresh
 echo "# changed" >>"${work}/release/install.sh"
 expect fail "does not match SHA256SUMS"
+
+# A pinned tree-sitter file must be in the release with its pinned checksum.
+fresh
+printf 'tree-sitter file\n' >"${work}/release/tree-sitter-9.9.9-linux-x86_64-glibc2.35"
+sha="$(python3 -I -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "${work}/release/tree-sitter-9.9.9-linux-x86_64-glibc2.35")"
+printf 'tree-sitter\t9.9.9\tx86_64\thttps://example.com/dl/tree-sitter-9.9.9-linux-x86_64-glibc2.35\t%s\n' "$sha" >"${work}/pins.tsv"
+expect ok "match the build of the tag"
+
+fresh
+expect fail "missing in the release: tree-sitter-9.9.9-linux-x86_64-glibc2.35"
+
+fresh
+printf 'a changed file\n' >"${work}/release/tree-sitter-9.9.9-linux-x86_64-glibc2.35"
+expect fail "tree-sitter-9.9.9-linux-x86_64-glibc2.35 does not match its checksum in tools/versions.tsv"
 
 echo "RESULT verify-release pass=${pass}"

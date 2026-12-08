@@ -221,8 +221,8 @@ install_release_tool() {
   printf '%s  %s\n' "$sha" "$file" | sha256sum -c --status - || die "The checksum of ${name} does not match."
   mkdir -p "${HOME}/.local/bin"
   case "$name" in
-    herdr)
-      install_bin "$file" herdr
+    herdr | tree-sitter)
+      install_bin "$file" "$name"
       ;;
     ghostty-*)
       chmod 644 "$file"
@@ -256,6 +256,59 @@ setup_release_tools() {
   for name in "$@"; do
     run_part "$name" release_tool_ready install_release_tool "$name"
   done
+}
+
+# The tree-sitter CLI. nvim-treesitter (the main branch, which LazyVim uses)
+# builds each parser with tree-sitter 0.26.1 or later. The files that
+# tree-sitter publishes for Linux need glibc 2.39 (Ubuntu 24.04), so on Debian
+# 12 (glibc 2.36) Mason installs a file that does not start, and Neovim builds
+# no parser. tools/versions.tsv pins a file that this repository builds on
+# Ubuntu 22.04 (glibc 2.35), .github/workflows/tree-sitter.yml. The setup
+# installs it to ~/.local/bin only when the glibc is older than 2.39 and no
+# working tree-sitter 0.26.1 or later exists. It installs nothing for the system.
+TREE_SITTER_MIN="0.26.1"
+TREE_SITTER_GLIBC="2.39"
+
+# version_at_least A B succeeds when version A is B or newer.
+version_at_least() {
+  [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t . -k 1,1n -k 2,2n -k 3,3n | head -n 1)" = "$2" ]
+}
+
+# tree_sitter_works succeeds when the tree-sitter on the PATH runs and is
+# TREE_SITTER_MIN or newer.
+tree_sitter_works() {
+  local version
+  have tree-sitter || return 1
+  version="$(tree-sitter --version 2>/dev/null | grep -Eo '[0-9]+(\.[0-9]+)+' | head -n 1)"
+  [ -n "$version" ] && version_at_least "$version" "$TREE_SITTER_MIN"
+}
+
+# tree_sitter_needed succeeds on a system whose glibc is older than
+# TREE_SITTER_GLIBC, with no working tree-sitter. HS_GLIBC_VERSION lets a test
+# name another glibc. A system with no glibc (getconf fails) never needs it.
+tree_sitter_needed() {
+  local glibc="${HS_GLIBC_VERSION:-}"
+  [ -n "$glibc" ] || glibc="$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}')"
+  [ -n "$glibc" ] || return 1
+  ! version_at_least "$glibc" "$TREE_SITTER_GLIBC" && ! tree_sitter_works
+}
+
+# tree_sitter_ready is true when the step has nothing to do. A copy that the
+# setup installed must match the pin, so that a new pin installs again. With no
+# such copy, the step is done unless the system needs one.
+tree_sitter_ready() {
+  local sha marker="${STATE_DIR}/installed/tree-sitter"
+  sha="$(release_tool_line tree-sitter | cut -f5)"
+  [ -n "$sha" ] || return 0
+  if [ -f "$marker" ]; then
+    [ "$(cat "$marker")" = "$sha" ] && [ -x "${HOME}/.local/bin/tree-sitter" ] && tree_sitter_works
+  else
+    ! tree_sitter_needed
+  fi
+}
+
+setup_tree_sitter() {
+  run_part "tree-sitter" tree_sitter_ready install_release_tool tree-sitter
 }
 
 ghostty_codename() { (. /etc/os-release && printf '%s' "${VERSION_CODENAME:-}"); }

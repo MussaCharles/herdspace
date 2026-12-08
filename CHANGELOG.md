@@ -6,6 +6,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
+- Neovim now builds its Tree-sitter parsers on Debian 12. nvim-treesitter needs the tree-sitter command 0.26.1 or later, and the Linux files of the tree-sitter project need glibc 2.39. Debian 12 has glibc 2.36, so the file that Mason downloaded did not start (`GLIBC_2.39 not found`), and a file had no Tree-sitter colors (`RESULT parsers=0`). On a Linux system with a glibc older than 2.39 and no working tree-sitter 0.26.1 or later, the server setup now installs a pinned tree-sitter 0.27.2 to `~/.local/bin`, with its checksum checked. The file is built in CI for x86_64 and aarch64 on Ubuntu 22.04 (glibc 2.35), checked in Debian 12 and Ubuntu 22.04 containers, signed with a GitHub build attestation, and attached to each release. Nothing changes for the system, and Ubuntu 24.04 and newer install nothing. `herdspace uninstall` removes the file. The Linux test for Debian 12 in CI now also installs the Neovim language tools, so that a missing parser fails the pull request.
 - The viewer no longer loads `threading` at start on Python 3.12. The loader of `hopen` used `importlib.util`, which imports `threading` there. It now uses `importlib.machinery`, so the viewer starts a little faster, and the unit test `test_the_viewer_loads_only_its_modules` passes in a clean `ubuntu:24.04` container.
 
 ## [0.31.0] - 2026-12-08

@@ -60,6 +60,7 @@ The code can change after the last tag while a skill stays the same. Then `tools
 | `herdspace-<tag>.tar.gz` | Each file that git tracks, and each new file that git does not ignore, except `tests/`, `docs/media/`, and `dist/`. A build with no `--publish` can also hold files that are not committed yet. Only `--publish` needs a clean folder. |
 | `install.sh` and `hopen-<tag>.tar.gz` | The install of only `hopen`, its Python package `lib/hopen/`, and its templates. `install.sh` also removes the modules of an older `hopen` that the release no longer has. |
 | `SHA256SUMS` | The checksums that `bootstrap.sh` and `install.sh` compare. |
+| `tree-sitter-<version>-linux-<arch>-glibc2.35` (two files) | The tree-sitter CLI that the Linux setup installs on a system with a glibc older than 2.39. `tools/release.sh --publish` downloads each file of the `tree-sitter` rows of `tools/versions.tsv`, and stops before the tag if a checksum or the attestation of `tree-sitter.yml` does not match. `SHA256SUMS` does not list them: `tools/versions.tsv` is their list of checksums. |
 
 The `hopen` in both archives has the tag in `HOPEN_VERSION`. In an early pre-release, the full archive held `HOPEN_VERSION="dev"`, and `bootstrap.sh --check` reported the `hopen` from `install.sh` as changed. If you change `tools/release.sh`, run `tests/test-install.sh`. It builds a release and installs from it.
 
@@ -68,13 +69,14 @@ The `hopen` in both archives has the tag in `HOPEN_VERSION`. In an early pre-rel
 1. Make sure that `https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh` and `install.sh` return 200.
 2. Install `hopen` with `install.sh`, and make sure that `hopen --version` shows the new tag.
 3. Run `bootstrap.sh server --check` from `curl`. It changes nothing in the setup. It only downloads the release files.
-4. The workflow "Release check" starts by itself for a published release. Right after a publish, the new files and the `releases/latest` link can fail to download for a short time. So its install jobs first run `tools/wait-release-files.sh`. If an install job still fails within seconds, run the failed jobs again with `gh run rerun <run-id> --failed` before you look for a bug. Its job "Release files match the tag" builds the release again from the tag, compares each published file with the build, and signs the files with an attestation. If this job fails, a release file differs from its tag: tell the person at once, and do not use the release. The other jobs install the release on Linux and macOS runners and try each feature. They do not run for a pre-release. Wait for the result:
+4. Check the tree-sitter files of the release. `--preflight` and `--publish` stop if a pinned file does not download. The job "Release files match the tag" must show `OK each pinned tree-sitter file has a build attestation`: each file of the `tree-sitter` rows must be in the release, match its pinned checksum, and pass `gh attestation verify FILE --repo MussaCharles/herdspace --signer-workflow MussaCharles/herdspace/.github/workflows/tree-sitter.yml`. If the pin moved in this release, make sure that the release `tree-sitter-cli-<version>` exists (`tools/publish-tree-sitter.sh`) before `--preflight`.
+5. The workflow "Release check" starts by itself for a published release. Right after a publish, the new files and the `releases/latest` link can fail to download for a short time. So its install jobs first run `tools/wait-release-files.sh`. If an install job still fails within seconds, run the failed jobs again with `gh run rerun <run-id> --failed` before you look for a bug. Its job "Release files match the tag" builds the release again from the tag, compares each published file with the build, and signs the files with an attestation. If this job fails, a release file differs from its tag: tell the person at once, and do not use the release. The other jobs install the release on Linux and macOS runners and try each feature. They do not run for a pre-release. Wait for the result:
 
    ```bash
    gh run list --workflow release.yml --limit 1
    ```
 
-5. Follow the `herdspace-test` skill to run `tests/run-release-check.sh --version <tag>`. It installs the release in fresh sandboxes and tries each feature. Report each sandbox that it skipped.
+6. Follow the `herdspace-test` skill to run `tests/run-release-check.sh --version <tag>`. It installs the release in fresh sandboxes and tries each feature. Report each sandbox that it skipped.
 
 ## Update the notes of a published release
 

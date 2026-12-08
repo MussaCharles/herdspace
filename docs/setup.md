@@ -239,6 +239,7 @@ Each machine runs one role:
 | Auto Title plugin |  | yes | yes |
 | Agent skill and integration for each agent program that it finds. See [Agent programs and integrations](agents.md#agent-programs-and-integrations) |  | yes | yes |
 | Neovim with a file tree, and lazygit with delta |  | yes | yes |
+| A tree-sitter file in `~/.local/bin`, only on a Linux system with a glibc older than 2.39 (Debian 12, Ubuntu 22.04), so that Neovim builds its parsers |  | yes | yes |
 | `hopen`, which opens the projects of one list or of every list, with templates |  | yes | yes |
 | A login service that starts Herdr, and a check for new versions |  | yes | yes |
 
@@ -302,7 +303,7 @@ herdspace sends no telemetry. No script sends data about your machine, your proj
 | Part | When | Address |
 |------|------|---------|
 | `bootstrap.sh` | At each setup | `github.com`, for the release files of herdspace |
-| The setup on Linux | At each setup | The package mirrors of your system, with `apt-get`. `github.com`, for the release files of Herdr, Neovim, lazygit, fzf, eza, zoxide, delta, and the Ghostty package of Debian 13, each with a pinned checksum |
+| The setup on Linux | At each setup | The package mirrors of your system, with `apt-get`. `github.com`, for the release files of Herdr, Neovim, lazygit, fzf, eza, zoxide, delta, tree-sitter (only on a system with a glibc older than 2.39), and the Ghostty package of Debian 13, each with a pinned checksum |
 | The setup on macOS | At each setup | Homebrew and its package hosts. If Homebrew is missing, `raw.githubusercontent.com`, for the Homebrew install script |
 | The shell setup | At each setup | `github.com`, for Oh My Zsh, Powerlevel10k, and two zsh plugins, at pinned commits |
 | Neovim | At the setup on a server | `github.com`, for the Neovim plugins, at the commits of the lock file |
@@ -405,7 +406,7 @@ The command does these steps:
 3. It removes each marked block, `# >>> herdspace ... >>>`, from `~/.zshrc`, `~/.zprofile`, and your Ghostty file. Your own lines stay. A file that has only the blocks of herdspace is removed.
 4. On Linux, it turns off the Herdr service that starts at boot, and removes its file. On a Mac, it removes the LaunchAgent. A running Herdr server keeps running, and every pane stays open.
 5. On a Mac, if the setup turned off the Ctrl arrow shortcuts of Mission Control, it turns them on again. The setup records that in `~/.local/share/herdspace/done/mission-control`.
-6. It removes the [optional tools](#optional-tools) that `herdspace add` installed.
+6. It removes the [optional tools](#optional-tools) that `herdspace add` installed, and the `tree-sitter` in `~/.local/bin` that the setup installed (see [Neovim parsers on an older Linux](#neovim-parsers-on-an-older-linux)). A `tree-sitter` that the system or you installed stays.
 7. It puts the machine back in the state that it had before the first setup, from the record in `~/.local/share/herdspace/before` (see below).
 8. It removes the data of the herdspace Neovim, your choice of keys and look, the cache, and the state folder. A backup file keeps its folder. It removes the `herdspace` command last.
 
@@ -652,6 +653,10 @@ The script takes some minutes. These options make it shorter:
 | `--skip-login-service` | Herdr starts at your next `herdr` command. |
 
 A systemd user service starts Herdr at boot. On a machine with no systemd user session, the script skips the service. If the script cannot turn on linger, it shows a warning, and Herdr starts at your first login.
+
+### Neovim parsers on an older Linux
+
+Neovim colors a file with a parser for its language. nvim-treesitter builds each parser with the tree-sitter command, version 0.26.1 or later. The Linux files of the tree-sitter project need glibc 2.39 (Ubuntu 24.04). Debian 12 has glibc 2.36, so the file that Neovim downloads does not start there (`GLIBC_2.39 not found`), and Neovim builds no parser. On a system with a glibc older than 2.39, with no working `tree-sitter` 0.26.1 or later, the setup installs a `tree-sitter` that this repository builds on Ubuntu 22.04 (glibc 2.35). It goes to `~/.local/bin` only, with a pinned checksum, and nothing changes for the system. The setup installs nothing on Ubuntu 24.04 and newer, or when you have a working `tree-sitter`. `herdspace uninstall` removes the file that the setup installed. To check where a file comes from: `gh attestation verify ~/.local/bin/tree-sitter --repo MussaCharles/herdspace --signer-workflow MussaCharles/herdspace/.github/workflows/tree-sitter.yml`.
 
 ## macOS server
 

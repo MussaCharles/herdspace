@@ -91,6 +91,8 @@ run_prereqs
 step "Checking this machine"
 run_part "System packages" packages_ready install_packages
 setup_release_tools herdr neovim lazygit git-delta eza zoxide fzf
+# Debian 12 and other systems with an old glibc get a tree-sitter that runs there.
+setup_tree_sitter
 setup_shell server
 setup_zprofile server
 setup_server_files "${HOME}/.config/lazygit"

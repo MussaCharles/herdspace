@@ -118,6 +118,13 @@ else:
         digest = hashlib.sha256(urllib.request.urlopen(url, timeout=60).read()).hexdigest()
         lines.append("\t".join(["ncdu", found[-1], arch, url, digest]))
 
+# tree-sitter is built by this repository, not taken from its upstream release:
+# the upstream Linux files need glibc 2.39, and Debian 12 has 2.36. The build
+# is .github/workflows/tree-sitter.yml, and tools/publish-tree-sitter.sh writes
+# the rows. This script keeps them as they are. To move to a new version, see
+# the herdspace-bootstrap skill.
+lines.extend(pinned_lines.get("tree-sitter", []))
+
 # Node.js is not on GitHub. herdspace add mermaid-cli uses it on a system
 # whose Node.js is older than Puppeteer needs (Debian 12, Ubuntu 24.04). This
 # takes the newest release of the line NODE_LINE that is at least MIN_AGE old,

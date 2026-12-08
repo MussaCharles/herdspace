@@ -273,6 +273,24 @@ un_state() {
   fi
 }
 
+# un_tree_sitter removes the tree-sitter that the setup installed to
+# ~/.local/bin, on a system with an old glibc. The file installed/tree-sitter in
+# the state folder holds its checksum. A file with another checksum is not the
+# one that the setup wrote, so it stays. A tree-sitter that the system or a
+# person installed has no such file, and stays.
+un_tree_sitter() {
+  local file="${HOME}/.local/bin/tree-sitter" mark="${STATE}/installed/tree-sitter"
+  [ -f "$mark" ] || return 0
+  { [ -e "$file" ] || [ -L "$file" ]; } || return 0
+  if [ -f "$file" ] && [ "$(tools_sha "$file")" = "$(cat "$mark")" ]; then
+    un_drop "$file" "the tree-sitter that the setup installed"
+  else
+    UN_KEPT="${UN_KEPT}${file}
+"
+    printf '  %-9s %s (you changed it)\n' keep "$(un_home "$file")"
+  fi
+}
+
 # un_tools removes the optional tools that herdspace add installed.
 un_tools() {
   local name
@@ -530,6 +548,7 @@ cmd_uninstall() {
   un_blocks
   un_mission_control
   un_generated
+  un_tree_sitter
   un_prune
   un_tools
   un_login_shell

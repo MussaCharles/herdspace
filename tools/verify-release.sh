@@ -4,11 +4,15 @@
 # that differs from the code of its tag, for example after a change on the
 # build machine or after an upload by somebody else.
 #
-# Usage: tools/verify-release.sh <tag> [--repo owner/name] [--files DIR]
+# Usage: tools/verify-release.sh <tag> [--repo owner/name] [--files DIR] [--pins FILE]
 #   With no --files, it downloads the release with gh. It also makes sure that
 #   the tag points to the checked-out commit, and that main holds the commit.
 #   --files DIR compares the files in DIR, and skips the download and the git
 #   checks. The tests use it.
+#   The release also holds the tree-sitter files that tools/versions.tsv pins
+#   (--pins FILE reads another list). Each must be there, match its pinned
+#   checksum, and, with no --files, have a build attestation of
+#   .github/workflows/tree-sitter.yml.
 # The downloaded files stay in dist/<tag>-published, for the attestation step
 # of .github/workflows/release.yml. It exits 1 when a file differs.
 # Run it in a clone of the tag: it builds the commit of the current folder with
@@ -20,15 +24,18 @@ cd "$(git rev-parse --show-toplevel)"
 TAG=""
 REPO=""
 FILES=""
+FILES_GIVEN=0
+PINS="tools/versions.tsv"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --repo) REPO="$2"; shift 2 ;;
-    --files) FILES="$2"; shift 2 ;;
+    --files) FILES="$2"; FILES_GIVEN=1; shift 2 ;;
+    --pins) PINS="$2"; shift 2 ;;
     -*) echo "Unknown option: $1" >&2; exit 2 ;;
     *) TAG="$1"; shift ;;
   esac
 done
-[ -n "$TAG" ] || { echo "Usage: tools/verify-release.sh <tag> [--repo owner/name] [--files DIR]" >&2; exit 2; }
+[ -n "$TAG" ] || { echo "Usage: tools/verify-release.sh <tag> [--repo owner/name] [--files DIR] [--pins FILE]" >&2; exit 2; }
 if [ -z "$REPO" ]; then
   REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)" || true
 fi
@@ -61,16 +68,24 @@ tools/release.sh "$TAG" --repo "$REPO" >/dev/null 2>&1 || fail "tools/release.sh
 # install.sh must be the same byte for byte. An archive must hold the same
 # entries, with the same content and the same execute permission. The gzip
 # bytes can differ between two machines, so they are not compared.
-python3 -I - "dist/${TAG}" "$FILES" <<'PY'
+python3 -I - "dist/${TAG}" "$FILES" "$PINS" <<'PY'
 import hashlib, os, sys, tarfile
 
-built, published = sys.argv[1], sys.argv[2]
+built, published, pins = sys.argv[1], sys.argv[2], sys.argv[3]
 problems = []
+
+# The tree-sitter files that the release must hold: file name -> checksum.
+pinned = {}
+with open(pins, encoding="utf-8") as handle:
+    for line in handle:
+        fields = line.rstrip("\n").split("\t")
+        if len(fields) >= 5 and fields[0] == "tree-sitter":
+            pinned[os.path.basename(fields[3])] = fields[4]
 
 def names(folder):
     return sorted(n for n in os.listdir(folder) if os.path.isfile(os.path.join(folder, n)))
 
-want, have = names(built), names(published)
+want, have = sorted(set(names(built)) | set(pinned)), names(published)
 for name in sorted(set(want) - set(have)):
     problems.append(f"missing in the release: {name}")
 for name in sorted(set(have) - set(want)):
@@ -96,7 +111,11 @@ def entries(path):
 
 for name in sorted(set(want) & set(have)):
     a, b = os.path.join(built, name), os.path.join(published, name)
-    if name.endswith(".tar.gz"):
+    if name in pinned:
+        with open(b, "rb") as handle:
+            if digest(handle.read()) != pinned[name]:
+                problems.append(f"{name} does not match its checksum in tools/versions.tsv")
+    elif name.endswith(".tar.gz"):
         built_entries, published_entries = entries(a), entries(b)
         for entry in sorted(set(built_entries) | set(published_entries)):
             if built_entries.get(entry) != published_entries.get(entry):
@@ -117,3 +136,13 @@ if problems:
     sys.exit(1)
 print(f"OK {len(have)} files of the release match the build of the tag.")
 PY
+
+# Each pinned tree-sitter file must have an attestation of the build workflow.
+# A test with --files has no release on GitHub, so it skips this.
+if [ "$FILES_GIVEN" -eq 0 ]; then
+  while IFS=$'\t' read -r _ _ _ url _; do
+    gh attestation verify "${FILES}/$(basename "$url")" --repo "$REPO" --signer-workflow "${REPO}/.github/workflows/tree-sitter.yml" >/dev/null ||
+      fail "$(basename "$url") has no attestation of .github/workflows/tree-sitter.yml."
+  done < <(awk -F '\t' '$1 == "tree-sitter"' "$PINS")
+  echo "OK each pinned tree-sitter file has a build attestation."
+fi

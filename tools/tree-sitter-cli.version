@@ -1,0 +1,6 @@
+# The tree-sitter CLI that .github/workflows/tree-sitter.yml builds, and the
+# Rust that builds it. tools/versions.tsv pins the files of the build (the
+# version there must match this one: tests/test-tree-sitter-pin.sh checks it).
+# nvim-treesitter needs 0.26.1 or later.
+TREE_SITTER_CLI_VERSION=0.27.2
+RUST_VERSION=1.100.1

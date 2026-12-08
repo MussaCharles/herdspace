@@ -20,6 +20,7 @@ The human side of Herdr, the terminal multiplexer for coding agents. Herdr runs 
 | `install.md` | Steps that a coding agent follows to install herdspace for a person. |
 | `tools/release.sh` | Builds and publishes a release. |
 | `tools/sign-tag.sh` | Makes and checks the signed tag of a release. |
+| `tools/build-tree-sitter.sh`, `tools/publish-tree-sitter.sh` | Build the tree-sitter CLI for Linux systems with an old glibc (Debian 12), and publish its files. `.github/workflows/tree-sitter.yml` runs the build. `tools/versions.tsv` pins the files. |
 | `tools/wait-release-files.sh` | Waits until the files of a published release download. The Release check runs it. |
 | `tests/` | The tests. `docs/testing.md` explains each one. |
 | `skills/herdspace/` | The user skill: it teaches an agent to use herdspace on any machine. |

@@ -1,0 +1,72 @@
+# Builds the tree-sitter CLI that tools/versions.tsv pins, for Linux on x86_64
+# and aarch64, with the glibc 2.35 of Ubuntu 22.04. The files that tree-sitter
+# publishes need glibc 2.39, so Debian 12 cannot run them. Each file is checked
+# in Debian 12 and Ubuntu 22.04 containers, and gets a build attestation.
+# tools/publish-tree-sitter.sh publishes the files of a run. docs/ci.md explains
+# it.
+name: tree-sitter build
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/tree-sitter.yml"
+      - "tools/tree-sitter-cli.version"
+      - "tools/build-tree-sitter.sh"
+      - "tests/test-tree-sitter-binary.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build tree-sitter (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    # The attestation needs these two. A pull request from a fork gets a token
+    # with read access only, and the attestation step skips there.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the file in an Ubuntu 22.04 container
+        id: build
+        run: |
+          name="$(tools/build-tree-sitter.sh | tail -n 1)"
+          echo "name=${name}" >>"$GITHUB_OUTPUT"
+          echo "file=dist/tree-sitter/${name}" >>"$GITHUB_OUTPUT"
+      - name: Check the file in Debian 12 and Ubuntu 22.04 containers
+        env:
+          FILE: ${{ steps.build.outputs.file }}
+        run: |
+          source tools/tree-sitter-cli.version
+          tests/test-tree-sitter-binary.sh "$FILE" "$TREE_SITTER_CLI_VERSION" debian:12 ubuntu:22.04
+      - name: Show the checksum
+        env:
+          FILE: ${{ steps.build.outputs.file }}
+        run: |
+          sha256sum "$FILE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Sign the file with an attestation
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.build.outputs.file }}
+      - name: Keep the file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tree-sitter-${{ matrix.arch }}
+          path: ${{ steps.build.outputs.file }}
+          if-no-files-found: error
+          retention-days: 30

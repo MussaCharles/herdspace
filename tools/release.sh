@@ -11,7 +11,8 @@
 # sure that the commit is the head of main, that the CI checks of its pull
 # request passed, that the tag has no release yet, and that the signing key is
 # in .github/release-signers. It makes a signed tag and pushes it. --preflight
-# runs only these checks. A tag with a dash,
+# runs only these checks. With --publish, the release also holds the tree-sitter
+# files that tools/versions.tsv pins. A tag with a dash,
 # for example 0.2.0-alpha.1, becomes a pre-release. A tag has no v in front.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -85,6 +86,10 @@ if [ "$PUBLISH" -eq 1 ] || [ "$PREFLIGHT" -eq 1 ]; then
   fi
   # Each release tag has an SSH signature of a key in .github/release-signers.
   tools/sign-tag.sh --check >/dev/null || exit 1
+  # Each pinned tree-sitter file must download. The release attaches them.
+  while IFS=$'\t' read -r _ _ _ url _; do
+    curl -fsIL --connect-timeout 15 -o /dev/null "$url" || { echo "The pinned tree-sitter file does not download: ${url}" >&2; exit 1; }
+  done < <(awk -F '\t' '$1 == "tree-sitter"' tools/versions.tsv)
   # A reminder, not a stop: the skills went stale over four releases once.
   last="$(git describe --tags --abbrev=0 HEAD 2>/dev/null || true)"
   if [ -n "$last" ] && [ -n "$(git diff --name-only "$last" HEAD -- bin bootstrap bootstrap.sh config install.sh tools)" ]; then
@@ -167,6 +172,19 @@ esac
 echo "$notes"
 
 if [ "$PUBLISH" -eq 1 ]; then
+  # The release also holds the tree-sitter files that tools/versions.tsv pins:
+  # Debian 12 cannot run the files of the tree-sitter project (they need glibc
+  # 2.39), and the setup installs these there. Each file must match its pinned
+  # checksum and have a build attestation of .github/workflows/tree-sitter.yml,
+  # so a changed file stops the release before the tag is pushed.
+  # tools/verify-release.sh checks them again after the publish.
+  while IFS=$'\t' read -r _ _ _ url sha; do
+    file="${out}/$(basename "$url")"
+    curl -fsSL --retry 3 --connect-timeout 15 -o "$file" "$url" || { echo "Could not download ${url}" >&2; exit 1; }
+    got="$({ sha256sum "$file" 2>/dev/null || shasum -a 256 "$file"; } | cut -d ' ' -f 1)"
+    [ "$got" = "$sha" ] || { echo "The checksum of $(basename "$url") does not match tools/versions.tsv." >&2; exit 1; }
+    gh attestation verify "$file" --repo "$REPO" --signer-workflow "${REPO}/.github/workflows/tree-sitter.yml" >/dev/null || { echo "$(basename "$url") has no attestation of .github/workflows/tree-sitter.yml." >&2; exit 1; }
+  done < <(awk -F '\t' '$1 == "tree-sitter"' tools/versions.tsv)
   pre=""
   case "$TAG" in *-*) pre="--prerelease" ;; esac
   # gh creates a draft, uploads the files, and then publishes it, so the
