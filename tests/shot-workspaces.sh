@@ -32,7 +32,14 @@ open_ghostty
 WAIT=6 type_text 'herdr'
 WAIT=2 type_text 'hopen team --no-attach'
 WAIT=4 type_text 'hopen my-projects --no-attach'
-WAIT=3 type_text 'cd ~/projects/docs && hopen .'
+# One folder, opened through the Open picker: `hopen .` refuses to run in a Herdr pane.
+srv_user bash -c 'mkdir -p ~/solo/notes && touch ~/solo/notes/todo.md'
+type_only() { cli_user xdotool type --delay 80 "$1"; sleep 1.5; }
+key alt+space
+WAIT=3 key shift+o
+# shellcheck disable=SC2088 # The tilde is typed into the picker.
+type_only '~/solo/notes'
+WAIT=6 key Tab
 shot workspaces-sidebar
 WAIT=2 type_text 'clear; hopen --list'
 shot workspaces-list
