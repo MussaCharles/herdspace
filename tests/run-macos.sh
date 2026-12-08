@@ -123,6 +123,39 @@ stop_sandbox() {
   return 0
 }
 
+# kill_sandbox_procs stops each process that sandbox_procs finds.
+kill_sandbox_procs() {
+  local pids
+  pids="$(sandbox_procs)"
+  [ -n "$pids" ] || return 0
+  # shellcheck disable=SC2086 # One word for each process id.
+  kill $pids 2>/dev/null
+  sleep 1
+  # shellcheck disable=SC2086
+  kill -KILL $pids 2>/dev/null
+  return 0
+}
+
+# check_no_orphans LABEL fails the test when a setup left a process of the
+# sandbox home after its Herdr server stopped. A setup that starts a server
+# and installs the Auto Title plugin starts a plugin program through the
+# restart action of the plugin, and Herdr does not stop it with the server
+# (issue 519). The next server of the same socket would replace it, which hides
+# the leftover, so the check runs right after each setup, with no server.
+check_no_orphans() {
+  local pids pid
+  case "$(run herdr status 2>/dev/null)" in *"status: running"*) return 0 ;; esac
+  pids="$(sandbox_procs)"
+  if [ -z "$pids" ]; then
+    echo "PASS ${1}: the setup leaves no process of its sandbox home"
+    return 0
+  fi
+  echo "FAIL ${1}: the setup left a process of its sandbox home after its server stopped:"
+  for pid in $pids; do ps -o pid=,ppid=,etime=,command= -p "$pid" 2>/dev/null | cut -c1-200; done
+  status=1
+  kill_sandbox_procs
+}
+
 # shellcheck disable=SC2329 # The trap below calls this function.
 cleanup() {
   stop_sandbox
@@ -210,6 +243,7 @@ partial_runs() {
   grep -q 'The setup stopped before its end' "${TEST_HOME}/stopped.log" && echo 'PASS partial: Ctrl-C prints how to finish the setup' || { echo 'FAIL partial: Ctrl-C prints how to finish the setup'; tail -n 5 "${TEST_HOME}/stopped.log"; status=1; }
   stop_setup_at 60 KILL
   out="$(run "$ROOT/bootstrap.sh" server 2>&1)" || { echo "FAIL partial: the next run ends: ${out: -900}"; status=1; }
+  check_no_orphans "partial: the next run"
   case "$out" in *'stopped before its end. This run cleans up'*) echo 'PASS partial: the next run names the stopped setup' ;; *) echo 'FAIL partial: the next run names the stopped setup'; status=1 ;; esac
   [ ! -f "${state}/run-in-progress" ] && echo 'PASS partial: the next run removes the run marker' || { echo 'FAIL partial: the next run removes the run marker'; status=1; }
   left="$(find "${TEST_HOME}/home" \( -name '*.hs-tmp.*' -o -name '*.hs-new' \) -not -path '*/.cache/*' | head -n 3)"
@@ -229,9 +263,12 @@ mac_upgrade() {
   : >"$CALLS"
   curl -fsSL "https://github.com/MussaCharles/herdspace/releases/download/${tag}/bootstrap.sh" -o "${TEST_HOME}/old-${tag}.sh" || { echo "FAIL upgrade ${tag}: the release downloads"; status=1; return 0; }
   run bash "${TEST_HOME}/old-${tag}.sh" server --skip-login-service --skip-nvim-tools </dev/null >"${TEST_HOME}/old-${tag}.log" 2>&1 || { echo "FAIL upgrade ${tag}: the old setup runs"; tail -n 15 "${TEST_HOME}/old-${tag}.log"; status=1; return 0; }
+  # An old release stops its server and leaves the plugin program (issue 519), which this release cannot change.
+  kill_sandbox_procs
   [ -f "$opts" ] && echo '-- A line of the person.' >>"$opts"
   : >"$CALLS"
   out="$(run "$ROOT/bootstrap.sh" server --skip-login-service </dev/null 2>&1)" || { echo "FAIL upgrade ${tag}: the update runs: ${out: -600}"; status=1; }
+  check_no_orphans "upgrade ${tag} (person ${person})"
   case "$out" in *'no longer needs Neovim'*) echo "PASS upgrade ${tag} (person ${person}): the update says that herdspace no longer needs Neovim" ;; *) echo "FAIL upgrade ${tag}: the update says that herdspace no longer needs Neovim"; status=1 ;; esac
   for gone in "${home}/.config/herdspace-nvim/init.lua" "${home}/.local/share/herdspace-nvim" "${home}/.local/state/herdspace-nvim" "${home}/.cache/herdspace-nvim"; do
     [ ! -e "$gone" ] && echo "PASS upgrade ${tag}: ${gone#"$home"/} is gone" || { echo "FAIL upgrade ${tag}: ${gone#"$home"/} is left"; status=1; }
@@ -272,6 +309,7 @@ for target in "$@"; do
     server)
       partial_runs
       run "$ROOT/bootstrap.sh" server || status=1
+      check_no_orphans "server"
       run "$ROOT/tests/verify-server.sh" macos || status=1
       "$ROOT/tests/test-install.sh" || status=1
       grep -q 'brew install herdr' "$CALLS" && echo 'PASS brew installs herdr' || { echo 'FAIL brew installs herdr'; status=1; }
