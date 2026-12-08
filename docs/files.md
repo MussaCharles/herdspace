@@ -120,6 +120,8 @@ When the output is a pipe or a file, `hopen --read FILE` prints the rendered tex
 
 `hopen --view FILE` shows a file of code in the terminal, with syntax colors, line numbers, and the git changes of the file. It is a viewer: it never changes the file, and it opens at once, also for a file of many thousand lines. To check what an agent changed, it is faster than an editor. `hopen --view FILE:120` or `--line 120` opens the file at line 120, and `--search TEXT` marks each match of TEXT.
 
+The search works as in Neovim: `/` searches forward and `?` searches back, and it ignores case unless the text has a capital letter (smart case). While you type, the viewer already goes to the first match and marks all matches; `Esc` goes back to where you were, and `Enter` keeps the place (`Backspace` goes back to it). The current match is bold and underlined, the other matches are in reverse colors, and the status line shows `[3/17] /text`: the number of the current match, and the number of all matches. A search that reaches an end of the file goes on at the other end, and says so. A match far to the right moves the text sideways. The viewer searches one joined copy of the text, so in a file of 100,000 lines the first search takes about 10 ms, each letter that you type after that takes 1 to 4 ms, and `n` takes no measurable time. Because `?` is the search back, the viewer shows its keys with `F1` or `g?` (the help key of nvim-tree and oil in Neovim). The project tree shows its keys with `?`, `F1`, and `g?`.
+
 The marks on the left show the changes of the file: a green bar for added lines, a cyan bar for changed lines, and a red line where lines were removed. `]` and `[` go to the next and the previous change. By default the marks show the changes since the last commit. `c` shows only the changes that are not staged yet, and `c` again goes back. A file that git does not know yet shows all its lines as added. The viewer looks at the file four times a second, with one `stat` call each time, which costs about a thousandth of a millisecond. When the file changes, for example while an agent writes it, the viewer waits until the file has stayed the same for a tenth of a second (at most one second after the first change, so that a long write still shows), and then shows the new text and the new marks. It keeps the place where you were and the chosen line, as far as the file still has them, and the status line says which lines changed, for example `Changed on disk: lines 40-52`. A program that writes a new file and renames it over the old one is seen too. If the file is deleted, the viewer keeps its last text and says so. It also reads the marks again after `git add` or a commit.
 
 The colors follow [`herdspace mode`](look.md#choose-the-light-or-dark-mode). The viewer knows Python, JavaScript and TypeScript, Go, Rust, Swift, C and C++, Objective-C, Java, Kotlin, C#, PHP, Ruby, Lua, shell scripts, JSON, YAML, TOML, INI files, HTML and XML, CSS, SQL, Dockerfiles, Makefiles, Markdown, and diffs. It finds the language from the name of the file, or from the first line of a script, for example `#!/usr/bin/env python3`. For another language, the viewer uses the colors of `bat` when `bat` is installed. The colors come from a small tokenizer, not from a full grammar, so some rare cases have the wrong color, for example the inside of an f-string.
@@ -136,14 +138,15 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 | Move the text to the left or the right, for long lines | `h` and `l`, the left and right arrow keys, or the wheel with `Shift`. `0` goes back to the start of the lines. |
 | Go to the next, or the previous change | `]`, `[` |
 | Show the changes since the last commit, or only the changes that are not staged | `c` |
-| Go to a line | `:`, then the number and `Enter` |
-| Search, and go to the next or the previous result | `/`, then `n` or `N`. `Esc` clears the search. |
+| Go to a line | `:` or `Ctrl+G`, then the number and `Enter`. `$` is the last line, and `+20` and `-20` go 20 lines down and up from the chosen line. |
+| Search forward, or backward | `/` or `?`, then the text and `Enter`. The matches show while you type, and `Esc` puts everything back. An empty answer repeats the last search. |
+| Go to the next, or the previous match | `n`, `N` (`n` goes on in the direction of the last search). `Esc` clears the search. |
 | Go back, or forward again, after a jump | `Backspace` or `Alt+Left`, `Alt+Right`, or the back and forward buttons of a mouse |
 | Choose a line | Click it |
 | Keep this file in its own pane, when the tree opened the viewer (the tree opens its next file in a new pane) | `p` |
 | Open the file in the editor, at the chosen line | `e` |
 | Load the file again | `r` |
-| Show the keys | `?` |
+| Show the keys | `F1` or `g?` |
 | Quit | `q` |
 
 A long line goes past the right side of the window, and a `›` at its end shows that it goes on. The viewer colors at most the first 5,000 characters of a line, so that a file with one very long line, such as minified JavaScript, stays fast. It does not open a file larger than 256 MB. When the output is a pipe or a file, `hopen --view FILE` prints the file with no pager, as `cat` does.
