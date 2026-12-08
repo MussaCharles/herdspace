@@ -11,7 +11,6 @@ OSC 52 is used there.
 This module imports only the standard library at the start. subprocess and
 shutil load when a copy needs them.
 """
-import base64
 import os
 
 OSC_LIMIT = 100_000  # The most bytes that the escape carries: some terminals refuse more.
@@ -25,6 +24,7 @@ def over_ssh(env=None):
 
 def osc52(text):
     """The escape that puts TEXT on the clipboard, or "" when it is too long."""
+    import base64  # Only when something is copied: the start of the viewer does not load it.
     data = text.encode("utf-8", "replace")
     if len(data) > OSC_LIMIT:
         return ""
