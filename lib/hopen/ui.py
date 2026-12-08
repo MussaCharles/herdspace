@@ -241,10 +241,11 @@ def read_key(fd):
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
-def wait_close_or_back():
+def wait_close_or_back(back=True):
     """In a popup, wait for Enter (close) or Esc (back to the palette), and
-    return "close" or "back". With no terminal, read a line and close."""
-    hint = "Enter closes. Esc goes back to the palette."
+    return "close" or "back". With no terminal, read a line and close. With
+    BACK False, the screen is not part of the palette: any key closes it."""
+    hint = "Enter closes. Esc goes back to the palette." if back else "Press a key to close."
     if ui_color() and sys.stdout.isatty():
         hint = sgr(UI_DIM) + hint + RESET
     print("\n  " + hint, end="", flush=True)
@@ -257,7 +258,7 @@ def wait_close_or_back():
             pass
         return "close"
     try:
-        return "back" if read_key(fd) == "esc" else "close"
+        return "back" if read_key(fd) == "esc" and back else "close"
     except Exception:
         return "close"
     finally:

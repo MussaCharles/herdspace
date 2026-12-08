@@ -6,8 +6,8 @@ take its place.
 
 bin/hopen starts the first python3 that it finds. When that Python is older
 than 3.11, this file starts a python3.N of 3.11 or later in its place, if
-there is one. "hopen --view" loads only the modules of the viewer, so that
-the viewer starts fast.
+there is one. "hopen --view", "--tree-here", and "--open" load only the modules
+of their screen, so that the screen starts fast.
 """
 import importlib.machinery
 import os
@@ -67,6 +67,10 @@ if sys.argv[1:2] == ["hopen"] and sys.argv[4:5] == ["--view"]:
 if sys.argv[1:2] == ["hopen"] and sys.argv[4:5] == ["--tree-here"]:
     from hopen import tree  # noqa: E402
     sys.exit(tree.main(sys.argv[5:]))
+
+if sys.argv[1:2] == ["hopen"] and sys.argv[4:5] == ["--open"]:
+    from hopen import opener  # noqa: E402
+    sys.exit(opener.main(sys.argv[5:], sys.argv[3]))
 
 from hopen import cli  # noqa: E402
 

@@ -83,6 +83,34 @@ hopen .
 
 `hopen` opens the folder as one workspace, in a session with the name of the folder. A path also works, for example `hopen ~/code/api`. A path must have a `/`, or `hopen` reads it as the name of a list. If the folder has a `herdspace.toml` file or a `<folder>.code-workspace` file, `hopen` opens that list. `hopen` asks before it uses the commands and values of that list, as for each list. If the list names a session that another list has, `hopen` stops. In a session name, each character that is not a letter, a number, `.`, `-`, or `_` becomes `-`.
 
+## Open a file, a folder, or a workspace
+
+`Cmd+O` on a Mac, or `Alt+Space`, then `Shift+O` on Linux, opens one picker for a file, a folder, and a workspace. It does what File > Open, Open Folder, Open Workspace from File, and Open Recent do in VS Code. The palette action is "Projects: Open a file, a folder, or a workspace". Outside Herdr, run `hopen --open`.
+
+The picker starts in the folder of the pane. It lists the folders first, then the files, with their icons. The first row, `..`, goes up.
+
+| Key | What it does |
+|-----|--------------|
+| Type | Filter the list. A name that starts with your letters comes first, then a name that has them, then a name that has them in order. |
+| `Enter` | On a folder: go into it. On a file: open it. On a `herdspace.toml` or a `.code-workspace` file: open the workspace. |
+| `Tab` or `Ctrl+O` | Open the folder under the cursor as a workspace. With the cursor on a file, open the folder that you are in. |
+| `Backspace` | Delete a letter of the filter. With an empty filter, go up one folder. |
+| `~/`, `/`, `../`, or `name/` | A path that you type and end with `/` goes there at once. |
+| `Ctrl+R` | Go back to the start, with the recent list. |
+| `Ctrl+U` | Clear the filter. |
+| `Esc` | Clear the filter, and then close the picker. |
+| `Up`, `Down`, `Ctrl+N`, `Ctrl+P`, the wheel, a click | Move. A click on the row under the cursor opens it. |
+
+What opens:
+
+- A **file** opens as quick open opens it: in the [code viewer](files.md#view-a-file-of-code), and a Markdown file in the [reader](files.md#read-a-markdown-file).
+- A **folder** opens as a Herdr workspace with the project tree on the left, as Open Folder of VS Code does. If a workspace has that folder, the picker focuses it, and no second copy opens.
+- A **workspace file** (`herdspace.toml` or `.code-workspace`) opens its session with all its projects, as Open Workspace from File does. If the list names the session of the pane, the workspaces of its projects join this session, and the first one gets the focus. Herdr shows one session in a window, so a list of another session starts that session, and the picker shows the command to see it: `herdr --session NAME` in a new window. Outside Herdr, the picker runs `hopen` with the folder or the list.
+
+The **Recent** group at the top of the first screen lists the last 8 folders and workspaces that you opened. The list keeps the last 20 in `~/.local/state/hopen/recent.tsv`, and leaves out a path that is gone. A file is not in the list.
+
+The picker draws its first frame with the first 400 entries of the folder. A larger folder keeps reading in the background, and the status line says "Reading the folder" until it is done. The filter works on the entries in memory, so each key is fast also in a folder of 50,000 entries.
+
 ## Commands
 
 | Command | Effect |
@@ -101,6 +129,7 @@ hopen .
 | `hopen --convert my-projects` | Write `~/my-projects/herdspace.toml` from the VS Code workspace file `my-projects`. It never replaces a file. |
 | `hopen --completion zsh` | Print the shell completion script for zsh or bash. See [Shell completion](#shell-completion). |
 | `hopen --task test` | Run the task `test` of the project of the current folder. With no name, choose a task from a menu. See [Tasks](#tasks). |
+| `hopen --open [FOLDER]` | Choose a file, a folder, or a workspace to open, as File > Open, Open Folder, Open Workspace from File, and Open Recent of VS Code. In Herdr, `Cmd+O` (Mac) or the prefix, then `Shift+O` (Linux). See [Open a file, a folder, or a workspace](#open-a-file-a-folder-or-a-workspace). |
 | `hopen --quick-folder` | Choose a folder of the project with fzf, and show it in the folder list of the viewer, go there in the current shell, or open a shell there in a new pane on any side or in a new tab. A menu asks which, with the choice of the last time first. In Herdr, `Cmd+Shift+O` (Mac), `Ctrl+Shift+O` (Linux), or the prefix, then `Shift+F`, opens it. Outside Herdr, it prints the folder, so `cd "$(hopen --quick-folder)"` goes there. See [Quick open a folder](#quick-open-a-folder). |
 | `hopen --find` | Choose a file of the current folder with fzf, and open it in the viewer (the reader for Markdown). The shell command `ff` does the same. |
 | `hopen --edit [FILE[:LINE]]` | Open a file in your editor (`$VISUAL`, then `$EDITOR`, then `nano` or `vi`), at the line. With no file, choose one first. See [Edit a file](files.md#edit-a-file). |

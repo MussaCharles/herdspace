@@ -11,6 +11,7 @@ herdspace brings these actions into one terminal, next to your agents, so that y
 | A multi-root workspace file | A `herdspace.toml` list, opened with `hopen my-projects`. `hopen` also reads your `.code-workspace` file. See the [hopen guide](hopen.md). |
 | Open a folder (`code .`) | `hopen .` |
 | Recent workspaces | `hopen` with no name shows a menu of your lists. `z` and `zi` jump to the folders that you used. |
+| File > Open, Open Folder, Open Workspace from File, and Open Recent (`Cmd+O`) | `Cmd+O` in Herdr, or `Alt+Space`, then `Shift+O` on Linux: one picker for a file, a folder, and a `herdspace.toml` or `.code-workspace` file, with the recent ones first. See [Open a file, a folder, or a workspace](hopen.md#open-a-file-a-folder-or-a-workspace). |
 | Quick Open (`Cmd+P`) | `Cmd+P` in Herdr, or `Alt+Space`, then `F` on Linux. The file opens in the viewer, in the focused shell or in a new split on the right, with the focus on it. `Ctrl+E` opens it in your editor. In the shell, `ff`. |
 | Search in files (`Cmd+Shift+F`) | `fif TEXT` in the shell, or the palette action "Files: Search in the files". In the viewer, `/` searches the file. |
 | The Explorer | The project tree, `Cmd+B`. See [The project tree](files.md#the-project-tree). |

@@ -87,11 +87,21 @@ def toggle(home, place, folder):
             return 1
         return 0
     try:
-        new = panes.split_run(place, "left", folder or ".", tree_command(folder or "."), ratio=SHARE)
+        start(home, place, folder)
     except core.Fail as fail:
         terminal.notify(str(fail))
         return 1
-    terminal.call("pane", "rename", new, LABEL)
-    records[key] = new
-    write_state(path, records)
     return 0
+
+
+def start(home, place, folder):
+    """Split PLACE on the left, start the tree there, and keep its pane in the
+    state file, so that the key of the tree finds it. Returns the new pane. The
+    new pane has the focus. Raises core.Fail when Herdr does not split."""
+    new = panes.split_run(place, "left", folder or ".", tree_command(folder or "."), ratio=SHARE)
+    terminal.call("pane", "rename", new, LABEL)
+    path = state_file(home)
+    records = read_state(path)
+    records[(os.environ.get("HERDR_SOCKET_PATH", ""), place.tab)] = new
+    write_state(path, records)
+    return new

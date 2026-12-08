@@ -36,6 +36,7 @@ These commands are for the person, in their own terminal. They open a menu or an
 
 | Command | What it does |
 |---------|--------------|
+| `hopen --open` | Choose a file, a folder, or a workspace (a `herdspace.toml` or a `.code-workspace` file) to open, with the last ones first, like File > Open and Open Recent of VS Code. In Herdr, `Cmd+O` (Mac) or `Alt+Space`, then `Shift+O` (Linux). |
 | `hopen --quick-folder` | Choose a folder of the project, and view it in the folder list of the viewer (the default), `cd` there in the current shell, or open a shell there in a new pane on any side or in a new tab. In Herdr, `Cmd+Shift+O` (Mac) or `Ctrl+Shift+O` (Linux). Outside Herdr, it prints the folder. |
 | `hopen --quick-open` | Like Quick Open of VS Code. In Herdr, `Cmd+P` (Mac) or `Alt+Space`, then `F` (Linux) opens it. A file of code opens in the viewer (`hopen --view`), and a Markdown file in the reader, in the focused shell or in a new split on the right. A Neovim or Vim that runs in the focused pane gets the file instead. `Ctrl+E` opens the editor of the person instead (see `hopen --edit`). `HOPEN_CODE=editor` still opens each file of code in the editor, and it will go in a later release. The focus moves to the file. |
 | `ff`, or `hopen --find` | Choose a file with fzf, and open it in the viewer (the reader for Markdown). |
