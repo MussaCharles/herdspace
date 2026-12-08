@@ -25,7 +25,7 @@ import signal
 import sys
 import time
 
-from . import cells, clipboard, core, mode, pager, previews, syntax, ui
+from . import cells, clipboard, core, finder, mode, pager, previews, syntax, ui
 
 TAB = 4  # The viewer shows a tab as spaces to the next multiple of TAB.
 CAP = 5000  # The viewer colors only the first CAP characters of a line.
@@ -48,9 +48,9 @@ FG_RESET = "\033[39m"
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
 SGR = re.compile(r"\033\[([0-9;]*)m")
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   "
-        "c: changes since the commit or not staged   : line   / n N: search   Backspace: back   "
-        "click: choose a line   yp yl yy: copy path, path:line, line (P and L: relative)   v: select lines   "
-        "p: keep this file in its own pane   e: edit at the line   r: load again   q: quit")
+        "c: other changes   / ?: search   n N: next match   : or Ctrl+G: go to a line   Backspace: back   click: choose a line   "
+        "yp yl yy: copy path, path:line, line (P L: relative)   v: select lines   p: own pane   "
+        "e: edit at the line   r: load again   F1 g?: this help   q: quit")
 USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"
 
 
@@ -247,6 +247,8 @@ class Viewer(pager.Pager):
         self.rows_cache = {}
         self.bat = None
         self.number_width = len(str(len(self.lines)))
+        self.finder = finder.Finder(self.lines)
+        self.hit = None  # The place of the match that n went to: (line, column) from 0.
         if self.query:
             self.set_query(self.query)
         if self.git_result is not None or self.in_repo:
@@ -349,10 +351,14 @@ class Viewer(pager.Pager):
         if pos < end:
             body.append(text[pos:end])
         line = "".join(body)
-        if self.matches and self.query:
-            spans = [(max(s, first) - first, min(e, end) - first) for n, s, e in self.matches_on(k)
+        if self.query and self.finder.count:
+            spans = [(max(s, first) - first, min(e, end) - first) for s, e in self.finder.on_line(k)
                      if e > first and s < end]
-            line = pager.mark(line, spans)
+            now = None
+            if self.hit and self.hit[0] == k:
+                size = len(self.finder.needle)
+                now = (max(self.hit[1], first) - first, min(self.hit[1] + size, end) - first)
+            line = pager.mark(line, spans, now)
         out.append(line)
         if end < len(text):
             out.append(cells.RESET + codes["number"] + "›")
@@ -362,9 +368,6 @@ class Viewer(pager.Pager):
             self.rows_cache.clear()
         self.rows_cache[k] = found
         return found
-
-    def matches_on(self, k):
-        return self.match_lines.get(k, ())
 
     def draw(self):
         out = ["\033[?2026h"]
@@ -388,8 +391,14 @@ class Viewer(pager.Pager):
         if self.message:
             return self.status_bar(left, middle, self.message)
         if self.query:
-            info = (f"{len(self.matches)} found for /{self.query}   n N: next" if self.matches
-                    else f"No match for /{self.query}")
+            sign = "?" if self.way < 0 else "/"
+            if not self.finder.count:
+                info = f"No match for {sign}{self.query}"
+            elif self.hit:
+                number = self.finder.number(self.finder.offset(*self.hit))
+                info = f"[{number}/{self.finder.count}] {sign}{self.query}   n N: next"
+            else:
+                info = f"{self.finder.count} found for {sign}{self.query}   n N: next"
         elif self.binary:
             info = "A binary file."
         elif self.in_repo:
@@ -400,7 +409,7 @@ class Viewer(pager.Pager):
         else:
             info = ""
         # The keys to quit stay at the end: in a narrow pane, the info is cut.
-        keys = "?: keys   q: quit"
+        keys = "F1: keys   q: quit"
         for short in (f" {here}/{total} ", ""):  # In a narrow pane, the middle gets shorter first.
             if cells.width_of(left) + len(middle) + len(keys) + 2 <= self.cols:
                 break
@@ -525,26 +534,124 @@ class Viewer(pager.Pager):
             return
         self.jump(target)
 
-    def next_match(self, step):
-        if not self.matches:
-            return
-        here = self.current()
-        lines = [n + 1 for n, _, _ in self.matches]
-        if step > 0:
-            later = [n for n in lines if n > here]
-            target = later[0] if later else lines[0]
+    def anchor(self):
+        """Where a search starts: the offset of the match that n went to last,
+        when it is still on the screen, else the start of the chosen line (or
+        the line MARGIN rows below the top). Also says if a search starts
+        after the place (a match there was seen already)."""
+        f = self.finder
+        if self.hit and self.top <= self.hit[0] < self.top + self.height:
+            return f.offset(*self.hit), True
+        return f.offset(min(self.current(), len(self.lines)) - 1), False
+
+    def find_from(self, way, start, seen):
+        """The place (line, column) of the next match in the direction WAY
+        from the offset START, or None. SEEN means that START is a match that
+        was shown: the search goes past it. The search goes round the end of
+        the file, and then WRAPPED says so."""
+        f = self.finder
+        if not f.count:
+            return None
+        size = max(1, len(f.needle))
+        self.wrapped = False
+        if way > 0:
+            at = f.after(start + (size if seen else 0))
+            if at < 0:
+                at, self.wrapped = f.after(0), True
         else:
-            earlier = [n for n in lines if n < here]
-            target = earlier[-1] if earlier else lines[-1]
-        self.jump(target)
+            at = f.before(start)
+            if at < 0:
+                at, self.wrapped = f.before(len(f.text) + 1), True
+        return f.place(at) if at >= 0 else None
+
+    def show_match(self, place, record=True):
+        """Go to the match at PLACE: choose its line, scroll to it, and move
+        the text sideways when the match is out of the window. RECORD keeps the
+        old place for Backspace."""
+        line, col = place
+        self.hit = place
+        if record:
+            self.jump(line + 1)
+        else:
+            self.choose(line + 1)
+            self.top = max(0, min(line - MARGIN, self.bottom()))
+        size = len(self.finder.needle)
+        if col < self.left or col + size > self.left + self.text_width:
+            self.left = max(0, col - 8)
+        self.rows_cache = {}
+
+    def next_match(self, step, record=True):
+        """n (STEP 1) and N (STEP -1): the next match in the direction of the
+        last search, or against it."""
+        if not self.finder.count:
+            return
+        start, seen = self.anchor()
+        place = self.find_from(step * self.way, start, seen)
+        if place:
+            self.show_match(place, record)
+            if self.wrapped:
+                self.message = "Search went round the end of the file."
 
     def set_query(self, query):
         self.query = query
-        self.matches = pager.find(self.lines, query) if query else []
-        self.match_lines = {}
-        for n, s, e in self.matches:
-            self.match_lines.setdefault(n, []).append((n, s, e))
+        self.hit = None
+        self.finder.set(query)
         self.rows_cache = {}
+
+    def search(self, way):
+        """/ (WAY 1) and ? (WAY -1): ask for the text, and show the first match
+        while the person types. Esc puts everything back."""
+        origin = (self.top, self.line, self.left, self.query, self.hit, self.way)
+        self.way = way
+        start, seen = self.anchor()
+
+        def typing(text):
+            self.set_query(text)
+            self.hit = None
+            self.top, self.line, self.left = origin[0], origin[1], origin[2]
+            place = self.find_from(way, start, False) if text else None
+            if place:
+                self.show_match(place, record=False)
+
+        query = self.ask("/" if way > 0 else "?", typing)
+        if query == "" and origin[3]:
+            query = origin[3]  # An empty answer repeats the last search.
+            self.top, self.line, self.left = origin[0], origin[1], origin[2]
+            self.set_query(query)
+            self.hit = origin[4]
+            self.next_match(1)
+            return
+        if query is None or query == "":
+            self.top, self.line, self.left = origin[0], origin[1], origin[2]
+            self.set_query(origin[3])
+            self.hit, self.way = origin[4], origin[5]
+            return
+        if self.hit:
+            self.back.append(origin[0])
+            self.forward = []
+        else:
+            self.top, self.line, self.left = origin[0], origin[1], origin[2]
+
+    def go_to_line(self, answer):
+        """The answer of : or Ctrl+G: a line number, $ for the last line, or
+        +N and -N from the chosen line."""
+        answer = (answer or "").strip()
+        if not answer:
+            return
+        here = self.current()
+        try:
+            if answer == "$":
+                line = len(self.lines)
+            elif answer[0] in "+-" and answer[1:].isdigit():
+                line = here + int(answer)
+            elif answer.isdigit():
+                line = int(answer)
+            else:
+                raise ValueError(answer)
+        except ValueError:
+            self.message = f"Not a line number: {answer}"
+            return
+        self.jump(max(1, min(line, len(self.lines))))
 
     def move_left(self, cells_count):
         widest = max((len(self.lines[k]) for k in range(self.top, min(self.top + self.height, len(self.lines)))),
@@ -595,6 +702,16 @@ class Viewer(pager.Pager):
             self.message = "Select lines with j and k. y copies the text, Esc stops."
             self.rows_cache = {}
             return True
+        undo, self.g_undo = self.g_undo, None
+        if key == "?" and undo:
+            # g? is the help key of file plugins in Neovim: g has moved to the
+            # top already, so put the place back.
+            self.top = undo[0]
+            del self.back[undo[1]:]
+            self.message = HELP
+            return True
+        if key == "g":
+            self.g_undo = (self.top, len(self.back))
         if key in ("g", "home", "G", "end"):
             self.back.append(self.top)
             self.forward = []
@@ -617,15 +734,12 @@ class Viewer(pager.Pager):
             self.save_settings()
             self.message = f"The marks show the changes {CHANGES[self.changes]}."
             self.start_git()
-        elif key == ":":
-            answer = self.ask("Go to line: ")
-            if answer and answer.strip().isdigit():
-                self.jump(max(1, min(int(answer.strip()), len(self.lines))))
+        elif key in (":", "\x07"):
+            self.go_to_line(self.ask("Go to line: "))
         elif key == "/":
-            query = self.ask("/")
-            if query is not None:
-                self.set_query(query)
-                self.next_match(1)
+            self.search(1)
+        elif key == "?":
+            self.search(-1)
         elif key == "n":
             self.next_match(1)
         elif key == "N":
@@ -644,7 +758,7 @@ class Viewer(pager.Pager):
             self.edit()
         elif key == "p":
             self.pin()
-        elif key == "?":
+        elif key == "f1":
             self.message = HELP
         return True
 
@@ -818,7 +932,7 @@ class Viewer(pager.Pager):
             self.choose(line)
             self.top = max(0, min(line - 1 - MARGIN, self.bottom()))
             return
-        if self.matches:
+        if self.finder.count:
             self.next_match(1)
             self.back = []
             return
@@ -911,12 +1025,14 @@ class Viewer(pager.Pager):
         self.start_bat()
         self.loop()
 
+    g_undo = None  # The place before g, so that g? can put it back.
+    way = 1  # The direction of the last search: 1 for /, -1 for ?.
+    wrapped = False
     settling = 0.0  # When a change was first seen, while the viewer waits for the file to stay the same.
     settling_stamp = None
     gone = False
     yank = False  # y was pressed: the next key says what to copy.
     select = 0  # The line where v started a selection, or 0.
-    match_lines = {}
     from_list = False  # True when the folder list shows the file: Backspace at the first place goes back to it.
 
 

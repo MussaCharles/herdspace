@@ -42,7 +42,7 @@ STYLES = {"add": "t_add", "mod": "t_mod", "new": "t_new", "del": "t_del", "confl
 COMPARING = "Comparing with the default branch."
 NO_BASE = "There is no default branch (or no commit) to compare with."
 HELP = ("j k: move   l →: open folder   h ←: close folder   Enter: open file or folder   p: open in a new pane   d: git diff   yp yP: copy the path   o: choose "
-        "where   b: branch changes   /: find a file   r: load again   q: close")
+        "where   b: branch changes   /: find a file   r: load again   ? F1 g?: this help   q: close")
 USAGE = "Usage: hopen --tree-here [FOLDER]"
 
 
@@ -269,6 +269,7 @@ def join(rel, name):
 
 class Tree(pager.Pager):
     yank = False  # y was pressed: the next key says what to copy.
+    g_undo = None  # The row before g, so that g? can put the cursor back.
     WAKE_KEYS = ((b"r", "resize"), (b"g", "git"))
 
     def __init__(self, start, home, fd_in=0, fd_out=1, look="dark"):
@@ -819,6 +820,12 @@ class Tree(pager.Pager):
             self.yank = False
             self.yank_key(key)
             return True
+        undo, self.g_undo = self.g_undo, None
+        if key == "?" and undo is not None:
+            self.cursor = undo  # g? shows the help, as in the file trees of Neovim: g has moved already.
+            self.keep_cursor()
+            self.message = HELP
+            return True
         if key in ("q", "Q", "\x03"):
             return False
         if key in ("j", "down", "\x0e"):
@@ -834,6 +841,8 @@ class Tree(pager.Pager):
         elif key in ("u", "\x15"):
             self.move(-(page // 2))
         elif key in ("g", "home"):
+            if key == "g":
+                self.g_undo = self.cursor
             self.move(-len(self.rows_list))
         elif key in ("G", "end"):
             self.move(len(self.rows_list))
@@ -863,7 +872,7 @@ class Tree(pager.Pager):
         elif key == "r":
             self.refresh(force=True)
             self.message = "Loaded again."
-        elif key == "?":
+        elif key in ("?", "f1"):
             self.message = HELP
         return True
 

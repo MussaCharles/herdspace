@@ -169,6 +169,33 @@ def copy_lines(path, home):
         return (time.perf_counter() - start) * 1000
     finally:
         del os.environ["SSH_CONNECTION"]
+def search_big(work, home):
+    """Search in a file of 100,000 lines: the first / (count, first match),
+    n to the next match, and the frame that marks the matches. The best of 3
+    runs of a common word, and of a word that is not in the file."""
+    path = sample_file(work, 100000)
+    out = {}
+    for label, query in (("common", "import"), ("rare", "unlikely_zzz_word"), ("one_letter", "e")):
+        firsts, nexts, frames, typed = [], [], [], []
+        for _ in range(3):
+            v = fresh(path, home)
+            v.draw()
+            start = time.perf_counter()
+            v.set_query(query)
+            v.next_match(1)
+            firsts.append((time.perf_counter() - start) * 1000)
+            start = time.perf_counter()
+            v.next_match(1)
+            nexts.append((time.perf_counter() - start) * 1000)
+            start = time.perf_counter()
+            v.draw()
+            frames.append((time.perf_counter() - start) * 1000)
+            start = time.perf_counter()  # One more letter typed: a new search of the same text.
+            v.set_query(query + "s")
+            v.next_match(1)
+            typed.append((time.perf_counter() - start) * 1000)
+        out[label] = (min(firsts), min(nexts), min(frames), min(typed))
+    return out
 
 
 def process_start(path, home, command):
@@ -395,6 +422,8 @@ def main():
         os.environ["XDG_STATE_HOME"] = os.path.join(work, "state")
         print(f"RESULT preview_switch_ms={best(preview_switch, path, home):.2f} (the next file in the preview viewer, to its first frame)")
         print(f"RESULT preview_send_ms={best(preview_send, home):.3f} (the tree sends one file to the viewer)")
+        for label, (first, nxt, frame, typed) in search_big(work, home).items():
+            print(f"RESULT search_100k_{label}_ms first={first:.2f} typed={typed:.2f} next={nxt:.2f} frame={frame:.2f} (/ with the count and the first match, n, and a frame with marks)")
         print(f"RESULT viewer_idle_poll_ms={best(viewer_idle_poll, path, home):.4f} (each {viewer.CHECK} s while idle)")
         print(f"RESULT viewer_reload_ms={best(viewer_reload, path, home):.2f} (a changed file of 10,000 lines, to the redraw)")
         print(f"RESULT copy_1000_lines_ms={best(copy_lines, path, home):.2f} (select and copy 1,000 lines, with the escape)")
