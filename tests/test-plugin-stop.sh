@@ -76,5 +76,24 @@ sleep 0.3
 ! alive "$mine" && ! alive "$mine2" && pass "the setup stops the plugins of its server" || fail "the setup stops the plugins of its server"
 alive "$other" && pass "a plugin of another socket of the same home keeps running" || fail "a plugin of another socket of the same home keeps running"
 
+# The socket can name a folder through a link, while ps shows the real path of the
+# plugin program (on macOS, /tmp is a link to /private/tmp).
+real="$(cd "$tmp" && pwd -P)/real"
+mkdir -p "$real/herdr/plugins/p"
+ln -s "$real" "$tmp/link"
+linked="$tmp/link/herdr/herdr.sock"
+FIFO="$tmp/fifo" HERDR_SOCKET_PATH="$linked" bash -c 'exec -a "$0" "$1" -c "read -t 300 x <>\"\$FIFO\""' "$real/herdr/plugins/p/prog" "$BASH" </dev/null >/dev/null 2>&1 &
+linkpid=$!
+pids="$pids $linkpid"
+disown "$linkpid"
+sleep 0.5
+out="$(HOME="$home" PATH="$bin:/usr/bin:/bin" NO_COLOR=1 bash -c '
+  export REPO_ROOT="$1"
+  source "$1/bootstrap/lib/common.sh"
+  source "$1/bootstrap/lib/server.sh"
+  plugin_pids "$2"
+' _ "$ROOT" "$linked" 2>&1)"
+[ "$out" = "$linkpid" ] && pass "a socket through a link finds the plugin that ps shows by its real path" || fail "a socket through a link finds the plugin: [$out] want [$linkpid]"
+
 echo "RESULT failures=${failures}"
 [ "$failures" -eq 0 ]

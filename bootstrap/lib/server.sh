@@ -120,10 +120,16 @@ ensure_server() {
 # and its environment names that socket. Another session of the same home has
 # the same plugin folder and another socket, so its plugins never match.
 plugin_pids() {
-  local _socket="$1" _dir _pid _env
+  local _socket="$1" _real _dir _pid _env
   [ -n "$_socket" ] || return 0
-  _dir="$(dirname "$_socket")/plugins/"
-  ps -axo pid=,command= 2>/dev/null | awk -v dir="$_dir" '{ c = $0; sub(/^ *[0-9]+ +/, "", c); if (index(c, dir) == 1) print $1 }' |
+  # Herdr shows a program of a plugin with the real path of its folder, and a
+  # folder can be a link (on macOS, /tmp is a link to /private/tmp), so match
+  # both forms of the path.
+  _dir="$(dirname "$_socket")"
+  _real="$(cd "$_dir" 2>/dev/null && pwd -P)"
+  [ -n "$_real" ] || _real="$_dir"
+  ps -axo pid=,command= 2>/dev/null |
+    awk -v a="${_dir}/plugins/" -v b="${_real}/plugins/" '{ c = $0; sub(/^ *[0-9]+ +/, "", c); if (index(c, a) == 1 || index(c, b) == 1) print $1 }' |
     while read -r _pid; do
       if [ -r "/proc/${_pid}/environ" ]; then
         _env="$(tr '\0' '\n' <"/proc/${_pid}/environ" 2>/dev/null)"
@@ -135,6 +141,8 @@ ${_env}
 " in
         *"
 HERDR_SOCKET_PATH=${_socket}
+"* | *"
+HERDR_SOCKET_PATH=${_real}/${_socket##*/}
 "*) echo "$_pid" ;;
       esac
     done
