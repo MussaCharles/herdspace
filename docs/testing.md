@@ -292,6 +292,8 @@ The GIF files play 3 times faster than the recording. To change the speed, set `
 
 `tests/shot-open.sh` takes screenshots of `hopen --open` in a Herdr pane in real Ghostty, with the real keys (`Alt+Space`, then `Shift+O`) and the sample projects: the picker, a filter, a folder that opens as a workspace with the tree, the recent list, a folder of 5,000 files, and a workspace file. The files go to `tests/.work/shots`, and their names start with `open`.
 
+`tests/shot-workspaces.sh` takes screenshots of the workspace icons: the Herdr sidebar with a list that has its own icons, a VS Code workspace file, and one folder, `hopen --list`, and the picker. The files go to `tests/.work/shots`, and their names start with `workspaces`.
+
 `tests/shot-icons.sh` takes screenshots of the file icons in a Herdr pane in real Ghostty, on a sample project with many kinds of files: the folder list of the viewer, the project tree, and quick open, in the dark and the light mode. The files go to `tests/.work/shots`, and their names start with `icons`.
 
 `tests/shot-themes.sh THEME` takes screenshots of the viewer, the project tree, and the Markdown reader in a theme of Herdr, in a Herdr pane in real Ghostty. Ghostty gets the background and the text color of the theme, because Herdr does not paint the background of a pane. `tests/shot-themes.sh live FROM TO` shows an open viewer in the theme FROM, and again after `herdspace theme TO` in a pane next to it. The files go to `tests/.work/shots`, and their names start with `themes`.

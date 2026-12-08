@@ -146,6 +146,23 @@ The picker draws its first frame with the first 400 entries of the folder. A lar
 | `hopen --palette` | Choose an action from a menu, like the command palette of VS Code. In Herdr, `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Linux) opens it. See [The command palette](#the-command-palette). |
 | `hopen --version` | Show the installed release. |
 
+## Workspace icons
+
+A workspace that `hopen` opens has an icon before its name in the Herdr sidebar, so that you see at once how it opened. A project of a `herdspace.toml` gets a layers icon, a project of a VS Code workspace file gets the icon of VS Code, and one folder (`hopen .` or the Open picker) gets a folder icon. `hopen --list`, the list menu, the palette, and the picker show the same icons before each list.
+
+A project can set its own icon. Use one symbol (an emoji) or one Nerd Font glyph, or `none` for the name only:
+
+```toml
+[[project]]
+name = "website"
+path = "~/code/website"
+icon = "🌐"
+```
+
+In a VS Code workspace file, the setting `"hopen.icon": { "website": "🌐" }` does the same. A value that is not one symbol or glyph gives a warning, and the project keeps the default icon. The icons follow the setting of [File icons](files.md#file-icons): with `hopen --icons off`, a workspace has its plain name.
+
+The icon is part of the Herdr label, so `hopen` compares workspace names with the icon removed. A workspace that you rename in Herdr to a name with an icon in front is found by its name as well. Tabs and panes keep plain names.
+
 ## Settings
 
 All settings are optional. This example opens `website` with the `code` template. It installs the packages one time, sets `PORT`, and adds a tab for the logs:
@@ -182,6 +199,7 @@ path = "~/code/api"
 | `env` | Environment values. Each workspace, tab, and pane that `hopen` creates for the project gets them. |
 | `env_file` | A `.env` file with more environment values. A relative path starts at the folder of the project, or of the list at the top. A value in `env` wins over the same name in the file. |
 | `tasks` | Named commands that you run when you want, with `hopen --task`. See [Tasks](#tasks). At the top, the tasks of the parent workspace. |
+| `icon` | One icon for the workspace, before its name in Herdr. See [Workspace icons](#workspace-icons). At the top, the icon of the parent workspace. |
 | `tabs` | More tabs. Each tab has a `name`, and an optional `template` and `run` command. |
 
 A `.env` file has one `KEY=VALUE` on each line. `hopen` skips empty lines and lines that start with `#`. It accepts `export ` in front, and quotes around a value. An env file cannot set a name that can make a program run code, for example `PATH`, `LD_PRELOAD`, `NODE_OPTIONS`, or `PROMPT_COMMAND`. Put such a value in `env`. `on_open`, `env`, `env_file`, and `tabs` apply when `hopen` creates a workspace. A workspace that exists does not change. A setting with a wrong value gives a warning, and the other projects still open. `on_open` and `tabs` run commands, and `env` sets values. See [Commands and values from a list](#commands-and-values-from-a-list).
@@ -404,6 +422,7 @@ If you use VS Code, you can keep one list for VS Code and Herdr. `hopen` reads a
 | `hopen.envFile` | `env_file` |
 | `hopen.tasks` | `tasks` |
 | `hopen.tabs` | `tabs` |
+| `hopen.icon` | `icon` |
 
 A setting for one folder uses the name of the folder. A setting for the parent workspace uses the name of the session. A VS Code workspace file also works with a Python 3 that is older than 3.11.
 

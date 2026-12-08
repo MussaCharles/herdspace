@@ -167,7 +167,10 @@ def pick_list(home):
     found = sessions.found_lists(home)
     if not found:
         raise core.Fail("No project lists. Create ~/my-projects/herdspace.toml, or run hopen . in a folder.")
-    menu = "\n".join("%s\t%-22s %s" % (name, name, core.short_path(path, home)) for name, path in found)
+    show = icons.enabled(home)
+    menu = "\n".join("%s\t%s%-22s %s" % (
+        name, icons.workspace_icon(icons.workspace_kind(path))[0] + " " if show else "", name, core.short_path(path, home))
+        for name, path in found)
     try:
         name = ui.choose("Open which list", menu)
     except ui.NoItem as error:

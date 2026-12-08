@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from . import core, lists, prefix, templates, trust
+from . import core, icons, lists, prefix, templates, trust
 
 RS, US = "\x1e", "\x1f"
 
@@ -72,8 +72,15 @@ class Run:
         raise core.Fail(f"The session {self.session} did not start.")
 
     def workspaces(self):
-        """(label, workspace id) for each workspace."""
-        return [(w["label"], w["workspace_id"]) for w in self.result("workspace", "list").get("workspaces", [])]
+        """(name, workspace id) for each workspace. The name has no icon in
+        front, so that a workspace that hopen made with an icon matches its
+        project name."""
+        return [(icons.strip_label(w["label"]), w["workspace_id"])
+                for w in self.result("workspace", "list").get("workspaces", [])]
+
+    def origin(self):
+        """How the workspaces of this run open, for their icon: list, workspace, or folder."""
+        return "folder" if self.folder else icons.workspace_kind(self.list_file)
 
     def panes_of(self, workspace):
         """(label, pane id) for each pane of WORKSPACE."""
@@ -236,11 +243,17 @@ class Run:
         existing = [label for label, _ in self.workspaces()]
         added = 0
         current = current_folder = current_id = file_env = ""
+        own_icon = None
+        origin = self.origin()
         env_args = []
         for line in items:
             fields = line.split(RS, 5)
             fields += [""] * (6 - len(fields))
             kind, label, folder, template, extra, envs = fields
+            if kind == "I":
+                # The icon that a project sets, for the R or P line that comes next: a glyph, "none", or "-".
+                own_icon = {"-": None, "none": ""}.get(extra, extra)
+                continue
             if extra == "-" or not trusted:
                 extra = ""
             if envs == "-" or not trusted:
@@ -279,6 +292,7 @@ class Run:
                 env_args += [arg for item in file_env.split(US) if item and item.split("=", 1)[0] not in own
                              for arg in ("--env", item)]
             file_env = ""
+            icon, own_icon = own_icon, None
             if label in existing:
                 continue
             if not os.path.isdir(folder):
@@ -287,7 +301,8 @@ class Run:
             if not self.template_exists(template):
                 core.warn(f"{label}: no template named {template}. It opens with one pane.")
                 template = "plain"
-            result = self.result("workspace", "create", "--cwd", folder, "--label", label, "--no-focus", *env_args)
+            shown = icons.label_with_icon(self.home, origin, label, icon)
+            result = self.result("workspace", "create", "--cwd", folder, "--label", shown, "--no-focus", *env_args)
             root = result.get("root_pane", {}).get("pane_id", "")
             current_id = result.get("workspace", {}).get("workspace_id", "")
             # The on-open command runs first. The shell then starts the template program.
@@ -353,14 +368,17 @@ def show_lists(run):
     found = found_lists(run.home)
     if not found:
         no_lists_error()
-    print("%-22s %-9s %-11s %s" % ("SESSION", "STATE", "WORKSPACES", "LIST"))
+    show = icons.enabled(run.home)
+    lead = "  " if show else ""
+    print("%s%-22s %-9s %-11s %s" % (lead, "SESSION", "STATE", "WORKSPACES", "LIST"))
     for name, path in found:
         run.session, run.list_file = name, path
         if run.session_answers():
             state, count = "running", str(len(run.workspaces()))
         else:
             state, count = "stopped", "-"
-        print("%-22s %-9s %-11s %s" % (name, state, count, core.short_path(path, run.home)))
+        glyph = icons.workspace_icon(icons.workspace_kind(path))[0] + " " if show else ""
+        print("%s%-22s %-9s %-11s %s" % (glyph, name, state, count, core.short_path(path, run.home)))
 
 
 def apply_here(run, name):
