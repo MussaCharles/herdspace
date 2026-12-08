@@ -19,7 +19,6 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
   <tr>
     <td align="center" width="33%"><a href="docs/media/reader.png"><img src="docs/media/reader.png" alt="The Markdown reader: the images of a README in a grid"></a><br><sub>The Markdown reader: the images of a README in a grid</sub></td>
     <td align="center" width="33%"><a href="docs/media/reader-contents.png"><img src="docs/media/reader-contents.png" alt="The Markdown reader: the contents on the left"></a><br><sub>The Markdown reader: the contents on the left</sub></td>
-    <td align="center" width="33%"><a href="docs/media/neovim.png"><img src="docs/media/neovim.png" alt="Neovim with a file tree and a preview"></a><br><sub>Neovim with a file tree and a preview</sub></td>
   </tr>
   <tr>
     <td align="center" width="33%"><a href="docs/media/lazygit.png"><img src="docs/media/lazygit.png" alt="lazygit with delta: what an agent changed"></a><br><sub>lazygit with delta: what an agent changed</sub></td>
