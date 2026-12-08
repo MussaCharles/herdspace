@@ -24,16 +24,28 @@ chmod 755 "$tmp/bin/eza" "$tmp/bin/ls"
 # run_zsh BEFORE COMMANDS: in a terminal, run BEFORE, source the extras, and
 # run COMMANDS.
 run_zsh() {
+  echo "case: run zsh with [${1:0:60}]" >&2
   python3 - "$tmp" "$ROOT/config/shell/extras.zsh" "$1" "$2" <<'PY'
-import os, pty, sys
+import os, pty, select, signal, sys, time
 tmp, extras, before, commands = sys.argv[1:5]
 script = before + "\nsource " + repr(extras) + "\n" + commands + "\n"
 env = {"HOME": tmp + "/home", "PATH": tmp + "/bin:/usr/bin:/bin", "TERM": "xterm", "HERDSPACE_UPDATE_CHECK": "0"}
 pid, fd = pty.fork()
 if pid == 0:
     os.execve("/bin/sh", ["sh", "-c", 'exec zsh -f -c "$0"', script], env)
+# Read until zsh closes the terminal, but never longer than 30 seconds (PTY_LIMIT changes it): a read
+# with no limit once hung a CI job for 12 minutes (issue 516).
 out = b""
+limit = float(os.environ.get("PTY_LIMIT", "30"))
+deadline = time.time() + limit
 while True:
+    left = deadline - time.time()
+    if left <= 0:
+        os.kill(pid, signal.SIGKILL)
+        out += f"\nTIMEOUT: zsh did not end within {limit:g} seconds\n".encode()
+        break
+    if not select.select([fd], [], [], left)[0]:
+        continue
     try:
         data = os.read(fd, 4096)
     except OSError:

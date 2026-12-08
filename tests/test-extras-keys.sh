@@ -41,8 +41,9 @@ chmod 755 "$tmp/bin/hopen"
 # run_zsh BEFORE: run zsh in a terminal, run BEFORE, source the extras, and
 # print the three keys, the skipped list, and whether fif exists.
 run_zsh() {
+  echo "case: run zsh with [${1:0:60}]" >&2
   python3 - "$tmp" "$ROOT/config/shell/extras.zsh" "$1" <<'PY'
-import os, pty, sys
+import os, pty, select, signal, sys, time
 tmp, extras, before = sys.argv[1:4]
 script = before + "\n" + f"""
 source {extras!r}
@@ -56,8 +57,19 @@ env = {"HOME": tmp + "/home", "PATH": tmp + "/bin:/usr/bin:/bin", "TERM": "xterm
 pid, fd = pty.fork()
 if pid == 0:
     os.execve("/bin/sh", ["sh", "-c", 'exec zsh -f -c "$0"', script], env)
+# Read until zsh closes the terminal, but never longer than 30 seconds (PTY_LIMIT changes it): a read
+# with no limit once hung a CI job for 12 minutes (issue 516).
 out = b""
+limit = float(os.environ.get("PTY_LIMIT", "30"))
+deadline = time.time() + limit
 while True:
+    left = deadline - time.time()
+    if left <= 0:
+        os.kill(pid, signal.SIGKILL)
+        out += f"\nTIMEOUT: zsh did not end within {limit:g} seconds\n".encode()
+        break
+    if not select.select([fd], [], [], left)[0]:
+        continue
     try:
         data = os.read(fd, 4096)
     except OSError:
@@ -85,6 +97,13 @@ contains "$out" 'KEY_R="^R" my-widget' "own Ctrl+R stays"
 contains "$out" 'KEY_T="^T" fzf-file-widget' "free Ctrl+T gets the fzf widget"
 contains "$out" "fzf key ^[c" "the skipped list names Alt+C"
 contains "$out" "FIF=1" "the rest of the file loads with own keys"
+
+# A zsh that never ends must not hang the test: the helper stops it at its limit.
+start="$(date +%s)"
+out="$(PTY_LIMIT=2 run_zsh 'sleep 30')"
+elapsed=$(($(date +%s) - start))
+contains "$out" "TIMEOUT: zsh did not end within 2 seconds" "a zsh that does not end is stopped at the limit"
+[ "$elapsed" -lt 20 ] && pass "the stop comes at the limit" || fail "the stop comes at the limit: ${elapsed}s"
 
 echo "RESULT failures=${failures}"
 [ "$failures" -eq 0 ]
