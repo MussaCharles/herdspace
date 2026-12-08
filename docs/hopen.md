@@ -279,6 +279,14 @@ Herdr has open issues about two windows on one session. Until they are fixed, ke
 - A second window can stall on the tab of a running Claude Code: [herdr#5749](https://github.com/herdrdev/herdr/issues/5749).
 - After a reconnect, a window can come back on the workspace of the other window: [herdr#5508](https://github.com/herdrdev/herdr/issues/5508).
 
+#### One popup for the whole session
+
+Herdr keeps one popup for a whole session. The popup shows in every window of the session, and it takes the keys of every window. While a popup is open in one window, the popup keys of the other windows cannot open a second popup: the palette (`Cmd+Shift+P`), quick open (`Cmd+P`), and lazygit (`Cmd+Shift+G`) show "Action rejected: popup already open". Close the popup first, in either window (Esc, `q`, or `Ctrl+C`, depending on the program in it), and then press the key again.
+
+herdspace cannot ask "close the other popup and open here" for you. The popup keys use `type = "popup"`, and Herdr refuses them before it starts a command. A key with `type = "shell"` could ask, but Herdr 0.9.5 does not run it while a popup is open: the keys of every window go to the popup, or are dropped, and no key of the configuration runs. Herdr has no call that tells whether a popup is open, and its only popup call, `popup.close`, takes no popup name. The preview release of 2026-12-05 documents no change. The fix is a popup for each window in Herdr itself.
+
+To keep two windows apart, give each window its own session. See [One session for each window](sessions.md#one-session-for-each-window).
+
 A workspace takes its name from the folder of its first pane, so an agent that you start in another folder shows that first name in the sidebar ([herdr#5628](https://github.com/herdrdev/herdr/issues/5628)). To see each agent under its own folder, choose "Projects: Open this folder as its own workspace".
 
 ### Docker

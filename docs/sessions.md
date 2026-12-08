@@ -66,6 +66,29 @@ In the Detached state, your programs keep running. In the Stopped state, your pr
 
 After a reboot, the login service starts the default session. Run `herdr` to attach. Named sessions stay stopped until you run `hopen`.
 
+## One session for each window
+
+A session has one popup and one focus for all of its windows. If two windows attach to one session, a popup in one window blocks the popup keys in the other, and a new tab or workspace in one window moves the other (see [One popup for the whole session](hopen.md#one-popup-for-the-whole-session)). If the two windows must work on their own, give each window its own session.
+
+Split the projects into two lists, for example one list for each group of projects:
+
+```text
+~/frontend/herdspace.toml
+~/backend/herdspace.toml
+```
+
+Each list has its own `[[project]]` entries, and the session takes the name of the folder. Then run one command in each window:
+
+```bash
+hopen frontend
+```
+
+```bash
+hopen backend
+```
+
+Each session is its own Herdr server, with its own popup, workspaces, and focus. To see every list and its state, run `hopen --list`. To open every list and attach to one, run `hopen --all frontend`. The cost is memory: each session runs its own server and its own shells.
+
 ## Stop and delete
 
 Do not stop a session to leave it. A stop ends every program in that session. Use `alt+space`, `q` to leave.
