@@ -63,7 +63,6 @@ if [ "$theme" = live ]; then
   WAIT=2 key alt+space
   WAIT=3 key v
   WAIT=4 type_text "herdspace theme $to"
-  WAIT=4 key alt+Left
   shot "themes-live-$to"
 else
   WAIT=4 type_text "herdspace theme $theme"
