@@ -173,19 +173,32 @@ contains "$out" "'fancy' is not a key mode" 'keys with a wrong word says so'
 printf 'role=server\n' >"$HOME/.local/share/herdspace/last-setup"
 contains "$(hs keys normal)" 'on a client machine' 'keys on a server says that it is for a client'
 
-# editor: show the mode, and change it in ~/.config/herdspace/editor.
-rm -f "$HOME/.config/herdspace/editor"
-contains "$(hs --help)" 'herdspace editor [reader|normal]' 'help lists editor'
-contains "$(hs editor)" 'The editor: reader' 'editor shows the reader mode by default'
-contains "$(hs editor reader)" 'Nothing to change' 'editor reader in the reader mode changes nothing'
-contains "$(hs editor normal)" 'The editor: normal' 'editor normal changes the mode'
+# editor: show the editor and where it comes from, save a choice for herdspace
+# only, and forget it. The order is HOPEN_EDITOR, the saved editor, VISUAL, EDITOR, nano, vi.
+rm -f "$HOME/.config/herdspace/editor-command"
+printf '#!/bin/sh\n' >"$tmp/bin/myeditor"
+chmod 755 "$tmp/bin/myeditor"
+contains "$(hs --help)" 'herdspace editor [COMMAND|default]' 'help lists editor'
+contains "$(env -u HOPEN_EDITOR -u VISUAL EDITOR=vim "$ROOT/bin/herdspace" editor 2>&1)" 'The editor of herdspace: vim (from EDITOR).' 'editor shows $EDITOR'
+contains "$(env -u HOPEN_EDITOR VISUAL=nano EDITOR=vim "$ROOT/bin/herdspace" editor 2>&1)" 'nano (from VISUAL)' 'editor prefers $VISUAL to $EDITOR'
+contains "$(env -u HOPEN_EDITOR -u VISUAL -u EDITOR "$ROOT/bin/herdspace" editor 2>&1)" '(from default)' 'with nothing set, editor shows the default'
+contains "$(hs editor myeditor)" 'The editor of herdspace: myeditor.' 'editor COMMAND saves the choice'
+[ "$(cat "$HOME/.config/herdspace/editor-command" 2>/dev/null)" = myeditor ] && pass 'editor COMMAND writes the file' || fail 'editor COMMAND writes the file'
+contains "$(env -u HOPEN_EDITOR VISUAL=nano EDITOR=vim "$ROOT/bin/herdspace" editor 2>&1)" 'myeditor (from herdspace editor)' 'the saved editor wins over VISUAL and EDITOR'
+contains "$(HOPEN_EDITOR=nano "$ROOT/bin/herdspace" editor 2>&1)" 'nano (from HOPEN_EDITOR)' 'HOPEN_EDITOR wins over the saved editor'
+contains "$(hs editor default)" 'again' 'editor default forgets the choice'
+[ ! -e "$HOME/.config/herdspace/editor-command" ] && pass 'editor default removes the file' || fail 'editor default removes the file'
+out="$(hs editor fancy-no-such-editor 2>&1)"; rc=$?
+contains "$out" "'fancy-no-such-editor' is not a command on this machine" 'editor with an unknown command says so'
+[ "$rc" -eq 2 ] && pass 'editor with an unknown command exits 2' || fail "editor with an unknown command exits 2: ${rc}"
+[ ! -e "$HOME/.config/herdspace/editor-command" ] && pass 'editor with an unknown command saves nothing' || fail 'editor with an unknown command saves nothing'
+# The Neovim modes of older releases work only while the herdspace Neovim is installed.
+out="$(hs editor normal 2>&1)"; rc=$?
+[ "$rc" -eq 2 ] && pass 'editor normal with no herdspace Neovim exits 2' || fail "editor normal with no herdspace Neovim exits 2: ${rc}"
+mkdir -p "$HOME/.config/herdspace-nvim"
+contains "$(hs editor normal)" 'The Neovim mode: normal' 'editor normal changes the mode of the herdspace Neovim'
 [ "$(cat "$HOME/.config/herdspace/editor" 2>/dev/null)" = normal ] && pass 'editor normal saves the choice' || fail 'editor normal saves the choice'
-contains "$(hs editor)" 'The editor: normal' 'editor shows the normal mode'
-hs editor reader >/dev/null
-[ "$(cat "$HOME/.config/herdspace/editor" 2>/dev/null)" = reader ] && pass 'editor reader saves the choice' || fail 'editor reader saves the choice'
-out="$(hs editor fancy 2>&1)"; rc=$?
-contains "$out" "'fancy' is not an editor mode" 'editor with a wrong word says so'
-[ "$rc" -eq 2 ] && pass 'editor with a wrong word exits 2' || fail "editor with a wrong word exits 2: ${rc}"
+rm -rf "$HOME/.config/herdspace-nvim" "$HOME/.config/herdspace/editor"
 
 # prefix: show the key, check a new one with herdr, write it in the Herdr
 # configuration and the manifest, save the choice, and reload each session.

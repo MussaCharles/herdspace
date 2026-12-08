@@ -177,7 +177,6 @@ release_tool_line() {
 release_tool_binary() {
   case "$1" in
     git-delta) echo delta ;;
-    neovim) echo nvim ;;
     ghostty-*) echo ghostty ;;
     *) echo "$1" ;;
   esac
@@ -227,15 +226,6 @@ install_release_tool() {
     ghostty-*)
       chmod 644 "$file"
       run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq --no-install-recommends "$file" >/dev/null
-      ;;
-    neovim)
-      # The new tree goes next to the old one first, so a stop leaves a whole Neovim.
-      rm -rf "${HOME}/.local/opt/neovim.hs-new"
-      mkdir -p "${HOME}/.local/opt/neovim.hs-new"
-      tar -xzf "$file" -C "${HOME}/.local/opt/neovim.hs-new" --strip-components=1
-      rm -rf "${HOME}/.local/opt/neovim"
-      mv "${HOME}/.local/opt/neovim.hs-new" "${HOME}/.local/opt/neovim"
-      ln -sfn "${HOME}/.local/opt/neovim/bin/nvim" "${HOME}/.local/bin/nvim"
       ;;
     *)
       local binary="$name"

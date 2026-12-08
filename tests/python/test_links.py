@@ -128,12 +128,12 @@ class FollowTest(unittest.TestCase):
             self.click("web")
         self.assertEqual(popen.call_args.args[0], ["open", "https://example.com/"])
 
-    def test_another_file_opens_in_the_editor_in_herdr(self):
+    def test_another_file_opens_in_the_viewer_in_herdr(self):
         with mock.patch.dict(os.environ, {"HERDR_PANE_ID": "w1:p1"}), \
                 mock.patch("hopen.panes.open_target") as open_target:
             self.click("code")
         self.assertEqual(open_target.call_args.args[1], os.path.join(self.tmp, "run.sh"))
-        self.assertFalse(open_target.call_args.kwargs["read"])
+        self.assertTrue(open_target.call_args.kwargs.get("read", True))
 
     def test_o_labels_the_links_and_a_label_opens_one(self):
         k = self.line_of("the setup")

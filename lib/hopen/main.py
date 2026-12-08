@@ -33,6 +33,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --read FILE [--line N] [--search TEXT] [--no-images]
        hopen --view FILE[:LINE] [--line N] [--search TEXT] [--preview]
        hopen --view FOLDER
+       hopen --edit [FILE[:LINE]] [--line N]
        hopen --tree | --tree-here [FOLDER]
        hopen --open [FOLDER]
        hopen --icons [on|off|auto]
@@ -119,6 +120,10 @@ def parse(argv, version):
             if not args:
                 usage_error()
             o.action, o.read = "read", args.pop(0)
+        elif arg == "--edit":
+            o.action = "edit"
+            if args and not args[0].startswith("-"):
+                o.view = args.pop(0)
         elif arg == "--view":
             if not args:
                 usage_error()
@@ -258,6 +263,22 @@ def complete(o, home):
     return 0
 
 
+def edit(o, home):
+    """hopen --edit [FILE[:LINE]]: open the file in your editor ($VISUAL, then
+    $EDITOR, then nano or vi). With no file, choose one of the folder first."""
+    from . import editor
+    if not o.view:
+        return quickopen.find_file(here(), o.search_in, edit=True) or 0
+    path, line = o.view, o.read_line
+    match = re.fullmatch(r"(.+):([0-9]+)", path)
+    if match and not os.path.exists(path):
+        path, line = match.group(1), line or match.group(2)
+    if not os.path.exists(path):
+        raise core.Fail(f"No file {path}.")
+    editor.edit_file(path, line)
+    return 0
+
+
 def here():
     return os.environ.get("HERDR_ACTIVE_PANE_CWD") or os.environ.get("PWD") or os.getcwd()
 
@@ -299,6 +320,8 @@ def main(version, self_path, argv):
         return reader.read(o.read, home, o.images, o.read_line, o.read_search)
     if action == "view":
         return viewer.view(o.view, home, int(o.read_line or 0), o.read_search, o.preview)
+    if action == "edit":
+        return edit(o, home)
     if action == "palette":
         return palette.palette(self_path, home, o.print_only)
     if action == "find":

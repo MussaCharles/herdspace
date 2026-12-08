@@ -9,6 +9,7 @@ set -uo pipefail
 . "$(dirname "$0")/sandbox-guard.sh"
 cd "$(dirname "$0")/.." || exit 1
 failures=0
+REPO_DIR="$(pwd)"
 pass() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 TAG="$1"
@@ -22,6 +23,18 @@ export PATH="${HOME}/.local/bin:${PATH}"
 differs() {
   ./bootstrap.sh server --check "$@" 2>&1 | sed -n 's/^ *\[diff\] \(.*\) differs from this repository$/\1/p'
 }
+
+# What a person can have on the machine: a Neovim that the system or the person
+# installed (a stub script here, found after the herdspace one is gone), and an
+# own configuration. The update must keep both.
+mkdir -p "${HOME}/.config/nvim"
+echo 'vim.o.number = true' >"${HOME}/.config/nvim/init.lua"
+printf '#!/bin/sh\necho NVIM-OF-THE-PERSON\n' | sudo tee /usr/local/bin/nvim >/dev/null
+sudo chmod 755 /usr/local/bin/nvim
+# The editor stub is named nano, so that herdspace gives it +LINE.
+mkdir -p /tmp/stubbin
+printf '#!/bin/sh\necho "OPENED $*"\n' >/tmp/stubbin/nano
+chmod 755 /tmp/stubbin/nano
 
 echo "== install ${TAG}"
 # A fresh test image has no curl. A person downloads the setup with it.
@@ -47,30 +60,59 @@ printf '# A line of the person.\n' >>"$EDIT"
 out="$(differs "$@")"
 [ "$out" = "$EDIT" ] && pass "${TAG} with no manifest: an update asks about the changed file only" || fail "${TAG} with no manifest: an update asks about the changed file only: ${out}"
 
-# A release before 0.8.0 kept its Neovim files in ~/.config/nvim.
-old_nvim=0
-[ -d "${HOME}/.config/nvim" ] && old_nvim=1
+# The old setup installed its own Neovim. The person changes one of its files.
+[ -x "${HOME}/.local/opt/neovim/bin/nvim" ] && pass "${TAG} installed its own Neovim" || fail "${TAG} installed its own Neovim"
+OPTIONS="${HOME}/.config/herdspace-nvim/lua/config/options.lua"
+[ -f "$OPTIONS" ] && echo '-- A line of the person.' >>"$OPTIONS"
+
+echo "== update to this folder with --keep-neovim, with no terminal"
+./bootstrap.sh server "$@" --keep-neovim </dev/null >/tmp/upgrade-keep.log 2>&1 || { tail -n 20 /tmp/upgrade-keep.log; fail "the update with --keep-neovim runs"; }
+[ -x "${HOME}/.local/opt/neovim/bin/nvim" ] && "${HOME}/.local/bin/nvim" --version >/dev/null 2>&1 && pass "--keep-neovim keeps the old Neovim, and it works" || fail "--keep-neovim keeps the old Neovim, and it works"
+[ -d "${HOME}/.local/share/herdspace-nvim" ] && pass "--keep-neovim keeps the plugins" || fail "--keep-neovim keeps the plugins"
+grep -q 'herdspace remove neovim' /tmp/upgrade-keep.log && pass "--keep-neovim says how to remove Neovim later" || fail "--keep-neovim says how to remove Neovim later"
+./bootstrap.sh server "$@" --keep-neovim </dev/null >/tmp/upgrade-keep2.log 2>&1 || fail "a second update with --keep-neovim runs"
+grep -q 'stays, because you asked' /tmp/upgrade-keep2.log && fail "the note about Neovim comes once" || pass "the note about Neovim comes once"
+
 echo "== update to this folder, with no terminal"
 ./bootstrap.sh server "$@" </dev/null >/tmp/upgrade-new.log 2>&1 || { tail -n 20 /tmp/upgrade-new.log; fail "the update runs"; }
 grep -q 'A line of the person' "$EDIT" && pass "the update keeps the changed file" || fail "the update keeps the changed file"
-# The Neovim files of the older release move to their own folder.
-[ ! -e "${HOME}/.config/nvim" ] && pass "the old ~/.config/nvim moves away" || fail "the old ~/.config/nvim moves away"
-if [ "$old_nvim" -eq 1 ]; then
-  ls -d "${HOME}"/.config/nvim.bak-* >/dev/null 2>&1 && pass "the old ~/.config/nvim is in a backup folder" || fail "the old ~/.config/nvim is in a backup folder"
+# herdspace installed that Neovim, so the update removes it, with its configuration and data.
+grep -q 'no longer needs Neovim' /tmp/upgrade-new.log && pass "the update says that herdspace no longer needs Neovim" || fail "the update says that herdspace no longer needs Neovim"
+for gone in "${HOME}/.local/opt/neovim" "${HOME}/.local/bin/nvim" "${HOME}/.local/share/herdspace-nvim" "${HOME}/.local/state/herdspace-nvim" \
+  "${HOME}/.cache/herdspace-nvim" "${HOME}/.local/share/herdspace/installed/neovim" "${HOME}/.local/share/herdspace/done/herdspace-nvim-plugins"; do
+  [ ! -e "$gone" ] && [ ! -L "$gone" ] && pass "the update removes ${gone#"$HOME"/}" || fail "the update removes ${gone#"$HOME"/}"
+done
+left="$(find "${HOME}/.config/herdspace-nvim" -type f ! -name '*.bak-*' 2>/dev/null)"
+if [ -z "$left" ]; then pass "no file of the herdspace Neovim configuration is left"; else
+  fail "no file of the herdspace Neovim configuration is left: ${left}"
+  echo "manifest lines: $(grep -c . "$MANIFEST") ($(grep -c nvim "$MANIFEST") of nvim)"; grep -i -n 'neovim\|nvim' /tmp/upgrade-new.log | head -30
 fi
-cmp -s config/nvim/init.lua "${HOME}/.config/herdspace-nvim/init.lua" && pass "the Neovim files are in ~/.config/herdspace-nvim" || fail "the Neovim files are in ~/.config/herdspace-nvim"
+grep -q 'herdspace-nvim' "$MANIFEST" && fail "the manifest forgets the Neovim files" || pass "the manifest forgets the Neovim files"
+# The file that the person changed has a backup, and the summary names it.
+ls "${OPTIONS}".bak-* >/dev/null 2>&1 && grep -q 'options.lua.bak-' /tmp/upgrade-new.log && pass "the changed configuration file has a backup, and the summary names it" || fail "the changed configuration file has a backup, and the summary names it"
+# What is not of herdspace stays.
+[ "$(command -v nvim)" = /usr/local/bin/nvim ] && [ "$(nvim)" = NVIM-OF-THE-PERSON ] && pass "the Neovim of the person stays and works" || fail "the Neovim of the person stays and works: $(command -v nvim)"
+grep -q 'vim.o.number' "${HOME}/.config/nvim/init.lua" && pass "the own Neovim configuration stays" || fail "the own Neovim configuration stays"
+# The read paths open the viewer, and the edit key opens the editor of the person.
+view_out="$(TERM=xterm-256color python3 tests/pty_run.py 8 'q' "${HOME}/.local/bin/hopen" --view README.md 2>&1)"
+case "$view_out" in *'q: quit'*) pass "hopen --view opens the viewer" ;; *) fail "hopen --view opens the viewer: ${view_out:0:300}" ;; esac
+mkdir -p "${HOME}/up-find" && printf 'x\n' >"${HOME}/up-find/a.txt"
+find_out="$(cd "${HOME}/up-find" && TERM=xterm-256color python3 "${REPO_DIR}/tests/pty_run.py" 8 '\r' "${HOME}/.local/bin/hopen" --find 2>&1)"
+case "$find_out" in *'q: quit'*) pass "hopen --find opens the viewer" ;; *) fail "hopen --find opens the viewer: ${find_out:0:300}" ;; esac
+edit_out="$(HOPEN_EDITOR=/tmp/stubbin/nano "${HOME}/.local/bin/hopen" --edit README.md:3 2>&1)"
+[ "$edit_out" = "OPENED +3 README.md" ] && pass "hopen --edit opens the editor at the line" || fail "hopen --edit opens the editor at the line: ${edit_out}"
+edit_out="$(env -u HOPEN_EDITOR VISUAL=/tmp/stubbin/nano EDITOR=false "${HOME}/.local/bin/hopen" --edit README.md 2>&1)"
+[ "$edit_out" = "OPENED README.md" ] && pass "hopen --edit uses VISUAL before EDITOR" || fail "hopen --edit uses VISUAL before EDITOR: ${edit_out}"
 # hopen is Python now. The update removes the bash modules of an older hopen.
 [ -z "$(find "${HOME}/.local/lib/hopen" -name '*.sh' 2>/dev/null)" ] && pass "the update removes the bash modules of an older hopen" || fail "the update removes the bash modules of an older hopen: $(find "${HOME}/.local/lib/hopen" -name '*.sh' | head -3)"
 "${HOME}/.local/bin/hopen" --templates 2>&1 | grep -q '^plain' && pass "the updated hopen runs" || fail "the updated hopen runs"
-if [ "$old_nvim" -eq 1 ]; then
-  grep -q 'herdspace-nvim' /tmp/upgrade-new.log && pass "the update says where the Neovim files are" || fail "the update says where the Neovim files are"
-fi
 
 out="$(differs "$@")"
 [ "$out" = "$EDIT" ] && pass "after the update, only the changed file differs" || fail "after the update, only the changed file differs: ${out}"
 before="$(find "$HOME" -name '*.bak-*' -not -path '*/.cache/*' | wc -l)"
 ./bootstrap.sh server "$@" </dev/null >/tmp/upgrade-again.log 2>&1 || fail "a second update runs"
 after="$(find "$HOME" -name '*.bak-*' -not -path '*/.cache/*' | wc -l)"
+grep -q 'no longer needs Neovim' /tmp/upgrade-again.log && fail "a second update removes nothing more" || pass "a second update removes nothing more"
 [ "$before" -eq "$after" ] && pass "a second update changes no file" || fail "a second update changes no file: ${before} ${after} backups"
 
 # The prefix: an older install gets alt+space with no question. A prefix, a

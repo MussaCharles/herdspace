@@ -23,11 +23,11 @@ keybind = super+p=unbind
 keybind = super+shift+p=unbind
 # The replacement keys. Cmd+Option+W closes a tab already. Cmd+E and
 # Cmd+Shift+G keep their Ghostty action, which works only with a selection or
-# an open search, and reach Herdr and Neovim otherwise.
+# an open search, and reach Herdr and the editors otherwise.
 keybind = super+alt+t=new_tab
 keybind = super+alt+k=clear_screen
 keybind = super+alt+shift+p=toggle_command_palette
-# Option sends Alt, for the Alt keys of Herdr and Neovim.
+# Option sends Alt, for the Alt keys of Herdr and the editors.
 macos-option-as-alt = true
 # herdspace keys: end
 

@@ -7,7 +7,7 @@ Scope: each guide of herdspace, in groups. herdspace helps you stay in the loop 
 - [Setup guide](setup.md): set up a server and a client, every option, and what the setup installs.
 - [Update herdspace](setup.md#update-herdspace): `herdspace update`, `herdspace --version`, and the notice of a new release.
 - [Uninstall herdspace](setup.md#uninstall-herdspace): `herdspace uninstall --check` and `herdspace uninstall`.
-- Your own files: [your ~/.zshrc](setup.md#your-zshrc), [your Ghostty file](keyboard-shortcuts.md#your-ghostty-file), [your Neovim files](setup.md#your-neovim-files), and [exports from your bash files](setup.md#exports-from-your-bash-files).
+- Your own files: [your ~/.zshrc](setup.md#your-zshrc), [your Ghostty file](keyboard-shortcuts.md#your-ghostty-file), [the Neovim of an older herdspace](setup.md#remove-the-neovim-of-an-older-herdspace), and [exports from your bash files](setup.md#exports-from-your-bash-files).
 - [Connect to the server with SSH](ssh.md): what `my-server` means, and how to set up the SSH name and key.
 - [Windows with WSL](windows-wsl.md): use a Windows machine as a client.
 - [Ask an agent to do the setup](agent-setup.md): what to say to a coding agent.
@@ -17,7 +17,7 @@ Scope: each guide of herdspace, in groups. herdspace helps you stay in the loop 
 
 - [Move around](navigation.md): workspaces, tabs, the focus between panes, the Goto picker and the keys of the lists, folder jumps, and the mouse.
 - [Panes and layout](layout.md): split, swap, resize, zoom, and close panes, templates, and scroll, search, and copy.
-- [Files and the editor](files.md): quick open, find and search, Neovim, and Markdown.
+- [Files and the editor](files.md): quick open, find and search, the editor that you choose, and Markdown.
 - [Git and worktrees](git.md): lazygit, and one worktree for each agent.
 - [Sessions](sessions.md): open all projects, start, leave, return, stop, and delete.
 - [Agents](agents.md): agents in panes.

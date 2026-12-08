@@ -2,19 +2,19 @@
 
 [Documentation index](README.md) · [Cheat sheet](cheat-sheet.md) · [Words](cheat-sheet.md#words)
 
-Scope: quick open, find and search in the files, Neovim, Markdown, and the code viewer.
+Scope: quick open, find and search in the files, the editor that you choose, Markdown, and the code viewer.
 
 ## Quick open, find, and search
 
 | Action | Mac | Linux |
 |--------|-----|-------|
 | Open a file, a folder, or a workspace, with the recent ones first (`hopen --open`). See [Open a file, a folder, or a workspace](hopen.md#open-a-file-a-folder-or-a-workspace). | `Cmd+O` | `alt+space`, `shift+o` |
-| Quick open a file of the project: in the Neovim of the tab, or else in the [code viewer](#view-a-file-of-code) | `Cmd+P` | `alt+space`, `f` |
+| Quick open a file of the project: in the [code viewer](#view-a-file-of-code), or in the [reader](#read-a-markdown-file) for Markdown. `Ctrl+E` opens your [editor](#edit-a-file). | `Cmd+P` | `alt+space`, `f` |
 | Quick open a folder: view it, or open a shell there (`hopen --quick-folder`). See [Quick open a folder](hopen.md#quick-open-a-folder). | `Cmd+Shift+O` | `Ctrl+Shift+O`, or `alt+space`, `shift+f` |
 | Find a file in the shell, and open it | `ff` | `ff` |
 | Search in the files, and open a result | `fif TEXT` | `fif TEXT` |
 
-In Herdr, a result of the search of the palette ("Files: Search in the files") opens like quick open, at its line, with the matches marked. See [Quick open](hopen.md#quick-open). `ff` and `fif` open a file of code in the editor.
+In Herdr, a result of the search of the palette ("Files: Search in the files") opens like quick open, at its line, with the matches marked. See [Quick open](hopen.md#quick-open). `ff` and `fif` open a file of code in the viewer, and a Markdown file in the reader.
 
 ![The search of the palette: each line that holds the text, with a preview](media/search.png)
 
@@ -27,51 +27,38 @@ Quick open and the search skip the files that `.gitignore` names, for example a 
 
 Only the chosen folders are read, so the search stays fast. The list of folders and the search always skip the folders of dependencies and caches: `.git`, `node_modules`, `.venv`, `venv`, `__pycache__`, `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, `.tox`, `.next`, `.gradle`, `Pods`, `DerivedData`, and `target`. A `.ignore` file in the project hides more folders, with the format of `.gitignore`. In the shell, `hopen --find --with-ignored FOLDER` and `hopen --grep TEXT --with-ignored FOLDER` do the same. Repeat `--with-ignored` for more folders.
 
-The file tree of Neovim also hides the ignored files. Press `H` in the tree to show them, and `H` again to hide them. In the file picker of Neovim, `Alt+I` shows the ignored files, and `Alt+H` the hidden files.
+## Edit a file
 
-## Neovim
-
-Run `nvim .` in a project. If you have your own `~/.config/nvim`, run `NVIM_APPNAME=herdspace-nvim nvim .` for the herdspace editor. See [Your Neovim files](setup.md#your-neovim-files). Neovim opens the file tree on the left, with the cursor in it. Move with `j` and `k`, or the arrow keys, to see each file on the right. Neovim is a viewer in this setup, because the agents write the code. Its colors are One Dark, on the background of Ghostty. Folder icons have colors by folder name, for example `src`, `tests`, and `docs`.
-
-The editor shows no warnings of linters and language servers, and no spell marks, because you read the files and do not fix them. Go to a definition and hover still work. To show the warnings, press `Space`, then `u`, then `d`. To show the spell marks, press `Space`, then `u`, then `s`. To keep the defaults of LazyVim in each new Neovim, run `herdspace editor normal` on the server. `herdspace editor reader` hides the warnings again, and `herdspace editor` shows the mode.
-
-In Herdr or over SSH, a copy in the editor, for example `yy` or `3yy`, goes to the clipboard of the computer in front of you. The editor sends the text as OSC 52, a terminal code for the clipboard, and Herdr passes it on to your terminal. `p` pastes the last copy of the editor. To paste text from another app, use `Cmd+V`.
-
-![Neovim with a file tree and a file preview](media/neovim.png)
+herdspace reads files with the [code viewer](#view-a-file-of-code) and the [Markdown reader](#read-a-markdown-file). They never change a file, because the agents write the code and you read it. To change a file, herdspace opens your own editor. herdspace installs no editor.
 
 | Action | Keys |
 |--------|------|
-| Preview a file | Click it, or move over it with `j` and `k`, or the arrow keys |
-| Keep a file open | Double-click it, or press `Enter` |
-| Find a file | `Ctrl+P` |
-| Search the project | `/` or `Ctrl+Shift+F` |
-| Search inside the file | `g`, then `/` |
-| Go to a definition | `Ctrl`-click or `Cmd`-click |
-| Go back | `Ctrl`-right-click |
-| Focus the file tree | `Cmd+E`, or `Ctrl+Shift+E` on Linux |
-| Switch the git branch | `Space`, `g`, `c` |
-| Show the keys after the leader | `Space` |
-| Save | `:w` |
-| Close the file. With no other file, close Neovim | `Ctrl+Q`. With unsaved changes, Neovim asks first. |
-| Quit | `:q`. With unsaved changes, Neovim asks first. |
-| Update the plugins | `:Lazy update` |
+| In the viewer, the folder list, or the reader: open the file in your editor, at the chosen line | `e` |
+| In quick open and in the search of the palette: open the file in your editor, in place of the viewer | `Ctrl+E` in place of `Enter` |
+| In the palette: choose a file of the folder, and edit it | "Files: Edit a file in your editor" |
+| In the shell: edit a file, at a line | `hopen --edit FILE:LINE`, or `hopen --edit` to choose a file first |
+| Choose the editor of herdspace | `herdspace editor COMMAND`, or the palette action "herdspace: Choose the editor that herdspace opens for editing" |
 
-In a Python project, Neovim uses the `.venv` or `venv` folder of the project, so that the language server finds its packages.
+herdspace picks the editor in this order. The first one that is set wins:
 
-### Markdown
+1. `HOPEN_EDITOR`, for herdspace only. The editor that `herdspace editor COMMAND` saves works the same way, and `HOPEN_EDITOR` wins over it.
+2. `$VISUAL`.
+3. `$EDITOR`.
+4. `nano`, or `vi` when the machine has no `nano`.
 
-Neovim renders a Markdown file in the editor: headings with an icon in place of `###`, tables, code blocks, and checkboxes. The line with the cursor shows the raw text, so that you can edit it. Neovim does not show images, because images made Neovim slow to open and to scroll a Markdown file.
+The choice of herdspace never changes `$EDITOR` of your shell. `herdspace editor` shows the editor in use and where it comes from. `herdspace editor default` goes back to `$VISUAL`, `$EDITOR`, and `nano`.
 
-| Action | Keys |
-|--------|------|
-| Show the raw text, or render again | `Space`, `u`, `m` |
-| Preview in a browser (on the machine that runs Neovim) | `Space`, `c`, `p` |
+herdspace gives the line to the editor in the form that the editor takes: `+LINE` for `nvim`, `vim`, `vi`, and `nano`, `FILE:LINE` for `hx` and `micro`, and `--goto FILE:LINE` for `code`. Another editor gets the file with no line.
+
+An older herdspace installed its own Neovim. The setup removes it at the update, and `herdspace remove neovim` does the same by hand. See [Remove the Neovim of an older herdspace](setup.md#remove-the-neovim-of-an-older-herdspace). Your own Neovim and your own `~/.config/nvim` stay.
+
+`HOPEN_CODE=editor` opens each file of code in your editor, not in the viewer. It still works, but the viewer is now the default for reading, and the variable will go in a later release.
 
 ### Read a Markdown file
 
 `hopen --read FILE` shows a Markdown file, rendered, in the terminal. It shows the images of the file, and a table of contents on the left when the terminal is wide. The text fills the width of the window. It is a viewer and never changes the file. When the file changes, for example while an agent writes it, the reader shows the new text. The palette action "Files: Read a Markdown file, rendered" asks where it opens: in the popup, in a new pane on the right, on the left, below, or above, or in a new tab. The place of the last time comes first.
 
-The reader is the default for Markdown files. Quick open, the search, `ff`, and `fif` open a Markdown file in the reader, not in Neovim. To open the file in the editor, press `e` in the reader, or `Ctrl+E` in place of Enter in quick open and in the search of the palette. To keep the editor for all Markdown files, set `export HOPEN_MARKDOWN=editor` in your shell.
+The reader is the default for Markdown files. Quick open, the search, `ff`, and `fif` open a Markdown file in the reader, not in an editor. To open the file in your editor, press `e` in the reader, or `Ctrl+E` in place of Enter in quick open and in the search of the palette. To keep the editor for all Markdown files, set `export HOPEN_MARKDOWN=editor` in your shell.
 
 The reader keeps the place where you stopped in each file, and opens the file there the next time. It also keeps the width of the contents and the `w` mode for all files. It keeps them in `~/.cache/herdspace/reader/settings.json`.
 
@@ -112,7 +99,7 @@ The reader keeps the image copies and the diagrams in `~/.cache/herdspace/reader
 
 The contents on the left show where you are: the current heading has a bar and the accent color, and the top line counts the headings. `h` or `Tab` moves the focus to them, and then `j` and `k` move through the headings. A search marks each result, and the bottom line counts them:
 
-![The reader: the contents on the left, and a search for neovim with each result marked](media/reader-search.png)
+![The reader: the contents on the left, and a search with each result marked](media/reader-search.png)
 
 When the output is a pipe or a file, `hopen --read FILE` prints the rendered text with no pager.
 
@@ -126,7 +113,9 @@ The marks on the left show the changes of the file: a green bar for added lines,
 
 The colors follow [`herdspace mode`](look.md#choose-the-light-or-dark-mode). The viewer knows Python, JavaScript and TypeScript, Go, Rust, Swift, C and C++, Objective-C, Java, Kotlin, C#, PHP, Ruby, Lua, shell scripts, JSON, YAML, TOML, INI files, HTML and XML, CSS, SQL, Dockerfiles, Makefiles, Markdown, and diffs. It finds the language from the name of the file, or from the first line of a script, for example `#!/usr/bin/env python3`. For another language, the viewer uses the colors of `bat` when `bat` is installed. The colors come from a small tokenizer, not from a full grammar, so some rare cases have the wrong color, for example the inside of an f-string.
 
-Quick open and the search of the palette open a file of code in the viewer when no Neovim runs in the focused pane or the tab: in the focused shell at its prompt, or else in a split on the right. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` open it on a side or in a new tab, and `Ctrl+E` opens Neovim. The palette action "Files: View a file of code, with its git changes" lists the files of the folder, and asks where the viewer opens: in the popup, in a new pane on a side, or in a new tab. To keep Neovim for all files of code, set `export HOPEN_CODE=editor` in your shell.
+Quick open and the search of the palette open a file of code in the viewer: in the focused shell at its prompt, or else in a split on the right. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` open it on a side or in a new tab, and `Ctrl+E` opens your [editor](#edit-a-file). The palette action "Files: View a file of code, with its git changes" lists the files of the folder, and asks where the viewer opens: in the popup, in a new pane on a side, or in a new tab. To keep Neovim for all files of code, set `export HOPEN_CODE=editor` in your shell.
+
+The copy keys put text on the clipboard with the terminal escape OSC 52, so that they work over SSH too (the terminal must allow it: Ghostty and iTerm2 do, and Herdr passes it on). On the computer that you sit at, not over SSH, the viewer also runs `pbcopy` (Mac), `wl-copy` (Wayland), `xclip`, or `xsel`, for a terminal that blocks OSC 52, and for text longer than 100,000 bytes, which the escape does not carry. Over SSH, only the escape runs, because a clipboard command would fill the clipboard of the server. The message on the status line says what was copied, and by which way. The text of the lines is as the viewer shows it: tabs are spaces, and a control character is a replacement character.
 
 The viewer keeps the place where you stopped in each file, and the choice of `c`, in `~/.cache/herdspace/viewer/settings.json`.
 
@@ -144,6 +133,10 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 | Go back, or forward again, after a jump | `Backspace` or `Alt+Left`, `Alt+Right`, or the back and forward buttons of a mouse |
 | Choose a line | Click it |
 | Keep this file in its own pane, when the tree opened the viewer (the tree opens its next file in a new pane) | `p` |
+| Copy the path of the file | `yp` (absolute) or `yP` (relative to the folder where the viewer runs) |
+| Copy `path:line` of the chosen line (with no chosen line, the fourth line of the screen, where a jump puts its line) | `yl` (absolute) or `yL` (relative) |
+| Copy the text of the chosen line | `yy` |
+| Select lines, and copy them | `v` starts at the chosen line, `j`, `k`, `Space`, `b`, `d`, `u`, `g`, `G`, or a click move the end, `y` copies the text, `l` or `L` copy `path:first-last`, and `Esc` or `v` stop |
 | Open the file in the editor, at the chosen line | `e` |
 | Load the file again | `r` |
 | Show the keys | `F1` or `g?` |
@@ -191,7 +184,7 @@ Each row has the color of its git status: green for an added file, yellow for a 
 
 Press `b` to show only the files that the branch changed, with their line counts, against the default branch: the branch that `origin/HEAD` names, or else `main`, `master`, `trunk`, or `develop`. The tree counts from the commit where the branch left the default branch, and it also shows the changes that you did not commit. Press `b` again to go back to the whole tree.
 
-`Enter` on a file shows it in the [code viewer](#view-a-file-of-code), in a pane next to the tree. It uses the same rules as [quick open](hopen.md#quick-open): a Neovim in the tab gets the file first, and a Markdown file opens in the reader. The first `Enter` opens a viewer, and each later `Enter` shows its file in that same pane, as the preview tab of VS Code does, so that panes do not pile up. The viewer keeps its place, and the new file shows at once. The focus moves to the viewer, as before. To keep a file open in its own pane, press `p` on it in the tree, or press `p` in the viewer when it shows the file: the next `Enter` then opens a new viewer. If you closed the viewer, the next `Enter` opens a new one. The viewer for a tab is the one that the tree started, found through a small file in `~/.local/state/hopen/previews/`; it works in the same tab and the same Herdr session only. `o` asks first where to open the file, with the menu of quick open. `d` shows the git diff of the file in a pane next to the tree: against the last commit, or against the default branch in branch mode, and the whole file for a file that git does not know. Press `Enter` in that pane to close it.
+`Enter` on a file shows it in the [code viewer](#view-a-file-of-code), in a pane next to the tree. It uses the same rules as [quick open](hopen.md#quick-open): a Markdown file opens in the reader. The first `Enter` opens a viewer, and each later `Enter` shows its file in that same pane, as the preview tab of VS Code does, so that panes do not pile up. The viewer keeps its place, and the new file shows at once. The focus moves to the viewer, as before. To keep a file open in its own pane, press `p` on it in the tree, or press `p` in the viewer when it shows the file: the next `Enter` then opens a new viewer. If you closed the viewer, the next `Enter` opens a new one. The viewer for a tab is the one that the tree started, found through a small file in `~/.local/state/hopen/previews/`; it works in the same tab and the same Herdr session only. `o` asks first where to open the file, with the menu of quick open. `d` shows the git diff of the file in a pane next to the tree: against the last commit, or against the default branch in branch mode, and the whole file for a file that git does not know. Press `Enter` in that pane to close it.
 
 The tree shows at once, also in a large repository, and it never waits for git. It reads only the folders that you open, with no walk of the whole repository. git runs in the background, and the colors, the letters, and the counts show when git is done. The first frame shows no color until then. After a change on the disk or in git, the tree reads again only the open folders that changed, and waits until a burst of changes has stopped, so that a burst makes one refresh. It sees a change of a file that shows on the screen. Press `r` to read everything again, for example for a change of a file that is out of sight.
 
@@ -204,6 +197,7 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 | Close a folder, or go to the folder above | `h`, or the left arrow key |
 | Open a file, or open or close a folder | `Enter`, or a click on the chosen row |
 | Open the file in a pane of its own, that later `Enter` keys do not reuse | `p` |
+| Copy the path of the row, or the path from the top of the tree | `yp`, `yP` |
 | Open the file in a pane that you choose | `o` |
 | Show the git diff of the file | `d` |
 | Show the files that the branch changed, or the whole tree | `b` |
@@ -216,7 +210,7 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 
 ### File icons
 
-The tree, the folder list of the viewer (`hopen --view FOLDER`), and the results of quick open and `hopen --find` show an icon before each file and folder, as Neovim file trees and VS Code do. A herdspace.toml gets a layers icon and a `.code-workspace` file gets the icon of VS Code (see [Workspace icons](hopen.md#workspace-icons)). A folder gets a closed or an open folder, and a few folders have their own icon: `.git`, `.github`, `.vscode`, `node_modules`, `src`, `lib`, `tests`, `docs`, and `bin`. A file gets its icon from its name first (`Dockerfile`, `Makefile`, `package.json`, `README.md`, `.gitignore`), and then from its extension. The icons are Nerd Font glyphs. Ghostty draws them with no patched font, because it ships the Nerd Font symbols. The colors come from the palette of the theme (see [the colors of the viewer](look.md#the-colors-of-the-viewer-the-tree-and-the-reader)), so they stay readable in a light theme.
+The tree, the folder list of the viewer (`hopen --view FOLDER`), and the results of quick open and `hopen --find` show an icon before each file and folder, as the file trees of editors do. A herdspace.toml gets a layers icon and a `.code-workspace` file gets the icon of VS Code (see [Workspace icons](hopen.md#workspace-icons)). A folder gets a closed or an open folder, and a few folders have their own icon: `.git`, `.github`, `.vscode`, `node_modules`, `src`, `lib`, `tests`, `docs`, and `bin`. A file gets its icon from its name first (`Dockerfile`, `Makefile`, `package.json`, `README.md`, `.gitignore`), and then from its extension. The icons are Nerd Font glyphs. Ghostty draws them with no patched font, because it ships the Nerd Font symbols. The colors come from the palette of the theme (see [the colors of the viewer](look.md#the-colors-of-the-viewer-the-tree-and-the-reader)), so they stay readable in a light theme.
 
 The setting has three values. `auto` is the default: the icons show in Ghostty and in a Herdr pane, and stay off in a terminal that is not known, for example over SSH from another terminal. `on` and `off` force the choice. Run `hopen --icons off` (or `on`, or `auto`) to save it, or choose "Layout: Show or hide the file icons" in the palette. `hopen --icons` with no value shows the choice. The variable `HOPEN_ICONS` wins over the saved choice. The choice is the file `~/.config/hopen/icons`. A tree or a viewer that is open keeps its choice until you start it again.
 

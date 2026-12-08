@@ -704,14 +704,14 @@ class Reader(pager.Pager):
             self.message = "Copied the link. Cmd+click it (Ctrl+click on Linux) to open it in your browser."
 
     def open_other(self, path):
-        """Open a file that is not Markdown in the editor, as quick open does:
-        in Herdr, the Neovim pane of the tab or a new split."""
+        """Open a file that is not Markdown as quick open does: in Herdr, a code
+        file opens in the viewer, in a new split."""
         if not (os.environ.get("HERDR_PANE_ID") or os.environ.get("HERDR_ACTIVE_PANE_ID")):
-            self.message = f"Not a Markdown file. Open it in the editor: {path}"
+            self.message = f"Not a Markdown file. View it with: hopen --view {path}"
             return
         try:
-            panes.open_target(panes.Place.active(), path, self.folder, "", self.home, read=False)
-            self.message = f"Opened in the editor: {os.path.basename(path)}"
+            panes.open_target(panes.Place.active(), path, self.folder, "", self.home)
+            self.message = f"Opened: {os.path.basename(path)}"
         except Exception:  # The reader must keep running.
             self.message = f"Could not open {path}"
 
@@ -748,7 +748,7 @@ class Reader(pager.Pager):
         self.keep_place()
         self.stop()
         sys.stdout.flush()
-        core.exec_program(["sh", "-c", f'{editor.editor_command(self.home)} -- "$1"', "sh", self.path])
+        core.exec_program(editor.edit_words(self.home, self.path))
 
     def idle_timeout(self):
         self.ahead = self.unsent() if self.show_images and not self.pending else []

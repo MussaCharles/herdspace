@@ -10,7 +10,7 @@ window-height = 34
 # herdspace appearance: end
 
 # herdspace keys: start. --keep-terminal-keys leaves this section out.
-# These keys reach Herdr and Neovim. Ghostty cannot limit a key to one
+# These keys reach Herdr and the editors. Ghostty cannot limit a key to one
 # program, so outside Herdr they do nothing. Use the replacement keys below there.
 keybind = ctrl+shift+t=unbind
 keybind = ctrl+shift+w=unbind

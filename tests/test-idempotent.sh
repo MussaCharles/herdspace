@@ -27,6 +27,7 @@ start="$(date +%s)"
 out="$(run_script "$@")"
 took=$(($(date +%s) - start))
 contains "$out" 'Everything is already set up' 'complete: says that it is done'
+case "$out" in *'Everything is already set up'*) ;; *) printf '%s\n' "$out" | tail -n 40 | sed 's/^/  | /' ;; esac
 lacks "$out" '[todo]' 'complete: nothing to do'
 # A complete machine takes 0 to 3 seconds on a Mac and in a container, also with
 # 0.7 CPU. The slowest run in CI took 24 seconds, on an arm64 runner that took

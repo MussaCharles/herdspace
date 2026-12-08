@@ -223,7 +223,7 @@ done
 chmod 755 "$tmp/slow/"*
 H="$tmp/seven"
 mkdir -p "$H/cwd"
-LOOP='start_run_mark; mkdir -p "$HOME/w"; : >"$HOME/ready"; while :; do rm -f "$HOME/w/init.lua"; write_file "${REPO_ROOT}/config/nvim/init.lua" "$HOME/w/init.lua" 644; done'
+LOOP='start_run_mark; mkdir -p "$HOME/w"; : >"$HOME/ready"; while :; do rm -f "$HOME/w/init.lua"; write_file "${REPO_ROOT}/config/lazygit/config.yml" "$HOME/w/init.lua" 644; done'
 for _ in $(seq 1 40); do
   rm -f "$H/ready"
   (cd "$H/cwd" && PATH="$tmp/slow:$PATH" exec perl -e 'setpgrp(0, 0); $SIG{INT} = "DEFAULT"; exec @ARGV' "$tmp/seed.sh" "$H" "$LOOP" </dev/null >/dev/null 2>&1) &
