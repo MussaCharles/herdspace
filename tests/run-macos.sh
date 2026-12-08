@@ -81,11 +81,51 @@ run() {
     ACTIVATE_SETTINGS="${STUBS}/activate-stub" "$@"
 }
 
+# sandbox_procs prints the process ids of each process that still belongs to
+# the sandbox home: its command line or its environment names the folder TEST_HOME/home. A
+# Herdr server has the home only in its environment, and a plugin program of
+# Herdr (Auto Title) only in its path. ps eww adds the environment to each line.
+sandbox_procs() {
+  local snapshot="${TEST_HOME}.ps"
+  ps eww -ax >"$snapshot" 2>/dev/null
+  grep -F -- "${TEST_HOME}/home" "$snapshot" | awk -v me="$$" '$1 != me { print $1 }'
+  rm -f "$snapshot"
+}
+
+# stop_sandbox stops the Herdr server of the sandbox, and then the plugin
+# programs that it started (Herdr starts a plugin once and forgets it, so a
+# plugin outlives its server, issue 519). It then fails the test for each
+# process of the sandbox home that is still running, and ends it. It runs at
+# the end of the test, and again from the trap, and the second run finds nothing.
+stop_sandbox() {
+  local socket pids pid
+  socket="$(run herdr status 2>/dev/null | sed -n 's/^ *socket: //p' | head -n 1)"
+  case "$socket" in
+    "${TEST_HOME}/home"*)
+      run herdr server stop >/dev/null 2>&1
+      # The same function that the setup uses when it stops its own server.
+      run bash -c 'export REPO_ROOT="$1"; source "$1/bootstrap/lib/common.sh"; source "$1/bootstrap/lib/server.sh"; stop_plugin_programs "$2"' _ "$ROOT" "$socket" >/dev/null 2>&1 ;;
+  esac
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [ -z "$(sandbox_procs)" ] && break
+    sleep 0.5
+  done
+  pids="$(sandbox_procs)"
+  [ -n "$pids" ] || return 0
+  echo "FAIL a process of the sandbox home is still running after the test:"
+  for pid in $pids; do ps -o pid=,ppid=,etime=,command= -p "$pid" 2>/dev/null | cut -c1-200; done
+  # shellcheck disable=SC2086 # One word for each process id.
+  kill $pids 2>/dev/null
+  sleep 1
+  # shellcheck disable=SC2086
+  kill -KILL $pids 2>/dev/null
+  status=1
+  return 0
+}
+
 # shellcheck disable=SC2329 # The trap below calls this function.
 cleanup() {
-  case "$(run herdr status 2>/dev/null)" in
-    *"socket: ${TEST_HOME}/home"*) run herdr server stop >/dev/null 2>&1 ;;
-  esac
+  stop_sandbox
   rm -rf "$TEST_HOME"
 }
 trap cleanup EXIT
@@ -296,6 +336,7 @@ for target in "$@"; do
   esac
 done
 
+stop_sandbox
 after="$(stat -f %m "$HOME/.config/herdr/config.toml" 2>/dev/null) $(find "$HOME/Library/LaunchAgents" -type f | wc -l)"
 if [ "$before" = "$after" ]; then echo 'PASS the real account did not change'; else echo 'FAIL the real account changed'; status=1; fi
 left="$(find "${TEST_HOME}/cwd" -mindepth 1 | head -n 3)"

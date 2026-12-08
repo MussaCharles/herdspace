@@ -89,6 +89,8 @@ jobs:
         run: tests/test-optional-tools.sh
       - name: Agent integrations
         run: tests/test-agents.sh
+      - name: Stop the plugin programs of a stopped server
+        run: tests/test-plugin-stop.sh
       - name: Linux packages from other sources
         run: tests/test-linux-packages.sh
       - name: Wait for the release files

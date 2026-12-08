@@ -134,6 +134,9 @@ tests/run-release-check.sh --version 0.5.0
 - In a container, a test from a git worktree fails "release build". The `.git` file of a worktree points to a path outside the container. Run the test from a normal clone.
 - Find the real cause of a failed test before you add code. Code that answers the terminal queries of fzf did not fix a fzf test, because the cause was a race. The code was removed again.
 
+- A test that starts the setup or a Herdr server in a sandbox home must leave no process of that home. `tests/run-macos.sh` checks that at its end (`stop_sandbox`) and fails on a leftover. A plugin program of Herdr is one: it outlives its server. A check of the command line only finds a plugin by its path, and a Herdr server only by its environment, so use `ps eww -ax`, which adds the environment (macOS hides it for a program that the system protects, for example `/bin/bash`).
+- A `pty` read loop with no time limit can hang a job. Read with `select` and a deadline, and print a line for each case.
+
 ## Rules
 
 - Do not run a test against the Herdr server of the person, and do not close their panes. The tests make their own sessions in a sandbox.
