@@ -9,9 +9,10 @@ than 3.11, this file starts a python3.N of 3.11 or later in its place, if
 there is one. "hopen --view" loads only the modules of the viewer, so that
 the viewer starts fast.
 """
-import importlib.util
+import importlib.machinery
 import os
 import sys
+import types
 
 NEWER = ("python3.14", "python3.13", "python3.12", "python3.11")
 
@@ -43,9 +44,19 @@ if sys.version_info < (3, 11) and not os.environ.get("HOPEN_OLD_PYTHON"):
 os.environ.pop("HOPEN_OLD_PYTHON", None)
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-spec = importlib.util.spec_from_file_location(
-    "hopen", os.path.join(HERE, "__init__.py"), submodule_search_locations=[HERE])
-package = importlib.util.module_from_spec(spec)
+# Not importlib.util: on Python 3.12 it loads threading, which the viewer does
+# not need. importlib.machinery has all that this load needs, and is faster.
+INIT = os.path.join(HERE, "__init__.py")
+spec = importlib.machinery.ModuleSpec(
+    "hopen", importlib.machinery.SourceFileLoader("hopen", INIT), origin=INIT, is_package=True)
+spec.submodule_search_locations = [HERE]
+spec.has_location = True
+package = types.ModuleType("hopen")
+package.__spec__ = spec
+package.__loader__ = spec.loader
+package.__file__ = INIT
+package.__path__ = [HERE]
+package.__package__ = "hopen"
 sys.modules["hopen"] = package
 spec.loader.exec_module(package)
 
