@@ -287,6 +287,8 @@ herdspace changes only the tools that it added. If you installed a tool yourself
 
 The palette needs ncdu 2.5 or newer for its fast scan with more threads. Some systems have an older ncdu, for example ncdu 1.18 on Debian 12. In that case, the setup asks about it too, and `herdspace add ncdu` adds a new ncdu to `~/.local/bin`, for you only. The old ncdu stays, and `~/.local/bin` comes first in the PATH. With an older ncdu, the palette still opens it, with no thread option.
 
+On Debian 12, Neovim uses its basic syntax colors, not Tree-sitter. The Tree-sitter plugin of Neovim builds its language parsers with `tree-sitter` 0.26.1 or newer, and each Linux release file of `tree-sitter` needs glibc 2.39. Debian 12 has glibc 2.36, so no parser builds. Ubuntu 24.04 and macOS have Tree-sitter colors. The code viewer of herdspace (`hopen --view`) does not use Tree-sitter, so its colors are the same on each system.
+
 ## Rules that the setup follows
 
 - A script does only the parts that are not done. [Run a script again](#run-a-script-again) lists the options.
