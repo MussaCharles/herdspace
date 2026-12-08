@@ -2,7 +2,8 @@
 # lib-pair.sh starts two throwaway containers: a server and a Linux client with
 # a virtual display. Scripts in tests/ source it. It needs Docker.
 #
-# Set OPEN_CMD to the command that the Ghostty window runs on the client.
+# Set OPEN_CMD to the command that the Ghostty window runs on the client, and
+# GHOSTTY_EXTRA to more options for Ghostty (for example, a background color).
 cd "$(dirname "$0")/.." || exit 1
 # shellcheck source=tests/lib-docker.sh
 source tests/lib-docker.sh
@@ -70,7 +71,7 @@ open_ghostty() {
   # Ghostty can show no window, or close it during the wait, with no error in
   # the log. Then start Ghostty one more time.
   for attempt in 1 2; do
-    cli_user bash -c "nohup dbus-run-session -- ghostty --window-width=${WINDOW_COLS:-150} --window-height=${WINDOW_ROWS:-42} --command=${OPEN_CMD:-/home/tester/repo/tests/open-demo.sh} >/tmp/ghostty.log 2>&1 &"
+    cli_user bash -c "nohup dbus-run-session -- ghostty ${GHOSTTY_EXTRA:-} --window-width=${WINDOW_COLS:-150} --window-height=${WINDOW_ROWS:-42} --command=${OPEN_CMD:-/home/tester/repo/tests/open-demo.sh} >/tmp/ghostty.log 2>&1 &"
     win=""
     for _ in $(seq 1 30); do
       win="$(cli_user xdotool search --onlyvisible --class ghostty 2>/dev/null | tail -n 1)"

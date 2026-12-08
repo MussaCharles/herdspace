@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # shot-icons.sh takes screenshots of the file icons in real Ghostty, in a Herdr
 # pane on a throwaway server, with a sample project: the folder list of the
-# viewer, the project tree, and quick open, in the dark mode and in the light
-# mode. The files go to tests/.work/shots, and their names start with icons.
-# Usage: tests/shot-icons.sh
+# viewer, the project tree, and quick open, in the dark mode or in the light
+# mode. The light mode also gives Ghostty a light background, because Herdr
+# does not paint the background of a pane. The files go to tests/.work/shots,
+# and their names start with icons.
+# Usage: tests/shot-icons.sh [dark|light]   The default is dark.
+look="${1:-dark}"
+[ "$look" = light ] && GHOSTTY_EXTRA="--background=#eff1f5 --foreground=#4c4f69"
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
 source "$(dirname "$0")/lib-pair.sh"
@@ -45,26 +49,27 @@ srv_user bash -c '
   echo log > run.log'
 open_ghostty
 WAIT=6 type_text 'herdr'
-for look in dark light; do
-  if [ "$look" = light ]; then WAIT=4 type_text 'herdspace mode light'; fi
-  WAIT=4 type_text "clear; cd ~/sample && hopen --view ."
-  shot "icons-folder-$look"
-  WAIT=2 key q
-  WAIT=4 type_text 'clear; hopen --tree-here'
-  # Open the folders from the bottom up, so that the rows above stay in place.
-  WAIT=1 key j j j j
-  WAIT=1 key l
-  WAIT=1 key k
-  WAIT=1 key l
-  WAIT=1 key k k
-  WAIT=1 key l
-  WAIT=1 key k
-  shot "icons-tree-$look"
-  WAIT=2 key q
-  WAIT=3 type_text 'clear; hopen --quick-open'
-  WAIT=2 key a
-  shot "icons-quick-open-$look"
-  WAIT=2 key Escape
-done
+if [ "$look" = light ]; then WAIT=4 type_text 'herdspace mode light'; fi
+WAIT=4 type_text "clear; cd ~/sample && hopen --view ."
+shot "icons-folder-$look"
+WAIT=2 key q
+WAIT=4 type_text 'clear; hopen --tree-here'
+# Open the folders from the bottom up, so that the rows above stay in place:
+# tests, src, docs, and assets, in the order of the list.
+WAIT=1 key j j j j j j
+WAIT=1 key l
+WAIT=1 key k
+WAIT=1 key l
+WAIT=1 key k k k
+WAIT=1 key l
+WAIT=1 key k
+WAIT=1 key l
+WAIT=1 key j j
+shot "icons-tree-$look"
+WAIT=2 key q
+WAIT=3 type_text 'clear; hopen --quick-open'
+WAIT=4 key a
+shot "icons-quick-open-$look"
+WAIT=2 key Escape
 echo "RESULT exit=${status:-0}"
 exit "${status:-0}"
