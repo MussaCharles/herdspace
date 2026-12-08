@@ -330,7 +330,8 @@ class Opener(pager.Pager):
             if row.kind == "up":
                 glyph, family = icons.FOLDER_OPEN, icons.FOLDER_FAMILY
             else:
-                glyph, family = icons.icon(row.name, row.is_dir)
+                # A recent list shows "folder/herdspace.toml", so the icon comes from the file name.
+                glyph, family = icons.icon(os.path.basename(row.path) if row.kind == "recent" else row.name, row.is_dir)
             lead = self.icon_codes.get(family, "") + glyph + cells.RESET + " "
             lead_width = 2
         hint = row.hint

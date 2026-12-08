@@ -21,7 +21,7 @@ import json
 import os
 import re
 
-from . import core
+from . import core, icons
 
 MOST = 20  # The recent list keeps this many folders and lists.
 HIDDEN = re.compile(r"[\x00-\x1f\x7f]")
@@ -84,12 +84,13 @@ def tell(text):
 
 
 def workspaces(panes):
-    """(label, workspace id) of each workspace of the Herdr session."""
+    """(name, workspace id) of each workspace of the Herdr session. The name
+    has no icon in front (see icons.strip_label)."""
     try:
         found = json.loads(panes.herdr("workspace", "list")).get("result", {}).get("workspaces", [])
     except ValueError:
         return []
-    return [(w.get("label", ""), w.get("workspace_id", "")) for w in found]
+    return [(icons.strip_label(w.get("label", "")), w.get("workspace_id", "")) for w in found]
 
 
 def workspace_with(panes, path):
@@ -124,8 +125,8 @@ def open_folder(place, path, home, self_path):
     if existing:
         return 0 if panes.herdr_run("workspace", "focus", existing) == 0 else fail("Herdr did not focus the workspace.")
     try:
-        made = json.loads(panes.herdr("workspace", "create", "--cwd", path, "--label",
-                                      os.path.basename(path.rstrip("/")) or path, "--focus")).get("result", {})
+        label = icons.label_with_icon(home, "folder", os.path.basename(path.rstrip("/")) or path)
+        made = json.loads(panes.herdr("workspace", "create", "--cwd", path, "--label", label, "--focus")).get("result", {})
     except ValueError:
         made = {}
     root = made.get("root_pane", {}).get("pane_id", "")

@@ -43,7 +43,7 @@ def toml_text(source, target, home, items):
 
     parent = None
     projects = []
-    pending_file = ""
+    pending_file = pending_icon = ""
     for raw in items:
         if not raw:
             continue
@@ -52,11 +52,13 @@ def toml_text(source, target, home, items):
         if kind == "F":
             # Keep the path of the env file, not its values.
             pending_file = fields[1]
+        elif kind == "I":
+            pending_icon = fields[3]
         elif kind in ("R", "P"):
             entry = {"label": fields[0], "path": fields[1], "template": fields[2], "on_open": fields[3], "tabs": [],
                      "env": [item.split("=", 1) for item in fields[4].split("\x1f") if "=" in item],
-                     "env_file": pending_file}
-            pending_file = ""
+                     "env_file": pending_file, "icon": pending_icon}
+            pending_file = pending_icon = ""
             if kind == "R":
                 parent = entry
             else:
@@ -72,6 +74,8 @@ def toml_text(source, target, home, items):
     if parent is None:
         lines += ["parent_workspace = false", ""]
     else:
+        if parent["icon"]:
+            lines.append("icon = " + quote(parent["icon"]))
         if parent["template"] != "plain":
             lines.append("parent_template = " + quote(parent["template"]))
         if parent["on_open"]:
@@ -86,6 +90,8 @@ def toml_text(source, target, home, items):
             lines.append("")
     for project in projects:
         lines += ["[[project]]", "name = " + quote(project["label"]), "path = " + quote(where(project["path"]))]
+        if project["icon"]:
+            lines.append("icon = " + quote(project["icon"]))
         if project["template"] != "plain":
             lines.append("template = " + quote(project["template"]))
         if project["on_open"]:

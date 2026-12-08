@@ -16,7 +16,7 @@ import re
 import sys
 import unicodedata
 
-from . import core
+from . import core, icons
 
 
 class ListError(Exception):
@@ -125,7 +125,9 @@ def read_list(path, what, forced=""):
                 "env": entry.get("env", {}),
                 "env_file": entry.get("env_file"),
                 "tasks": entry.get("tasks", {}),
+                "icon": entry.get("icon"),
             })
+        parent_icon = data.get("icon")
         parent_open = data.get("on_open", "")
         parent_tasks = data.get("tasks", {})
         parent_env = data.get("env", {})
@@ -151,6 +153,10 @@ def read_list(path, what, forced=""):
         per_env = settings.get("hopen.env", {}) or {}
         per_env_file = settings.get("hopen.envFile", {}) or {}
         per_tasks = settings.get("hopen.tasks", {}) or {}
+        per_icon = settings.get("hopen.icon", {}) or {}
+        if not isinstance(per_icon, dict):
+            warn("hopen.icon must be a map of project names to icons. hopen uses the default icons.")
+            per_icon = {}
         projects = []
         for folder in data.get("folders", []):
             if not isinstance(folder, dict) or "path" not in folder:
@@ -167,7 +173,9 @@ def read_list(path, what, forced=""):
                 "env": per_env.get(label, {}),
                 "env_file": per_env_file.get(label),
                 "tasks": per_tasks.get(label, {}),
+                "icon": per_icon.get(label),
             })
+        parent_icon = per_icon.get(session)
         parent_tasks = per_tasks.get(session, {})
         parent_open = per_open.get(session, "")
         parent_env = per_env.get(session, {})
@@ -247,6 +255,19 @@ def read_list(path, what, forced=""):
         if items:
             emit("F", label, file, ", ".join(names), env=items)
 
+    def icon_line(label, value):
+        # The icon of a project: one symbol or glyph, or "none". An "I" line comes
+        # before the "R" or "P" line of its project. "-" means the default icon.
+        if value is None or value == "":
+            return
+        icon = icons.own_icon(value)
+        if icon is None:
+            warn(f"{label}: the icon must be one symbol or glyph, or none. hopen uses the default icon.")
+            return
+        # emit would replace a private-use glyph (a Nerd Font icon) with "?",
+        # and own_icon has checked that this value is only symbols and glyphs.
+        lines.append("\x1e".join(["I", clean(label) or "-", "-", "-", icon or "none"]))
+
     def tasks(label, values):
         # A task is a name and a command, like a task of tasks.json in VS Code.
         if not values:
@@ -264,6 +285,7 @@ def read_list(path, what, forced=""):
         if not clean(session):
             raise ListError("The session name of the list is empty.")
         env_file(clean(session), parent_env_file, base)
+        icon_line(clean(session), parent_icon)
         emit("R", session, base, template(parent_template, clean(session)), field(parent_open), env=env_items(clean(session), parent_env))
         tasks(clean(session), parent_tasks)
     for project in projects:
@@ -276,6 +298,7 @@ def read_list(path, what, forced=""):
             warn(f"A project has an empty name, so hopen skips it: {project['path']}")
             continue
         env_file(label, project["env_file"], full)
+        icon_line(label, project["icon"])
         emit("P", label, full, template(project["template"], label), field(project["on_open"]), env=env_items(label, project["env"]))
         tasks(label, project["tasks"])
         tabs = project["tabs"]
