@@ -70,7 +70,7 @@ def fail(text):
     from . import panes, ui
     print(f"  [err]  {text}", file=sys.stderr)
     if panes.in_popup():
-        ui.wait_close_or_back()
+        ui.wait_close_or_back(back=False)
     return 1
 
 
@@ -79,7 +79,7 @@ def tell(text):
     from . import panes, ui
     print("\n  " + text.replace("\n", "\n  "))
     if panes.in_popup():
-        ui.wait_close_or_back()
+        ui.wait_close_or_back(back=False)
     return 0
 
 

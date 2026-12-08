@@ -479,6 +479,16 @@ class OpeningTest(Base):
         self.assertEqual(opening.read_recent(self.home), [], "a file is not a recent folder")
 
 
+class WaitTest(unittest.TestCase):
+    def test_a_note_that_is_not_in_the_palette_does_not_offer_to_go_back(self):
+        from hopen import ui
+        with mock.patch.object(ui.os, "open", lambda *a: 99), mock.patch.object(ui.os, "close", lambda fd: None), \
+                mock.patch.object(ui, "read_key", lambda fd: "esc"), mock.patch("builtins.print") as printed:
+            self.assertEqual(ui.wait_close_or_back(back=False), "close")
+            self.assertIn("Press a key to close.", printed.call_args.args[0])
+            self.assertEqual(ui.wait_close_or_back(), "back")
+
+
 class WiringTest(unittest.TestCase):
     def test_the_palette_has_the_action_and_completion_knows_the_option(self):
         from hopen import completion
