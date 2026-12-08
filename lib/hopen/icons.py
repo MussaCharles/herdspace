@@ -33,6 +33,8 @@ FOLDER_OPEN = ""  # nf-custom-folder_open
 FILE_PLAIN = ""  # nf-fa-file
 FOLDER_FAMILY = "folder"
 FILE_FAMILY = "gray"
+LIST = "\uebd2"  # nf-cod-layers
+WORKSPACE = "\ue70c"  # nf-dev-visualstudio
 # The color families. mode.ICONS maps each family to a color of the palette.
 FAMILIES = ("blue", "cyan", "green", "yellow", "orange", "red", "purple", "pink", "gray", "folder")
 
@@ -115,7 +117,7 @@ EXTENSIONS = _expand([
     ("dockerfile", "\ue650", "blue"),  # seti-docker
     ("makefile mk", "\ue673", "orange"),  # seti-makefile
     ("ipynb", "\uf02d", "orange"),  # fa-book
-    ("code-workspace", "\ue70c", "blue"),  # dev-visualstudio
+    ("code-workspace", WORKSPACE, "blue"),  # dev-visualstudio
     ("gitignore gitattributes gitmodules gitkeep", "\ue65d", "orange"),  # seti-git
 ])
 
@@ -148,7 +150,7 @@ NAMES = _expand([
     ("procfile", "\ue607", "purple"),  # seti-heroku
     ("jenkinsfile", "\ue66e", "red"),  # seti-jenkins
     ("bazel build workspace", "\ue63a", "green"),  # seti-bazel
-    ("herdspace.toml", "\ue6b2", "orange"),  # custom-toml
+    ("herdspace.toml", LIST, "purple"),  # cod-layers: a list of projects
     ("agents.md claude.md gemini.md", "\ue609", "pink"),  # seti-markdown
     ("todo todo.md", "\ue69c", "yellow"),  # seti-todo
     ("favicon.ico", "\ue623", "yellow"),  # seti-favicon
@@ -211,6 +213,67 @@ def folder_icon(name, opened=False):
 
 def icon(name, is_dir, opened=False):
     return folder_icon(name, opened) if is_dir else file_icon(name)
+
+
+# The icon of a Herdr workspace, by how hopen opened it: a project of a
+# herdspace.toml list, a project of a VS Code workspace file, or one folder.
+WORKSPACES = {"list": (LIST, "purple"), "workspace": (WORKSPACE, "blue"), "folder": (FOLDER, FOLDER_FAMILY)}
+
+
+def workspace_kind(path):
+    """How a workspace opened, from the list file PATH: "list" for a
+    herdspace.toml, "workspace" for a VS Code workspace file, and "folder" for
+    no list file (hopen <folder>)."""
+    name = os.path.basename(path or "")
+    if name == "herdspace.toml":
+        return "list"
+    return "workspace" if name.endswith(".code-workspace") else "folder"
+
+
+def workspace_icon(kind):
+    """(glyph, family) of a workspace of KIND: list, workspace, or folder."""
+    return WORKSPACES.get(kind, WORKSPACES["folder"])
+
+
+def is_icon(text):
+    """True when TEXT is one icon: a symbol (an emoji) or a private-use glyph
+    (a Nerd Font), up to four characters with the variation
+    selectors. A letter or a digit is no icon. A joiner is not allowed, because
+    a list line cannot carry a format character."""
+    import unicodedata
+    if not 1 <= len(text) <= 4 or unicodedata.category(text[0]) not in ("Co", "So"):
+        return False
+    return all(unicodedata.category(c) in ("Co", "So", "Mn", "Sk") for c in text)
+
+
+def own_icon(value):
+    """The icon that a project sets in its list. Returns the glyph, "" for
+    "none" (no icon), or None when VALUE is not an icon (see is_icon)."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if value.lower() == "none":
+        return ""
+    return value if is_icon(value) else None
+
+
+def strip_label(label):
+    """The name of a workspace with no icon in front. hopen puts an icon and a
+    space before the name, and every lookup by name compares the name only.
+    Only an icon (see is_icon) counts, so that a name such as "a b" or "1 x"
+    stays as it is."""
+    head, space, rest = label.partition(" ")
+    return rest if space and rest and is_icon(head) else label
+
+
+def label_with_icon(home, kind, name, own=None):
+    """The name of a workspace, with its icon and a space in front when the
+    icons show. OWN is the icon that the project sets: None for the icon of
+    KIND, "" for no icon."""
+    if not enabled(home):
+        return name
+    glyph = workspace_icon(kind)[0] if own is None else own
+    return f"{glyph} {name}" if glyph else name
 
 
 def config_file(home):

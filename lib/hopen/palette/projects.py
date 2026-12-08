@@ -2,7 +2,7 @@
 import os
 import sys
 
-from .. import core, lists, prefix, ui
+from .. import core, icons, lists, prefix, ui
 from . import then_wait
 
 
@@ -21,8 +21,10 @@ def items(ctx):
     else:
         ctx.add("folder", "Projects", "Open this folder in Herdr", "hopen .")
         found, _ = lists.find_lists(ctx.home)
-        for name, _path in found:
-            ctx.add(f"open:{name}", "Projects", f"Open the list {name}", f"hopen {name}")
+        show = icons.enabled(ctx.home)
+        for name, path in found:
+            glyph = icons.workspace_icon(icons.workspace_kind(path))[0] + " " if show else ""
+            ctx.add(f"open:{name}", "Projects", f"Open the list {glyph}{name}", f"hopen {name}")
     ctx.add("all", "Projects", "Open every list in the background", "hopen --all")
     ctx.add("lists", "Projects", "Show every list and its state", "hopen --list")
     ctx.add("convert", "Projects", "Write a herdspace.toml from a VS Code list", "hopen --convert")
@@ -36,7 +38,8 @@ def open_any(ctx, action):
 
 def here(ctx, action):
     from ..panes import herdr_run
-    return herdr_run("workspace", "create", "--cwd", ctx.dir, "--label", os.path.basename(ctx.dir), "--focus")
+    label = icons.label_with_icon(ctx.home, "folder", os.path.basename(ctx.dir))
+    return herdr_run("workspace", "create", "--cwd", ctx.dir, "--label", label, "--focus")
 
 
 def window(ctx, action):

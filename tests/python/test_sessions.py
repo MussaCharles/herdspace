@@ -39,7 +39,7 @@ class SessionsTest(unittest.TestCase):
         templates.mkdir()
         (templates / "two.layout").write_text("# two: two panes\nmain - - - -\nside main right 0.4 echo side\n")
         env = {"PATH": f"{stub}:{os.environ['PATH']}", "CALLS": str(self.calls), "HOPEN_TEMPLATES": str(templates),
-               "HOPEN_GUARD_SECONDS": "0", "XDG_STATE_HOME": str(self.home / "state")}
+               "HOPEN_GUARD_SECONDS": "0", "HOPEN_ICONS": "off", "XDG_STATE_HOME": str(self.home / "state")}
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)
