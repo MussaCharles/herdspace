@@ -292,6 +292,8 @@ The GIF files play 3 times faster than the recording. To change the speed, set `
 
 `tests/shot-icons.sh` takes screenshots of the file icons in a Herdr pane in real Ghostty, on a sample project with many kinds of files: the folder list of the viewer, the project tree, and quick open, in the dark and the light mode. The files go to `tests/.work/shots`, and their names start with `icons`.
 
+`tests/shot-themes.sh THEME` takes screenshots of the viewer, the project tree, and the Markdown reader in a theme of Herdr, in a Herdr pane in real Ghostty. Ghostty gets the background and the text color of the theme, because Herdr does not paint the background of a pane. `tests/shot-themes.sh live FROM TO` shows an open viewer in the theme FROM, and again after `herdspace theme TO` in a pane next to it. The files go to `tests/.work/shots`, and their names start with `themes`.
+
 ## Before a release
 
 Run every test above. All tests must pass. `tests/run-upgrade.sh` proves that an update from an older release asks about no file that the person did not change.

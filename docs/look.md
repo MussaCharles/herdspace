@@ -58,8 +58,26 @@ herdspace color pink
 
 The colors of the list are red, orange, yellow, green, teal, cyan, blue, purple, and pink. `herdspace color` with no color shows the current color. `herdspace color random` chooses one for you, and `herdspace color default` uses the color of the theme.
 
+## The colors of the viewer, the tree, and the reader
+
+The code viewer (`hopen --view`), the folder list, the project tree, the Markdown reader, and the menus of `hopen` follow the theme of Herdr, so that they look like part of the same window. Each built-in theme has its own palette: the text, the selected row, the dim text, the colors of git (added, changed, new, deleted, conflict, and ignored), the colors of the file icons, and the syntax colors (keyword, string, number, comment, function, type, and constant). The syntax colors come from the public palette of the theme, for example Catppuccin, Tokyo Night, Gruvbox, One, Solarized, and Nord, so that code looks the same as in Neovim with that theme. A color of the public palette that is too pale to read (below a contrast of 3 to 1 on the background or on the selected row) is moved a little toward the text color. Dracula and Catppuccin Latte keep the colors of the earlier releases. The theme `terminal` has no colors of its own: the views use the colors of the terminal.
+
+When the theme changes, an open viewer, folder list, tree, or reader draws again with the new palette. The change comes from `herdspace theme`, from the file of the Herdr configuration, or, in the `auto` mode, from the computer: the views ask the terminal for its background color about once a second, and use the dark or the light theme of the `auto` mode when the answer changes. Until the terminal answers (or if it never does), they use the colors that read well on a light and on a dark background.
+
+To use a theme in the views that is not the theme of Herdr, choose it in the command palette, or run a command:
+
+1. Open the command palette (`Cmd+Shift+P` on a Mac, `Ctrl+Shift+P` on Linux).
+2. Choose "Layout: Choose the colors of the viewer, the folder view, the tree, and the reader". The row shows the saved choice.
+3. Choose `herdr` to follow the theme of Herdr, or a theme. Each theme has a sample of its background and its accent.
+
+```bash
+hopen --theme gruvbox
+```
+
+`hopen --theme herdr` follows Herdr again, and `hopen --theme` with no name shows the choice, the colors that show now, and the list of the themes. The variable `HOPEN_THEME` wins over the saved choice. The choice is the file `~/.config/hopen/theme`. The icons of the tree and the folder list use the colors of the same palette (see [File icons](files.md#file-icons)).
+
 ## What stays after an update
 
 Each choice is in a file of `~/.config/herdspace/`: `mode`, `theme` (the dark mode), `theme-light`, and `accent`. The setup writes the saved choices into `~/.config/herdr/config.toml`, so an update of herdspace keeps them and asks no question about the file. The [prefix key](keyboard-shortcuts.md#the-prefix-key) works the same way. `herdspace uninstall` removes the files.
 
-The popups of `hopen`, such as the palette and quick open, keep the herdspace colors of the mode with each theme. The results of the palette, such as the disk use or the state of a container, use color for meaning: green is good, yellow is a warning, and red is a problem. See [Colors of the results](hopen.md#colors-of-the-results).
+The popups of `hopen`, such as the palette and quick open, use the palette of the theme (see [The colors of the viewer, the tree, and the reader](#the-colors-of-the-viewer-the-tree-and-the-reader)). The results of the palette, such as the disk use or the state of a container, use color for meaning: green is good, yellow is a warning, and red is a problem. See [Colors of the results](hopen.md#colors-of-the-results).

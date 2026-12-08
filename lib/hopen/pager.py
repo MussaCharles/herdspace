@@ -25,6 +25,7 @@ import tty
 from . import cells, ui
 
 CSI = re.compile(r"\033\[([<?]?)([0-9;:]*)([@-~])")
+BACKGROUND = re.compile(r"\033\]11;rgb:([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})")
 FRAME = 1 / 60  # The pager draws at most one frame in this many seconds.
 GLIDE = 0.5  # In each frame, a wheel scroll moves this share of the rows that are left, and at least one row.
 WHEEL = 3  # The rows of one step of the wheel.
@@ -99,7 +100,8 @@ def keys_of(data):
     """Split the bytes that the terminal sent into keys. A key is a character,
     or a name such as "up", "pgdn", or ("wheel", 3), ("hwheel", 3), or a mouse
     key: ("click", row, col), ("drag", row, col), or ("release", row, col).
-    Answers of the terminal are left out."""
+    The answer of the terminal about its background color is the key
+    ("bg", "#rrggbb"). Other answers of the terminal are left out."""
     text = data.decode("utf-8", "replace")
     keys, i = [], 0
     names = {"A": "up", "B": "down", "C": "right", "D": "left", "H": "home", "F": "end"}
@@ -114,6 +116,11 @@ def keys_of(data):
             end = text.find("\033\\", i + 2)
             bell = text.find("\a", i + 2)
             stops = [e + 2 for e in (end,) if e >= 0] + [b + 1 for b in (bell,) if b >= 0]
+            reply = BACKGROUND.match(text, i)
+            if reply:
+                # Each part has 1 to 4 hex digits: scale it to 8 bits.
+                keys.append(("bg", "#" + "".join("%02x" % (int(h, 16) * 255 // (16 ** len(h) - 1))
+                                                 for h in reply.groups())))
             i = min(stops) if stops else len(text)
             continue
         if text.startswith("\033O", i) and i + 2 < len(text):
@@ -178,6 +185,7 @@ class Pager:
         self.pending = []
         self.wake_r, self.wake_w = os.pipe()
         self.settings = self.load_settings()
+        self.watch = None
 
     # Output ----------------------------------------------------------------
 
@@ -400,9 +408,50 @@ class Pager:
         frame, else True."""
         return self.handle(key)
 
+    # The look ------------------------------------------------------------------
+
+    home = ""  # A subclass that follows the theme sets home and look.
+    look = ""
+
+    def apply_look(self, look):
+        """Use the colors of the look LOOK, and forget what was drawn with the
+        old ones. A subclass that has colors of its own does this."""
+        self.look = look
+
+    def watch_start(self):
+        """After the first frame: start to watch for a new look. The screen
+        has no look to watch (look is empty) in the tests and in a pager that
+        does not follow the theme."""
+        if not self.look:
+            return
+        from . import mode
+        self.watch = mode.Watch(self.home, self.look)
+        self.watch.start(self.write, time.monotonic())
+
+    def watch_poll(self):
+        """While idle: True when the look changed and the screen needs a frame."""
+        if self.watch is None:
+            return False
+        found = self.watch.poll(self.write, time.monotonic())
+        if found is None:
+            return False
+        self.apply_look(found)
+        return True
+
+    def watch_reply(self, color):
+        """The terminal told its background COLOR. True when the look changed."""
+        if self.watch is None:
+            return False
+        found = self.watch.reply(color)
+        if found is None:
+            return False
+        self.apply_look(found)
+        return True
+
     def loop(self):
         """Read keys and draw frames until a key quits."""
         self.draw()
+        self.watch_start()
         last, dirty = time.monotonic(), False
         while True:
             due = self.moving() or dirty
@@ -418,9 +467,16 @@ class Pager:
                     self.step()
                     self.draw()
                     last, dirty = time.monotonic(), False
-                elif self.idle():
-                    self.draw()
-                    last = time.monotonic()
+                else:
+                    # Both checks run, also when the first one found a change.
+                    changed, looked = self.idle(), self.watch_poll()
+                    if changed or looked:
+                        self.draw()
+                        last = time.monotonic()
+                continue
+            if isinstance(key, tuple) and key[0] == "bg":
+                if self.watch_reply(key[1]):
+                    dirty = True
                 continue
             result = self.event(key)
             if result is False:

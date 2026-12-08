@@ -105,6 +105,7 @@ class Reader(pager.Pager):
     def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1, line="", query=""):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "reader"), fd_in, fd_out)
         self.path, self.home = path, home
+        self.look = mode.look(home)
         self.folder = os.path.dirname(os.path.abspath(path))
         self.name = markdown.CONTROL.sub("", os.path.basename(path))
         self.image_mode = image_mode
@@ -133,6 +134,12 @@ class Reader(pager.Pager):
         with open(self.path, encoding="utf-8", errors="replace") as f:
             self.text = f.read()
         self.mtime = os.stat(self.path).st_mtime_ns
+
+    def apply_look(self, look):
+        """Use the colors of a new look, and render the file again with them."""
+        super().apply_look(look)
+        mode.apply(look)
+        self.layout()
 
     def changed(self):
         try:

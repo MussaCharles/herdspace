@@ -59,7 +59,7 @@ def with_icons(home, transform, is_dir=False):
     nothing changes."""
     if not icons.enabled(home):
         return transform, [], "{}"
-    codes = icons.codes(mode.current(home)) if ui.ui_color() else {}
+    codes = icons.codes(mode.look(home)) if ui.ui_color() else {}
 
     def line(path):
         glyph, family = icons.icon(os.path.basename(path.rstrip("/")), is_dir)

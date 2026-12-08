@@ -26,6 +26,7 @@ If `hopen --version` fails, herdspace is not installed. `hopen` needs Python 3.1
 | Run a task of the project | `hopen --task test`. In a Herdr pane, the task opens a new pane. Outside Herdr, it runs in the current terminal. |
 | Show or hide a terminal below the editor, like `Cmd+J` in VS Code | `hopen --terminal`, or `Cmd+J` (Mac) and `Ctrl+Shift+J` (Linux) in Herdr |
 | Show, focus, or hide a read-only project tree on the left, with the git status of each file | `hopen --tree`, or `Cmd+B` (Mac) and `Ctrl+Shift+B` (Linux) in Herdr |
+| Use another theme for the viewer, the folder list, the tree, and the reader than the theme of Herdr | `hopen --theme NAME` (`hopen --theme herdr` follows Herdr again) |
 | Show or hide the file icons of the tree, the folder list, and quick open | `hopen --icons on`, `off`, or `auto` |
 | See which programs listen on a TCP port, and their projects | `hopen --ports` |
 | Read a Markdown file, rendered, with its images and, with mermaid-cli, its Mermaid diagrams. Quick open and the search open a Markdown file in this reader too. | `hopen --read FILE` (`--line N`, `--search TEXT`) |
