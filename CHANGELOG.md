@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `Enter` on a file in the project tree shows the file in one reused viewer pane, as the preview tab of VS Code does, instead of a new pane for each file. The first `Enter` opens the viewer, and each later `Enter` replaces its file, with no new process: the next file shows in about 2 ms. `p` in the tree, or `p` in the viewer, keeps a file in its own pane, and the next `Enter` opens a new viewer. After you close the viewer, the next `Enter` opens a new one. `hopen --view FILE --preview` starts a viewer that the tree can reuse. A Neovim in the tab, a Markdown file, and `o` keep their rules.
+
 ### Changed
 
 - The docs explain why a popup in one window blocks the popup keys in the other windows of the same Herdr session, and how to avoid it. Herdr 0.9.5 has one popup for a session, takes the keys of every window into it, and runs no key of the configuration while a popup is open, so a key that asks "close it and open here" cannot work. The [hopen guide](docs/hopen.md#one-popup-for-the-whole-session) states the limit, and the [sessions guide](docs/sessions.md#one-session-for-each-window) shows how to give each window its own session.

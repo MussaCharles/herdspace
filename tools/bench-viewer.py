@@ -14,6 +14,7 @@ It uses its own temporary home, so it never reads or changes yours.
 import os
 import pty
 import select
+import signal
 import shutil
 import statistics
 import struct
@@ -24,7 +25,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
-from hopen import folder, mode, themes, tree, viewer  # noqa: E402
+from hopen import folder, mode, previews, themes, tree, viewer  # noqa: E402
 
 ROWS, COLS = 50, 120
 
@@ -77,6 +78,39 @@ def jump_end(path, home):
     v.top = v.bottom()
     v.draw()
     return (time.perf_counter() - start) * 1000
+
+
+def preview_switch(path, home):
+    """The time from a file that the tree sends to the first frame of the next
+    file in the preview viewer: the mailbox, the new viewer, and its frame."""
+    v = fresh(path, home)
+    v.draw()
+    os.makedirs(previews.folder(home), exist_ok=True)
+    with open(os.path.join(previews.folder(home), f"{os.getpid()}.open"), "w", encoding="utf-8") as f:
+        f.write(path)
+    start = time.perf_counter()
+    v.open_next()
+    n = v.next_viewer
+    n.rows, n.cols, n.height = ROWS, COLS, ROWS - 1
+    n.text_width = COLS - n.number_width - 2
+    n.draw()
+    return (time.perf_counter() - start) * 1000
+
+
+def preview_send(home):
+    """The cost of the tree for one Enter on a file when a preview viewer
+    runs: find the viewer of the tab, and send it the path."""
+    old = signal.signal(signal.SIGUSR1, lambda *_: None)
+    try:
+        registry = previews.register(home, "/bench/herdr.sock", "t1", "p1")
+        start = time.perf_counter()
+        found = previews.find(home, "/bench/herdr.sock", "t1")
+        previews.send(home, found[0], "/bench/a.py")
+        took = (time.perf_counter() - start) * 1000
+        previews.unregister(registry)
+    finally:
+        signal.signal(signal.SIGUSR1, old)
+    return took
 
 
 def process_start(path, home, command):
@@ -296,6 +330,9 @@ def main():
             took, poll = min(theme_start(home) for _ in range(5))
             print(f"RESULT theme_start_ms={took:.3f} (the look and the colors of a screen)")
             print(f"RESULT theme_idle_check_ms={poll:.4f} (each idle second, with the Herdr and the hopen files)")
+        os.environ["XDG_STATE_HOME"] = os.path.join(work, "state")
+        print(f"RESULT preview_switch_ms={best(preview_switch, path, home):.2f} (the next file in the preview viewer, to its first frame)")
+        print(f"RESULT preview_send_ms={best(preview_send, home):.3f} (the tree sends one file to the viewer)")
         hopen = os.path.join(ROOT, "bin", "hopen")
         process_start(path, home, [hopen, "--view", path])  # The first start writes the bytecode cache.
         print(f"RESULT process_start_ms={best(process_start, path, home, [hopen, '--view', path]):.1f}")

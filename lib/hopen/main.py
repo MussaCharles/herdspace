@@ -31,7 +31,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --ports
        hopen --terminal
        hopen --read FILE [--line N] [--search TEXT] [--no-images]
-       hopen --view FILE[:LINE] [--line N] [--search TEXT]
+       hopen --view FILE[:LINE] [--line N] [--search TEXT] [--preview]
        hopen --view FOLDER
        hopen --tree | --tree-here [FOLDER]
        hopen --icons [on|off|auto]
@@ -51,7 +51,7 @@ class Options:
         self.session = self.list_file = self.template = self.apply = self.shell = self.complete = ""
         self.action, self.attach, self.trust, self.print_only = "one", True, False, False
         self.task = self.grep = self.read = self.read_line = self.read_search = self.view = ""
-        self.images = "auto"
+        self.images, self.preview = "auto", False
         self.icons = self.theme = ""
         self.search_in = []
 
@@ -128,6 +128,8 @@ def parse(argv, version):
                 o.read_line = value
             else:
                 o.read_search = value
+        elif arg == "--preview":
+            o.preview = True
         elif arg == "--no-images":
             o.images = "off"
         elif arg == "--images":
@@ -285,7 +287,7 @@ def main(version, self_path, argv):
     if action == "read":
         return reader.read(o.read, home, o.images, o.read_line, o.read_search)
     if action == "view":
-        return viewer.view(o.view, home, int(o.read_line or 0), o.read_search)
+        return viewer.view(o.view, home, int(o.read_line or 0), o.read_search, o.preview)
     if action == "palette":
         return palette.palette(self_path, home, o.print_only)
     if action == "find":

@@ -139,6 +139,7 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 | Search, and go to the next or the previous result | `/`, then `n` or `N`. `Esc` clears the search. |
 | Go back, or forward again, after a jump | `Backspace` or `Alt+Left`, `Alt+Right`, or the back and forward buttons of a mouse |
 | Choose a line | Click it |
+| Keep this file in its own pane, when the tree opened the viewer (the tree opens its next file in a new pane) | `p` |
 | Open the file in the editor, at the chosen line | `e` |
 | Load the file again | `r` |
 | Show the keys | `?` |
@@ -186,7 +187,7 @@ Each row has the color of its git status: green for an added file, yellow for a 
 
 Press `b` to show only the files that the branch changed, with their line counts, against the default branch: the branch that `origin/HEAD` names, or else `main`, `master`, `trunk`, or `develop`. The tree counts from the commit where the branch left the default branch, and it also shows the changes that you did not commit. Press `b` again to go back to the whole tree.
 
-`Enter` on a file shows it in the [code viewer](#view-a-file-of-code), in a pane next to the tree. It uses the same rules as [quick open](hopen.md#quick-open): a Neovim in the tab gets the file first, and a Markdown file opens in the reader. `o` asks first where to open the file, with the menu of quick open. `d` shows the git diff of the file in a pane next to the tree: against the last commit, or against the default branch in branch mode, and the whole file for a file that git does not know. Press `Enter` in that pane to close it.
+`Enter` on a file shows it in the [code viewer](#view-a-file-of-code), in a pane next to the tree. It uses the same rules as [quick open](hopen.md#quick-open): a Neovim in the tab gets the file first, and a Markdown file opens in the reader. The first `Enter` opens a viewer, and each later `Enter` shows its file in that same pane, as the preview tab of VS Code does, so that panes do not pile up. The viewer keeps its place, and the new file shows at once. The focus moves to the viewer, as before. To keep a file open in its own pane, press `p` on it in the tree, or press `p` in the viewer when it shows the file: the next `Enter` then opens a new viewer. If you closed the viewer, the next `Enter` opens a new one. The viewer for a tab is the one that the tree started, found through a small file in `~/.local/state/hopen/previews/`; it works in the same tab and the same Herdr session only. `o` asks first where to open the file, with the menu of quick open. `d` shows the git diff of the file in a pane next to the tree: against the last commit, or against the default branch in branch mode, and the whole file for a file that git does not know. Press `Enter` in that pane to close it.
 
 The tree shows at once, also in a large repository, and it never waits for git. It reads only the folders that you open, with no walk of the whole repository. git runs in the background, and the colors, the letters, and the counts show when git is done. The first frame shows no color until then. After a change on the disk or in git, the tree reads again only the open folders that changed, and waits until a burst of changes has stopped, so that a burst makes one refresh. It sees a change of a file that shows on the screen. Press `r` to read everything again, for example for a change of a file that is out of sight.
 
@@ -198,6 +199,7 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 | Open a folder, or go into an open folder | `l`, or the right arrow key |
 | Close a folder, or go to the folder above | `h`, or the left arrow key |
 | Open a file, or open or close a folder | `Enter`, or a click on the chosen row |
+| Open the file in a pane of its own, that later `Enter` keys do not reuse | `p` |
 | Open the file in a pane that you choose | `o` |
 | Show the git diff of the file | `d` |
 | Show the files that the branch changed, or the whole tree | `b` |
