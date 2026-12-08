@@ -20,6 +20,10 @@ cat >"$tmp/run.sh" <<EOF
 set -euo pipefail
 export HOME="$tmp/home"
 mkdir -p "\$HOME"
+# Use only this home folder. A variable of the machine, for example
+# NVIM_APPNAME=herdspace-nvim from a terminal in the herdspace editor, would
+# change what the setup says about your own Neovim.
+unset NVIM_APPNAME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 REPO_ROOT="$ROOT"
 source "$ROOT/bootstrap/lib/common.sh"
 eval "\$1"
