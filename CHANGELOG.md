@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The docs explain why a popup in one window blocks the popup keys in the other windows of the same Herdr session, and how to avoid it. Herdr 0.9.5 has one popup for a session, takes the keys of every window into it, and runs no key of the configuration while a popup is open, so a key that asks "close it and open here" cannot work. The [hopen guide](docs/hopen.md#one-popup-for-the-whole-session) states the limit, and the [sessions guide](docs/sessions.md#one-session-for-each-window) shows how to give each window its own session.
+
 ### Fixed
 
 - The viewer no longer loads `threading` at start on Python 3.12. The loader of `hopen` used `importlib.util`, which imports `threading` there. It now uses `importlib.machinery`, so the viewer starts a little faster, and the unit test `test_the_viewer_loads_only_its_modules` passes in a clean `ubuntu:24.04` container.
