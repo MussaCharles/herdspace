@@ -6,10 +6,12 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Added
 
+- Search in the code viewer, as in Neovim. `/` searches forward and `?` searches back, `n` and `N` go to the next and the previous match in the direction of the search, and an empty answer repeats the last search. The matches show while you type, the current match is bold and underlined, the status line shows the number of the match and the count (`[3/17] /text`), and a search goes round the end of the file. `:` and `Ctrl+G` go to a line, with `$` for the last line and `+20` and `-20` from the chosen line. The search keeps one joined copy of the text, so in a file of 100,000 lines each letter that you type takes 1 to 4 ms (it was 6 to 20 ms), and `n` takes no measurable time (it was up to 8 ms).
 - `Enter` on a file in the project tree shows the file in one reused viewer pane, as the preview tab of VS Code does, instead of a new pane for each file. The first `Enter` opens the viewer, and each later `Enter` replaces its file, with no new process: the next file shows in about 2 ms. `p` in the tree, or `p` in the viewer, keeps a file in its own pane, and the next `Enter` opens a new viewer. After you close the viewer, the next `Enter` opens a new one. `hopen --view FILE --preview` starts a viewer that the tree can reuse. A Neovim in the tab, a Markdown file, and `o` keep their rules.
 
 ### Changed
 
+- In the code viewer, `?` is now the search back, as in Neovim. The viewer shows its keys with `F1` or `g?`. The project tree also shows its keys with `F1` and `g?`, and keeps `?`.
 - The docs explain why a popup in one window blocks the popup keys in the other windows of the same Herdr session, and how to avoid it. Herdr 0.9.5 has one popup for a session, takes the keys of every window into it, and runs no key of the configuration while a popup is open, so a key that asks "close it and open here" cannot work. The [hopen guide](docs/hopen.md#one-popup-for-the-whole-session) states the limit, and the [sessions guide](docs/sessions.md#one-session-for-each-window) shows how to give each window its own session.
 
 ### Fixed

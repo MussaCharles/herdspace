@@ -202,7 +202,7 @@ class ViewerTest(Base):
     def test_the_search_marks_the_matches(self):
         v = self.viewer("".join(f"x{n} = {n}\n" for n in range(100)))
         v.set_query("x5")
-        self.assertEqual(len(v.matches), 11)
+        self.assertEqual(v.finder.count, 11)
         self.assertIn(pager.MATCH, v.row(5))
         v.next_match(1)
         self.assertEqual(v.line, 6)
@@ -268,7 +268,7 @@ class ViewerTest(Base):
         v = self.viewer("a\n" * 100)
         screen(v, 12, 400)
         self.assertIn("1/100", PLAIN.sub("", v.status()))
-        v.handle("?")
+        v.handle("f1")
         self.assertIn("e: edit at the line", v.status())
         v.message = ""
         v.in_repo, v.starts = True, [3, 9]
@@ -277,6 +277,138 @@ class ViewerTest(Base):
             line = PLAIN.sub("", v.status())
             self.assertIn("q: quit", line, f"a pane {cols} cells wide")
             self.assertLessEqual(cells.width_of(line), cols)
+
+
+class SearchTest(Base):
+    def numbered(self, n=200):
+        return self.viewer("".join(f"line {k} word{k % 7}\n" for k in range(1, n + 1)))
+
+    def type(self, v, key, *text):
+        """Press KEY, then type TEXT and Enter (or the keys given), as a person does."""
+        v.pending = list(text)
+        v.handle(key)
+
+    def test_slash_searches_forward_and_n_and_N_go_on(self):
+        v = self.numbered()
+        self.type(v, "/", *"word3", "\r")
+        self.assertEqual((v.query, v.finder.count), ("word3", 29))
+        self.assertEqual(v.line, 10, "the first match after the line MARGIN rows below the top")
+        first = v.line
+        v.handle("n")
+        self.assertEqual(v.line, first + 7)
+        v.handle("N")
+        self.assertEqual(v.line, first)
+        v.handle("N")
+        self.assertEqual(v.line, 3, "the match above the first one that was shown")
+        v.handle("N")
+        self.assertEqual(v.line, 199, "N from the first match of the file goes round to the last")
+        self.assertIn("round", v.message)
+
+    def test_question_mark_searches_backward(self):
+        v = self.numbered()
+        screen(v, 12, 120)
+        v.handle("G")
+        self.type(v, "?", *"word3", "\r")
+        last = v.line
+        self.assertEqual(last % 7, 3)
+        self.assertGreater(last, 150)
+        v.handle("n")
+        self.assertEqual(v.line, last - 7, "n goes on in the direction of the search")
+        v.handle("N")
+        self.assertEqual(v.line, last)
+        self.assertIn("?word3", PLAIN.sub("", v.status()))
+
+    def test_the_match_count_and_the_number_show_in_the_status_line(self):
+        v = self.numbered()
+        screen(v, 12, 120)
+        self.type(v, "/", *"word3", "\r")
+        self.assertIn("[2/29] /word3", PLAIN.sub("", v.status()), "the match of line 3 is before the first one shown")
+        v.handle("n")
+        self.assertIn("[3/29]", PLAIN.sub("", v.status()))
+        self.type(v, "/", *"nothing", "\r")
+        self.assertIn("No match for /nothing", PLAIN.sub("", v.status()))
+
+    def test_the_matches_show_while_typing_and_esc_puts_everything_back(self):
+        v = self.numbered()
+        v.top, v.line = 20, 0
+        seen = []
+        original = v.draw
+        v.draw = lambda: (seen.append((v.query, v.top)), original())
+        self.type(v, "/", *"line 15", "esc")
+        v.draw = original
+        self.assertIn(("line 15", 149 - viewer.MARGIN), seen, "the first match after the screen")
+        self.assertEqual((v.top, v.query, v.line), (20, "", 0))
+
+    def test_an_empty_answer_repeats_the_last_search(self):
+        v = self.numbered()
+        self.type(v, "/", *"word3", "\r")
+        first = v.line
+        self.type(v, "/", "\r")
+        self.assertEqual(v.line, first + 7)
+
+    def test_the_search_ignores_case_unless_there_is_a_capital(self):
+        v = self.viewer("Alpha\nalpha\nALPHA\n")
+        self.assertEqual(v.finder.set("alpha"), 3)
+        self.assertEqual(v.finder.set("Alpha"), 1)
+        self.assertEqual(v.finder.set("ALPHA"), 1)
+
+    def test_a_match_far_to_the_right_moves_the_text(self):
+        v = self.viewer("x" * 300 + "needle\n")
+        self.type(v, "/", *"needle", "\r")
+        self.assertGreater(v.left, 0)
+        self.assertIn("needle", PLAIN.sub("", v.row(0)))
+
+    def test_the_current_match_is_marked_apart(self):
+        v = self.viewer("ab ab ab\n")
+        self.type(v, "/", "a", "b", "\r")
+        self.assertEqual(v.hit, (0, 0))
+        self.assertIn(pager.NOW, v.row(0))
+        self.assertEqual(v.row(0).count(pager.NOW), 1)
+        self.assertEqual(v.row(0).count(pager.MATCH), 2)
+
+    def test_a_text_that_changes_length_in_lower_case_still_matches(self):
+        v = self.viewer("\u0130stanbul x\nstanbul\n")
+        self.assertEqual(v.finder.set("stanbul"), 2)
+        self.assertEqual(v.finder.place(v.finder.after(1)), (0, 1))
+        self.assertEqual(v.finder.place(v.finder.after(2)), (1, 0))
+
+    def test_go_to_a_line(self):
+        v = self.numbered()
+        self.type(v, ":", "5", "0", "\r")
+        self.assertEqual(v.line, 50)
+        self.type(v, "\x07", "+", "1", "0", "\r")
+        self.assertEqual(v.line, 60)
+        self.type(v, ":", "-", "2", "0", "\r")
+        self.assertEqual(v.line, 40)
+        self.type(v, ":", "$", "\r")
+        self.assertEqual(v.line, 200)
+        self.type(v, ":", "9", "9", "9", "9", "\r")
+        self.assertEqual(v.line, 200, "a number past the end goes to the last line")
+        self.type(v, ":", "x", "\r")
+        self.assertIn("Not a line number", v.message)
+
+    def test_f1_and_g_question_mark_show_the_help_and_g_question_mark_stays(self):
+        v = self.numbered()
+        v.top = 50
+        v.handle("f1")
+        self.assertIn("go to a line", v.message)
+        v.message = ""
+        v.handle("g")
+        self.assertEqual(v.top, 0)
+        v.handle("?")
+        self.assertIn("go to a line", v.message)
+        self.assertEqual(v.top, 50, "g? does not move the text")
+        self.assertEqual(v.back, [])
+
+    def test_the_start_query_goes_to_the_first_match(self):
+        v = self.viewer("".join(f"a{n}\n" for n in range(100)), query="a42")
+        v.go_start()
+        self.assertEqual(v.line, 43)
+
+    def test_the_keys_of_f1(self):
+        self.assertEqual(pager.keys_of(b"\033OP"), ["f1"])
+        self.assertEqual(pager.keys_of(b"\033[11~"), ["f1"])
+
 
 
 class SpeedTest(Base):
@@ -316,6 +448,23 @@ class SpeedTest(Base):
             v.draw()
         took = self.best(jump)
         self.assertLess(took, 30, f"{took:.1f} ms")
+
+    def test_a_search_in_100000_lines_is_fast(self):
+        path = sample(self.dir, 100000)
+        for query, limit in (("import", 60), ("e", 60), ("zzz_not_in_the_file", 60)):
+            v = screen(viewer.Viewer(path, self.home), 50, 120)
+            v.draw()
+            start = time.perf_counter()
+            v.set_query(query)
+            v.next_match(1)
+            v.draw()
+            took = (time.perf_counter() - start) * 1000
+            self.assertLess(took, limit, f"{query}: {took:.1f} ms")
+            start = time.perf_counter()
+            v.next_match(1)
+            v.draw()
+            took = (time.perf_counter() - start) * 1000
+            self.assertLess(took, 10, f"n after {query}: {took:.1f} ms")
 
     def test_the_viewer_loads_only_its_modules(self):
         path = write(os.path.join(self.dir, "a.py"), "x = 1\n")
@@ -440,7 +589,7 @@ class PseudoTerminalTest(Base):
         text = out.decode(errors="replace")
         self.assertEqual(pid, 0, "q quits")
         self.assertIn("value_300", text, "G goes to the end")
-        self.assertIn("1 found for /value_150", PLAIN.sub("", text))
+        self.assertIn("[1/1] /value_150", PLAIN.sub("", text))
         self.assertTrue(text.rstrip().endswith("\033[?1049l"), "the viewer gives the screen back")
         with open(os.path.join(self.home, ".cache", "herdspace", "viewer", "settings.json"), encoding="utf-8") as f:
             self.assertIn(os.path.abspath(path), f.read(), "the viewer keeps the place")
