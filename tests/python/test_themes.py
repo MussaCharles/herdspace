@@ -437,9 +437,12 @@ class ScreenTest(Base):
     def test_the_viewer_does_not_load_the_heavy_modules_for_the_themes(self):
         import subprocess
         import sys
-        code = ("import sys; sys.path.insert(0, %r); from hopen import viewer, folder, tree; "
+        # Some Python installs (Ubuntu) load threading at start, before any code
+        # of hopen runs, so the check looks only at what the import adds.
+        code = ("import sys; sys.path.insert(0, %r); known = set(sys.modules); "
+                "from hopen import viewer, folder, tree; "
                 "bad = [m for m in ('hopen.markdown', 'hopen.reader', 'hopen.palette', 'hopen.main', 'subprocess', "
-                "'threading') if m in sys.modules]; print(bad)" % str(helpers.LIB))
+                "'threading') if m in sys.modules and m not in known]; print(bad)" % str(helpers.LIB))
         out = subprocess.run([sys.executable, "-I", "-B", "-c", code], capture_output=True, text=True)
         self.assertEqual(out.stdout.strip(), "[]", out.stderr)
 
