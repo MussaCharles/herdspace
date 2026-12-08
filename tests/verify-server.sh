@@ -9,7 +9,8 @@ hjson() { python3 -I "$ROOT/tests/herdr_json.py" "$@"; }
 export PATH="${HOME}/.local/bin:${PATH}"
 failures=0
 pass() { printf 'PASS %s\n' "$1"; }
-fail() { printf 'FAIL %s\n' "$1"; failures=$((failures + 1)); }
+failed_names=
+fail() { printf 'FAIL %s\n' "$1"; failures=$((failures + 1)); failed_names="${failed_names}  - $1"$'\n'; }
 check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$name"; else fail "$name"; fi; }
 contains() { case "$1" in *"$2"*) pass "$3" ;; *) fail "$3: wanted [$2] in [${1:0:300}]" ;; esac; }
 lacks() { case "$1" in *"$2"*) fail "$3: found [$2]" ;; *) pass "$3" ;; esac; }
@@ -623,5 +624,6 @@ sleep 1
 herdr session delete hb-named >/dev/null 2>&1
 rm -rf "$HOME/hb-set" "${XDG_STATE_HOME:-$HOME/.local/state}/hopen/hb-named.tsv"
 
+[ -z "$failed_names" ] || printf 'FAILED CHECKS:\n%s' "$failed_names"
 printf 'RESULT failures=%s\n' "$failures"
 [ "$failures" -eq 0 ]
