@@ -35,7 +35,9 @@ PLACES = 200  # The viewer keeps the place of this many files.
 MARGIN = 3  # A jump puts its line this many rows below the top.
 HSTEP = 8  # h and l move the text this many cells.
 CACHE = 8192  # The viewer keeps the colors of at most this many lines.
-CHECK = 1.0  # The viewer looks for a change of the file or of git after this many idle seconds.
+CHECK = 0.25  # The viewer looks for a change of the file or of git after this many idle seconds.
+SETTLE = 0.1  # After a change, it looks again after this long, and loads the file when it did not change again...
+LONGEST = 1.0  # ...but never later than this after the first change, so that a long write still shows.
 GIT_TIME = 10  # git stops after this many seconds.
 REPLACEMENT = "�"
 GLYPHS = {"add": "▎", "chg": "▎", "del": "▁"}
@@ -72,6 +74,26 @@ def read_lines(path):
     if len(lines) > 1 and lines[-1] == "":
         lines.pop()
     return lines, binary
+
+
+def changed_lines(old, new):
+    """Which lines differ between the lists OLD and NEW, as text for a
+    message: "lines 40-52", "line 7", or "" when they are the same. It
+    compares from both ends, so a change in the middle is found with one scan."""
+    if old == new:
+        return ""
+    n = min(len(old), len(new))
+    start = 0
+    while start < n and old[start] == new[start]:
+        start += 1
+    end = 0
+    while end < n - start and old[-1 - end] == new[-1 - end]:
+        end += 1
+    last = len(new) - end
+    first = start + 1
+    if last < first:
+        return f"{len(old) - len(new)} lines removed near line {first}" if len(old) > len(new) else ""
+    return f"line {first}" if last == first else f"lines {first}-{last}"
 
 
 def split_target(target):
@@ -215,7 +237,7 @@ class Viewer(pager.Pager):
     def load(self):
         st = os.stat(self.path)
         self.lines, self.binary = read_lines(self.path)
-        self.seen = (st.st_mtime_ns, st.st_size)
+        self.seen = (st.st_mtime_ns, st.st_size, st.st_ino)
         lang = syntax.language_of(self.path, self.lines[0] if self.lines else "") if not self.binary else None
         self.lang = lang
         self.lexer = syntax.lexer(lang) if lang else None
@@ -229,12 +251,19 @@ class Viewer(pager.Pager):
         if self.git_result is not None or self.in_repo:
             self.apply_marks()
 
-    def changed(self):
+    def stamp(self):
+        """The time, the size, and the inode of the file: one stat. None when
+        the file is gone. A program that writes a new file and renames it over
+        this one gives a new inode."""
         try:
             st = os.stat(self.path)
         except OSError:
-            return False
-        return (st.st_mtime_ns, st.st_size) != self.seen
+            return None
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+
+    def changed(self):
+        stamp = self.stamp()
+        return stamp is not None and stamp != self.seen
 
     def total(self):
         return len(self.lines)
@@ -612,19 +641,49 @@ class Viewer(pager.Pager):
     # The loop ----------------------------------------------------------------
 
     def reload(self):
+        """Load the file again, keep the place and the chosen line when the
+        file still has them, and run git and bat again. Returns the lines that
+        changed, as changed_lines says."""
+        before = self.lines
         self.load()
         self.layout()
+        self.line = min(self.line, len(self.lines))
         self.start_git()
         self.start_bat()
+        return changed_lines(before, self.lines)
+
+    def idle_timeout(self):
+        return SETTLE if self.settling else CHECK
 
     def idle(self):
+        """Look for a change of the file, one stat each CHECK seconds. After a
+        change, wait until the file stays the same for SETTLE seconds (or
+        LONGEST seconds pass), so that an agent that writes in many steps
+        causes one load. The scroll place and the chosen line stay, the
+        message says which lines changed, and git gives the marks again."""
         now = time.monotonic()
-        if now - self.checked < CHECK:
+        if not self.settling and now - self.checked < CHECK:
             return False
         self.checked = now
-        if self.changed():
-            self.reload()
+        stamp = self.stamp()
+        if stamp is None:
+            if not self.gone:
+                self.gone, self.message = True, "The file was deleted. This is its last text."
+                return True
+            return False
+        self.gone = False
+        if stamp != self.seen:
+            first = self.settling or now
+            if stamp != self.settling_stamp and now - first < LONGEST:
+                self.settling, self.settling_stamp = first, stamp
+                return False
+            self.settling = 0.0
+            self.settling_stamp = None
+            span = self.reload()
+            self.message = f"Changed on disk: {span}" if span else ""
             return True
+        self.settling = 0.0
+        self.settling_stamp = None
         if self.in_repo and not self.git_busy and self.git_stamp() != self.git_seen:
             self.start_git()
         return False
@@ -755,6 +814,9 @@ class Viewer(pager.Pager):
         self.start_bat()
         self.loop()
 
+    settling = 0.0  # When a change was first seen, while the viewer waits for the file to stay the same.
+    settling_stamp = None
+    gone = False
     match_lines = {}
     from_list = False  # True when the folder list shows the file: Backspace at the first place goes back to it.
 

@@ -10,6 +10,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Changed
 
+- The viewer sees a change of its file sooner and keeps your place. It looks four times a second instead of once (one `stat` call, about 0.001 ms), also sees a file that was replaced by a rename, and waits until a burst of writes has stopped (at most one second) before it loads the file once. It keeps the scroll place and the chosen line when the file still has them, and the status line says which lines changed (`Changed on disk: lines 40-52`) while git gives the marks again. A deleted file keeps its last text on the screen, with a message.
 - The docs explain why a popup in one window blocks the popup keys in the other windows of the same Herdr session, and how to avoid it. Herdr 0.9.5 has one popup for a session, takes the keys of every window into it, and runs no key of the configuration while a popup is open, so a key that asks "close it and open here" cannot work. The [hopen guide](docs/hopen.md#one-popup-for-the-whole-session) states the limit, and the [sessions guide](docs/sessions.md#one-session-for-each-window) shows how to give each window its own session.
 
 ### Fixed
