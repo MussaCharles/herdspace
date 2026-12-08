@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-08
+
 ### Added
 
 - The code viewer, the folder list, the project tree, the Markdown reader, and the menus of `hopen` follow the theme of Herdr. Each built-in theme has its own palette: the text, the selected row, the colors of git, the colors of the file icons, and the syntax colors of the public palette of the theme (Catppuccin, Tokyo Night, Gruvbox, One, Solarized, Nord, Kanagawa, Rosé Pine, and Vesper, with their light themes). A test checks the contrast of each pair of each theme. When the theme changes, or, with `auto`, when the computer changes between the light and the dark mode, an open viewer, list, tree, or reader draws again with the new palette. A new setting, `hopen --theme herdr|NAME` (the file `~/.config/hopen/theme`, or `HOPEN_THEME`), picks a theme that is not the theme of Herdr, and the palette action "Layout: Choose the colors of the viewer, the folder view, the tree, and the reader" lists the themes with a sample. Dracula and Catppuccin Latte keep their colors.
@@ -616,7 +618,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.30.1...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.31.0...HEAD
+[0.31.0]: https://github.com/MussaCharles/herdspace/compare/0.30.1...0.31.0
 [0.30.1]: https://github.com/MussaCharles/herdspace/compare/0.30.0...0.30.1
 [0.30.0]: https://github.com/MussaCharles/herdspace/compare/0.29.0...0.30.0
 [0.29.0]: https://github.com/MussaCharles/herdspace/compare/0.28.0...0.29.0
