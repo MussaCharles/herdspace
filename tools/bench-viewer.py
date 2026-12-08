@@ -97,6 +97,46 @@ def preview_switch(path, home):
     return (time.perf_counter() - start) * 1000
 
 
+def viewer_idle_poll(path, home):
+    """The cost of one idle poll of the viewer when the file did not change:
+    one stat. The best of 200 runs."""
+    v = fresh(path, home)
+    v.draw()
+    times = []
+    for _ in range(200):
+        v.checked = 0.0
+        start = time.perf_counter()
+        v.idle()
+        times.append((time.perf_counter() - start) * 1000)
+    return min(times)
+
+
+def viewer_reload(path, home):
+    """The time from a changed file to the redraw: read the file again, lay it
+    out, and draw. The text of one line changes in the middle."""
+    v = fresh(path, home)
+    v.draw()
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    changed = text.replace("import", "import  ", 1) if "import" in text else text + "x"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(changed)
+    try:
+        os.utime(path, (time.time() + 5, time.time() + 5))
+        start = time.perf_counter()
+        v.settling = 0.0
+        v.checked = 0.0
+        v.idle()  # The first look sees the change and waits for it to settle.
+        v.checked = 0.0
+        v.idle()
+        v.draw()
+        took = (time.perf_counter() - start) * 1000
+    finally:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    return took
+
+
 def preview_send(home):
     """The cost of the tree for one Enter on a file when a preview viewer
     runs: find the viewer of the tab, and send it the path."""
@@ -304,9 +344,13 @@ def tree_refresh(path, home):
     t.git_result = tree.load_git(t.root, t.names_for_ignore(), False)
     t.apply_git()
     t.draw()
-    probe_start = time.perf_counter()
     t.probe()
-    probe = (time.perf_counter() - probe_start) * 1000
+    probes = []
+    for _ in range(50):  # The idle probe runs again and again: the best of 50 warm runs.
+        probe_start = time.perf_counter()
+        t.probe()
+        probes.append((time.perf_counter() - probe_start) * 1000)
+    probe = min(probes)
     marker = os.path.join(t.path_of(biggest(t).rel), "bench-new-file")
     with open(marker, "w") as f:
         f.write("x")
@@ -364,6 +408,8 @@ def main():
         print(f"RESULT preview_send_ms={best(preview_send, home):.3f} (the tree sends one file to the viewer)")
         for label, (first, nxt, frame, typed) in search_big(work, home).items():
             print(f"RESULT search_100k_{label}_ms first={first:.2f} typed={typed:.2f} next={nxt:.2f} frame={frame:.2f} (/ with the count and the first match, n, and a frame with marks)")
+        print(f"RESULT viewer_idle_poll_ms={best(viewer_idle_poll, path, home):.4f} (each {viewer.CHECK} s while idle)")
+        print(f"RESULT viewer_reload_ms={best(viewer_reload, path, home):.2f} (a changed file of 10,000 lines, to the redraw)")
         hopen = os.path.join(ROOT, "bin", "hopen")
         process_start(path, home, [hopen, "--view", path])  # The first start writes the bytecode cache.
         print(f"RESULT process_start_ms={best(process_start, path, home, [hopen, '--view', path]):.1f}")

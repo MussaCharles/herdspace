@@ -246,14 +246,125 @@ class ViewerTest(Base):
         self.assertEqual(run.call_args[0][0][:3], ["sh", "-c", 'nvim +42 -- "$1"'])
         self.assertEqual(run.call_args[0][0][-1], v.path)
 
+    def edit(self, v, text, bump=1):
+        """Write TEXT in the file of V, with a new time, as an agent does."""
+        write(v.path, text)
+        now = time.time_ns() + bump * 10 ** 9
+        os.utime(v.path, ns=(now, now))
+
+    def look(self, v):
+        v.checked = 0
+        return v.idle()
+
     def test_the_file_loads_again_when_it_changes(self):
         v = self.viewer("a\n")
         v.start_git = v.start_bat = lambda: None
-        write(v.path, "a\nb\nc\n")
-        os.utime(v.path, ns=(time.time_ns(), time.time_ns() + 10 ** 9))
-        v.checked = 0
-        self.assertTrue(v.idle())
+        self.edit(v, "a\nb\nc\n")
+        self.assertFalse(self.look(v), "the first look waits to see if the file is still written")
+        self.assertEqual(v.idle_timeout(), viewer.SETTLE)
+        self.assertTrue(self.look(v))
         self.assertEqual(v.lines, ["a", "b", "c"])
+        self.assertEqual(v.message, "Changed on disk: lines 2-3")
+        self.assertEqual(v.idle_timeout(), viewer.CHECK)
+
+    def test_a_file_that_is_still_written_loads_once_when_it_stops(self):
+        v = self.viewer("a\n")
+        v.start_git = v.start_bat = lambda: None
+        loads = []
+        original = v.reload
+        v.reload = lambda: loads.append(1) or original()
+        for n in range(2, 5):
+            self.edit(v, "a\n" * n, bump=n)
+            self.assertFalse(self.look(v))
+        self.assertEqual(loads, [])
+        self.assertTrue(self.look(v))
+        self.assertEqual(len(loads), 1)
+
+    def test_a_long_write_still_shows_after_the_longest_wait(self):
+        v = self.viewer("a\n")
+        v.start_git = v.start_bat = lambda: None
+        self.edit(v, "a\nb\n", bump=1)
+        self.look(v)
+        v.settling -= viewer.LONGEST + 1  # The first change was seen long ago.
+        self.edit(v, "a\nb\nc\n", bump=2)
+        self.assertTrue(self.look(v))
+        self.assertEqual(len(v.lines), 3)
+
+    def test_the_place_and_the_chosen_line_stay(self):
+        v = self.viewer("".join(f"{n}\n" for n in range(1, 201)))
+        v.start_git = v.start_bat = lambda: None
+        v.top, v.line = 100, 120
+        self.edit(v, "".join(f"{n}\n" for n in range(1, 201)).replace("150\n", "changed\n"))
+        self.look(v)
+        self.assertTrue(self.look(v))
+        self.assertEqual((v.top, v.line), (100, 120))
+        self.assertEqual(v.message, "Changed on disk: line 150")
+
+    def test_a_shorter_file_keeps_the_place_inside_the_file(self):
+        v = self.viewer("".join(f"{n}\n" for n in range(1, 201)))
+        v.start_git = v.start_bat = lambda: None
+        v.top, v.line = 150, 180
+        self.edit(v, "".join(f"{n}\n" for n in range(1, 31)))
+        self.look(v)
+        self.assertTrue(self.look(v))
+        self.assertEqual(v.line, 30)
+        self.assertLessEqual(v.top, v.bottom())
+
+    def test_a_file_that_is_replaced_by_a_rename_loads_again(self):
+        v = self.viewer("aaaa\n")
+        v.start_git = v.start_bat = lambda: None
+        st = os.stat(v.path)
+        other = v.path + ".new"
+        write(other, "bbbb\n")
+        os.utime(other, ns=(st.st_atime_ns, st.st_mtime_ns))  # The same size and time, a new inode.
+        os.replace(other, v.path)
+        self.look(v)
+        self.assertTrue(self.look(v))
+        self.assertEqual(v.lines, ["bbbb"])
+
+    def test_a_deleted_file_keeps_its_text_and_says_so(self):
+        v = self.viewer("a\nb\n")
+        os.unlink(v.path)
+        self.assertTrue(self.look(v))
+        self.assertIn("deleted", v.message)
+        self.assertEqual(v.lines, ["a", "b"])
+        self.assertFalse(self.look(v), "it says so once")
+
+    def test_the_marks_come_again_after_a_change(self):
+        folder = self.dir
+        git(folder, "init", "-q")
+        path = write(os.path.join(folder, "m.py"), "a = 1\nb = 2\n")
+        git(folder, "add", "m.py")
+        git(folder, "commit", "-qm", "x")
+        v = screen(viewer.Viewer(path, self.home))
+        v.git_result = viewer.git_marks(path)
+        v.apply_marks()
+        self.assertEqual(v.marks, {})
+        self.edit(v, "a = 1\nb = 3\n")
+        self.look(v)
+        self.look(v)
+        for _ in range(100):
+            if not v.git_busy:
+                break
+            time.sleep(0.05)
+        v.apply_marks()
+        self.assertEqual(v.marks, {2: "chg"})
+
+    def test_changed_lines_says_which_lines_differ(self):
+        self.assertEqual(viewer.changed_lines(["a", "b"], ["a", "b"]), "")
+        self.assertEqual(viewer.changed_lines(["a", "b", "c"], ["a", "x", "c"]), "line 2")
+        self.assertEqual(viewer.changed_lines(["a"], ["a", "b", "c"]), "lines 2-3")
+        self.assertEqual(viewer.changed_lines(["a", "b", "c", "d"], ["a", "d"]), "2 lines removed near line 2")
+        self.assertEqual(viewer.changed_lines([], ["a"]), "line 1")
+
+    def test_an_idle_poll_is_one_stat(self):
+        v = self.viewer("a\n")
+        start = time.perf_counter()
+        for _ in range(200):
+            v.checked = 0
+            v.idle()
+        took = (time.perf_counter() - start) * 1000 / 200
+        self.assertLess(took, 0.1, f"{took:.4f} ms")
 
     def test_bat_colors_a_file_with_no_table(self):
         stub = os.path.join(self.dir, "bin")
