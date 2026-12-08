@@ -503,14 +503,26 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(out.returncode, 1)
         self.assertIn("needs a terminal", out.stderr)
 
-    def test_the_viewer_style_fast_start_does_not_load_the_heavy_modules(self):
+    def test_the_picker_loads_only_its_modules(self):
         import subprocess
         import sys
-        code = ("import sys; sys.path.insert(0, %r); import hopen.opener; "
-                "print(sorted(m for m in ('hopen.panes', 'hopen.palette', 'hopen.markdown', 'hopen.lists', 'subprocess', "
-                "'threading') if m in sys.modules))" % str(helpers.LIB))
-        out = subprocess.run([sys.executable, "-I", "-B", "-c", code], capture_output=True, text=True)
-        self.assertEqual(out.stdout.strip(), "[]", out.stderr)
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home, True)
+        # Run the picker with no terminal on a folder: with no terminal it only
+        # needs the import, so use --open and read the modules that loaded.
+        out = subprocess.run([sys.executable, "-I", "-B", "-X", "importtime", str(helpers.MAIN), "hopen", "dev",
+                              str(helpers.BIN), "--open"], capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL, env={"HOME": home, "PATH": os.environ.get("PATH", "")})
+        loaded = {line.split("|")[-1].strip() for line in out.stderr.splitlines() if "|" in line}
+        # Some systems load more modules at each start of Python, for example
+        # Ubuntu loads threading for apport. Those do not count.
+        bare = subprocess.run([sys.executable, "-I", "-B", "-X", "importtime", "-c", "pass"], capture_output=True,
+                              text=True)
+        loaded -= {line.split("|")[-1].strip() for line in bare.stderr.splitlines() if "|" in line}
+        self.assertIn("hopen.opener", loaded)
+        for heavy in ("hopen.panes", "hopen.palette", "hopen.markdown", "hopen.reader", "hopen.main", "hopen.cli",
+                      "hopen.lists", "subprocess", "threading"):
+            self.assertNotIn(heavy, loaded)
 
 
 class PseudoTerminalTest(Base):
