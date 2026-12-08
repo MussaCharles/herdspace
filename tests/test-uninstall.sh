@@ -57,8 +57,12 @@ seed "$H" '
   install_file "${REPO_ROOT}/config/shell/zshrc.zsh" "${HOME}/.config/herdspace/zshrc.zsh"
   install_file "${REPO_ROOT}/config/shell/extras.zsh" "${HOME}/.config/herdspace/extras.zsh"
   install_tree "${REPO_ROOT}/config/templates" "${HOME}/.config/hopen/templates"
-  install_file "${REPO_ROOT}/config/nvim/init.lua" "${HOME}/.config/herdspace-nvim/init.lua"
-  cp "${REPO_ROOT}/config/nvim/lazy-lock.json" "${HOME}/.config/herdspace-nvim/lazy-lock.json"
+  mkdir -p "${HOME}/.config/herdspace-nvim" "${HOME}/.local/opt/neovim/bin" "${STATE_DIR}/installed"
+  echo "-- the Neovim of an older herdspace" >"${HOME}/.config/herdspace-nvim/init.lua"
+  manifest_set "${HOME}/.config/herdspace-nvim/init.lua" "$(file_sha "${HOME}/.config/herdspace-nvim/init.lua")"
+  echo "{}" >"${HOME}/.config/herdspace-nvim/lazy-lock.json"
+  echo "#!/bin/sh" >"${HOME}/.local/opt/neovim/bin/nvim"; echo sha >"${STATE_DIR}/installed/neovim"
+  ln -sfn "${HOME}/.local/opt/neovim/bin/nvim" "${HOME}/.local/bin/nvim"
   mkdir -p "${HOME}/.local/share/herdspace-nvim/lazy" && echo plugin >"${HOME}/.local/share/herdspace-nvim/lazy/x"
   sed "s|@HOME@|${HOME}|g" "${REPO_ROOT}/bootstrap/service/herdr.service" >"${HOME}/unit.tmp"
   install_file "${HOME}/unit.tmp" "${HOME}/.config/systemd/user/herdr.service"; rm "${HOME}/unit.tmp"
@@ -124,6 +128,8 @@ gone "$H/.local/lib/herdspace" 'the modules of the herdspace command are gone'
 gone "$H/.config/hopen" 'the folder of the templates is gone'
 gone "$H/.config/herdspace-nvim" 'the Neovim folder with no change is gone'
 gone "$H/.local/share/herdspace-nvim" 'the plugins of the herdspace Neovim are gone'
+gone "$H/.local/opt/neovim" 'the Neovim that an older setup unpacked is gone'
+gone "$H/.local/bin/nvim" 'the link to that Neovim is gone'
 gone "$H/.config/herdspace/zshrc.zsh" 'the shell file is gone'
 gone "$H/.local/share/herdspace" 'the state folder is gone'
 gone "$H/.cache/herdspace" 'the cache folder is gone'

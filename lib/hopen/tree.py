@@ -704,7 +704,7 @@ class Tree(pager.Pager):
                 return
             place.where = where
         elif not panes.editor_pane(place.tab):
-            # No Neovim in the tab to take the file: open the viewer on the
+            # No Neovim or Vim in the tab to take the file: open the viewer on the
             # right of the pane beside the tree, so that the tree keeps its width.
             beside = self.beside(place.pane)
             if beside:

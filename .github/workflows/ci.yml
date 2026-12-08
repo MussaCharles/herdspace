@@ -59,8 +59,8 @@ jobs:
         run: tests/test-install.sh
       - name: Release file comparison
         run: tests/test-verify-release.sh
-      - name: Neovim plugin step
-        run: tests/test-nvim-plugins.sh
+      - name: Remove the Neovim of an older herdspace
+        run: tests/test-remove-neovim.sh
       - name: Running sessions during the setup
         run: tests/test-running-sessions.sh
       - name: Docs-only detection
@@ -135,8 +135,6 @@ jobs:
         timeout-minutes: 30
         env:
           IMAGE: ${{ matrix.image }}
-          # The weekly run also installs the Neovim language tools.
-          FULL: ${{ github.event_name == 'schedule' && '1' || '0' }}
         run: tests/run-linux.sh "$IMAGE"
       - name: Prerequisites step
         # The test makes its own containers, so one image of each runner is enough.
@@ -199,10 +197,10 @@ jobs:
       # The runner is a throwaway Mac, so the real setup runs on it.
       - name: Real server setup
         if: needs.changes.outputs.code == 'true'
-        run: ./bootstrap.sh server --yes --skip-nvim-tools </dev/null
+        run: ./bootstrap.sh server --yes </dev/null
       - name: Server check
         if: needs.changes.outputs.code == 'true'
-        run: ./bootstrap.sh server --check --skip-nvim-tools </dev/null
+        run: ./bootstrap.sh server --check </dev/null
       - name: macOS scripts with stubs
         if: needs.changes.outputs.code == 'true'
         run: tests/run-macos.sh
@@ -212,11 +210,6 @@ jobs:
       - name: Ctrl-C at a terminal
         if: needs.changes.outputs.code == 'true'
         run: tests/test-ctrl-c.sh
-      - name: The Neovim plugin step with a real Neovim
-        if: needs.changes.outputs.code == 'true'
-        # The Linux fast checks have no Neovim, so they skip the case with a
-        # failed lazy.nvim download. The setup above installed Neovim here.
-        run: tests/test-nvim-plugins.sh
       - name: The uninstall after a stopped setup, with the bash of macOS
         if: needs.changes.outputs.code == 'true'
         # /bin/bash, bash 3.2, comes first: a Homebrew bash on the PATH
@@ -226,6 +219,7 @@ jobs:
           ln -sf /bin/bash "$RUNNER_TEMP/bash32/bash"
           PATH="$RUNNER_TEMP/bash32:$PATH" tests/test-partial-setup.sh
           PATH="$RUNNER_TEMP/bash32:$PATH" tests/test-uninstall.sh
+          PATH="$RUNNER_TEMP/bash32:$PATH" tests/test-remove-neovim.sh
       - name: Show the logs
         if: failure()
         run: tail -n 80 tests/.work/*.log || true

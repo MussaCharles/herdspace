@@ -12,9 +12,6 @@ setup_server_files() {
   HERDR_CONFIG_BEFORE="$(file_sha "${HOME}/.config/herdr/config.toml" 2>/dev/null || true)"
   install_herdr_config
   install_file "${REPO_ROOT}/config/lazygit/config.yml" "${lazygit_dir}/config.yml"
-  move_old_nvim
-  # Neovim owns lazy-lock.json after the first start. :Lazy update changes it.
-  SEED_ONLY="lazy-lock.json" install_tree "${REPO_ROOT}/config/nvim" "$NVIM_DIR"
   # The modules of hopen go first, so that a new hopen never runs without them.
   install_tree "${REPO_ROOT}/lib/hopen" "${HOME}/.local/lib/hopen"
   # The bash modules of an older hopen, which the Python package replaced.
@@ -46,6 +43,8 @@ source "${REPO_ROOT}/lib/herdspace/herdrconf.sh"
 source "${REPO_ROOT}/lib/herdspace/prefix.sh"
 # shellcheck source=lib/herdspace/tools.sh
 source "${REPO_ROOT}/lib/herdspace/tools.sh"
+# shellcheck source=lib/herdspace/neovim.sh
+source "${REPO_ROOT}/lib/herdspace/neovim.sh"
 
 # install_herdr_config installs the Herdr configuration. The choices of the
 # person stay: the prefix ("herdspace prefix"), the theme, and the accent
@@ -64,229 +63,31 @@ install_herdr_config() {
   info "Your Herdr choices stay: $(hc_saved_list). See: herdspace prefix, herdspace theme, herdspace color"
 }
 
-# The herdspace editor is Neovim with NVIM_APPNAME=herdspace-nvim: its files are
-# in ~/.config/herdspace-nvim, and its plugins in ~/.local/share/herdspace-nvim.
-# ~/.config/nvim stays the folder of the person.
-export HS_NVIM_APPNAME="herdspace-nvim"
-NVIM_DIR="${HOME}/.config/${HS_NVIM_APPNAME}"
-NVIM_DATA="${HOME}/.local/share/${HS_NVIM_APPNAME}"
-OLD_NVIM_DIR="${HOME}/.config/nvim"
+# Neovim is not part of herdspace any more: the viewer of hopen reads, and the
+# editor of the person edits. An update from a release that installed Neovim
+# removes what that setup installed, and nothing else. See lib/herdspace/neovim.sh.
+# KEEP_NEOVIM=1 (--keep-neovim) or --keep-existing skips the removal.
+keep_neovim() { [ "${KEEP_NEOVIM:-0}" = "1" ] || [ "$MODE" = "keep" ]; }
 
-# hs_nvim runs the herdspace editor.
-hs_nvim() { NVIM_APPNAME="$HS_NVIM_APPNAME" nvim "$@"; }
+# neovim_retired succeeds when no file of the herdspace Neovim is left, or when
+# the person keeps it.
+neovim_retired() { keep_neovim || ! nv_pending; }
 
-# old_nvim_is_herdspace succeeds if ~/.config/nvim holds only files that an
-# older herdspace wrote and no person changed, the files that Neovim writes
-# itself, and the backups of the setup.
-old_nvim_is_herdspace() {
-  local file src sha status
-  [ -d "$OLD_NVIM_DIR" ] && [ ! -L "$OLD_NVIM_DIR" ] || return 1
-  while IFS= read -r file <&3; do
-    case "$file" in lazy-lock.json | lazyvim.json | *.bak-*) continue ;; esac
-    src="${REPO_ROOT}/config/nvim/${file}"
-    [ -f "${OLD_NVIM_DIR}/${file}" ] && [ ! -L "${OLD_NVIM_DIR}/${file}" ] || return 1
-    if [ -f "$src" ]; then
-      status="$(file_status "$src" "${OLD_NVIM_DIR}/${file}")"
-      case "$status" in current | outdated) ;; *) return 1 ;; esac
-    else
-      # A file that herdspace no longer ships, from an older version.
-      sha="$(file_sha "${OLD_NVIM_DIR}/${file}")"
-      known_old "$src" "$sha" || return 1
-    fi
-  done 3< <(cd "$OLD_NVIM_DIR" && find . \( -type f -o -type l \) | sed 's|^\./||')
+retire_neovim() {
+  info "herdspace no longer needs Neovim: the viewer reads, and your own editor edits. This removes what an older herdspace installed (not a Neovim or a configuration of yours):"
+  # shellcheck disable=SC2034 # run_part in bootstrap/lib/run.sh reads it.
+  neovim_remove || PART_RESULT=failed
+  neovim_stays
 }
 
-# OWN_NVIM_ANSWER keeps the answer "keep" about your own ~/.config/nvim, so
-# that the next update does not ask again.
-OWN_NVIM_ANSWER="${STATE_DIR}/own-nvim"
-
-# own_nvim_note says that your own Neovim stays, and how to start the
-# herdspace editor. Once in each run, so that an update with no change in your
-# editor does not surprise you.
-own_nvim_note() {
-  info "Your own $(short_home "$OLD_NVIM_DIR") stays, and nvim starts it. For the herdspace editor, run: NVIM_APPNAME=${HS_NVIM_APPNAME} nvim. See https://github.com/MussaCharles/herdspace/blob/main/docs/setup.md#your-neovim-files"
-  [ ! -f "$OWN_NVIM_ANSWER" ] || info "The setup does not ask again about it. To be asked in the next update, run: rm $(short_home "$OWN_NVIM_ANSWER")"
-}
-
-# show_nvim_diff shows the difference between your own ~/.config/nvim and the
-# Neovim files of herdspace, in the pager.
-show_nvim_diff() {
-  local src="${REPO_ROOT}/config/nvim"
-  printf '\n  The difference between %s (your files, -) and the herdspace editor (+).\n' "$(short_home "$OLD_NVIM_DIR")"
-  if have git; then
-    printf '  It opens in a pager. Press q to come back to the question.\n'
-    sleep 1
-    git --no-pager diff --no-index --color=always -- "$OLD_NVIM_DIR" "$src" | ${PAGER:-less -R} || true
-  else
-    diff -ru "$OLD_NVIM_DIR" "$src" | ${PAGER:-cat} || true
-  fi
-}
-
-# decide_own_nvim sets DECISION to keep or replace for your own
-# ~/.config/nvim. --keep-existing, "keep all", a saved answer, and a run with
-# no terminal keep it. --replace-all and "replace all" use the herdspace
-# editor. Else the setup asks, and saves a keep answer.
-decide_own_nvim() {
-  local answer
-  case "$MODE" in
-    keep) DECISION="keep"; return 0 ;;
-    replace) DECISION="replace"; return 0 ;;
-  esac
-  if [ "$ASK_ALL" = "keep" ] || [ "$ASK_ALL" = "replace" ]; then
-    DECISION="$ASK_ALL"
-    return 0
-  fi
-  # --yes gives the answer of Enter: keep your own Neovim. It saves no
-  # answer, so that a run at a terminal can still ask.
-  if [ "${ASSUME_YES:-0}" = "1" ] && [ ! -f "$OWN_NVIM_ANSWER" ]; then
-    DECISION="keep"
-    yes_note "Kept your own $(short_home "$OLD_NVIM_DIR"). The herdspace editor starts with: NVIM_APPNAME=herdspace-nvim nvim"
-    return 0
-  fi
-  if [ -f "$OWN_NVIM_ANSWER" ] || [ ! -t 0 ]; then
-    DECISION="keep"
-    return 0
-  fi
-  while true; do
-    printf '\n  %s%sYou have your own %s, and nvim starts it.%s\n' "$C_BOLD" "$C_CYAN" "$(short_home "$OLD_NVIM_DIR")" "$C_RESET"
-    printf '  The herdspace editor has its own folder, %s.\n\n' "$(short_home "$NVIM_DIR")"
-    ui_key k "Keep your own Neovim. The setup does not ask again" "(Enter)"
-    ui_key r "Use the herdspace editor (your folder goes to a backup)"
-    ui_key d "Show the difference" "(q comes back)"
-    printf '\n  Your choice: '
-    IFS= read -r answer || answer="k"
-    case "$answer" in
-      r | replace) DECISION="replace"; return 0 ;;
-      d | diff) show_nvim_diff ;;
-      k | keep | "")
-        DECISION="keep"
-        mkdir -p "$(dirname "$OWN_NVIM_ANSWER")"
-        echo keep >"$OWN_NVIM_ANSWER"
-        return 0
-        ;;
-    esac
-  done
-}
-
-# backup_old_nvim moves ~/.config/nvim to a backup folder.
-backup_old_nvim() {
-  local backup="${OLD_NVIM_DIR}.bak-${STAMP}"
-  mv "$OLD_NVIM_DIR" "$backup"
-  before_note_backup "$OLD_NVIM_DIR" "$backup"
-  BACKUP_LIST="${BACKUP_LIST}${OLD_NVIM_DIR}
-"
-  CHANGED=$((CHANGED + 1))
-  NVIM_BACKUP="$backup"
-}
-
-# move_old_nvim moves the Neovim files of an older herdspace out of
-# ~/.config/nvim, to a backup folder. For a folder with files of the person,
-# decide_own_nvim decides.
-move_old_nvim() {
-  if ! old_nvim_is_herdspace; then
-    [ -e "$OLD_NVIM_DIR" ] && [ "${NVIM_APPNAME:-}" != "$HS_NVIM_APPNAME" ] || return 0
-    if [ "$MODE" = "check" ]; then
-      own_nvim_note
-      return 0
-    fi
-    decide_own_nvim
-    if [ "$DECISION" = "replace" ]; then
-      backup_old_nvim
-      info "Your own $(short_home "$OLD_NVIM_DIR") is now in $(short_home "$NVIM_BACKUP"). In a new shell, nvim starts the herdspace editor."
-    else
-      own_nvim_note
-    fi
-    return 0
-  fi
-  if [ "$MODE" = "check" ]; then
-    note_todo "${OLD_NVIM_DIR} holds the Neovim files of an older herdspace"
-    return 0
-  fi
-  backup_old_nvim
-  info "The herdspace Neovim files are now in $(short_home "$NVIM_DIR"). The old $(short_home "$OLD_NVIM_DIR") is in $(short_home "$NVIM_BACKUP")."
-  info "The old plugins in $(short_home "${HOME}/.local/share/nvim") stay. You can remove them."
-}
-
-# done_ready and done_mark use small files to record finished long steps.
-done_ready() { [ -f "${STATE_DIR}/done/$1" ] && [ "$(cat "${STATE_DIR}/done/$1")" = "$2" ]; }
-
-done_mark() {
-  mkdir -p "${STATE_DIR}/done"
-  printf '%s' "$2" >"${STATE_DIR}/done/$1"
-}
-
-nvim_lock_sha() { file_sha "${REPO_ROOT}/config/nvim/lazy-lock.json"; }
-
-# nvim_lazy_loads succeeds when lazy.nvim, the plugin manager, loads. A
-# folder alone is not enough: a stopped download can leave a part of it. The
-# check starts Neovim with only lazy.nvim, so it downloads nothing.
-nvim_lazy_loads() {
-  local lazy="${NVIM_DATA}/lazy/lazy.nvim"
-  [ -f "${lazy}/lua/lazy/core/config.lua" ] || return 1
-  hs_limit 60 nvim --headless --clean --cmd "set rtp^=${lazy}" \
-    "+lua vim.cmd(pcall(require, 'lazy.core.config') and 'qa!' or 'cq!')" </dev/null >/dev/null 2>&1
-}
-
-nvim_plugins_ready() {
-  have nvim && [ -d "${NVIM_DATA}/lazy/LazyVim" ] && done_ready herdspace-nvim-plugins "$(nvim_lock_sha)" && nvim_lazy_loads
-}
-
-# HS_NVIM_PLUGIN_RETRY is the command that downloads the plugins again by hand.
-HS_NVIM_PLUGIN_RETRY="NVIM_APPNAME=${HS_NVIM_APPNAME} nvim --headless \"+Lazy! restore\" +qa"
-
-# install_nvim_plugins restores the plugins of lazy-lock.json. Lazy can exit 0
-# when a download fails, so the step looks for LazyVim and checks that
-# lazy.nvim loads, and tries one more time. Each try stops after
-# HS_NVIM_PLUGIN_LIMIT seconds (600), so a download that hangs cannot stop
-# the setup. When the plugins are still missing, the step warns, writes no
-# done mark, and the summary says "failed". The next run tries again.
-# nvim_plugin_total and nvim_plugin_count give the progress of the plugin step:
-# the plugins in lazy-lock.json, and the plugin folders that exist.
-nvim_plugin_total() { grep -c '": {' "${NVIM_DIR}/lazy-lock.json" 2>/dev/null || echo 0; }
-nvim_plugin_count() { find "${NVIM_DATA}/lazy" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' '; }
-
-install_nvim_plugins() {
-  local _try ready=0
-  for _try in 1 2; do
-    hs_limit "${HS_NVIM_PLUGIN_LIMIT:-600}" env NVIM_APPNAME="$HS_NVIM_APPNAME" nvim --headless "+Lazy! restore" +qa </dev/null >/dev/null 2>&1 &
-    ui_wait $! "Neovim plugins" "$(nvim_plugin_total)" nvim_plugin_count || true
-    if [ -d "${NVIM_DATA}/lazy/LazyVim" ] && nvim_lazy_loads; then ready=1; break; fi
-  done
-  if [ "$ready" -eq 0 ]; then
-    warn "Neovim could not download its plugins. Check the network, and run the setup again, or run: ${HS_NVIM_PLUGIN_RETRY}"
-    # shellcheck disable=SC2034 # run_part in bootstrap/lib/run.sh reads it.
-    PART_RESULT=failed
-    return 0
-  fi
-  done_mark herdspace-nvim-plugins "$(nvim_lock_sha)"
-}
-
-nvim_tools_ready() {
-  [ "${SKIP_NVIM_TOOLS:-0}" = "1" ] && return 0
-  have nvim && done_ready herdspace-nvim-tools "$(nvim_lock_sha)"
-}
-
-# The language servers that tools/nvim-wait.lua installs, and the progress of the step.
-NVIM_SERVERS="vtsls json-lsp lua-language-server marksman pyright ruff taplo"
-nvim_tool_count() {
-  local name n=0
-  for name in $NVIM_SERVERS; do
-    [ ! -d "${NVIM_DATA}/mason/packages/${name}" ] || n=$((n + 1))
-  done
-  echo "$n"
-}
-
-install_nvim_tools() {
-  info "This can take some minutes."
-  # The first start installs the parser compiler. The second start builds the
-  # parsers, and Neovim builds them only after it opens a file.
-  local _pass total
-  total="$(echo $NVIM_SERVERS | wc -w | tr -d ' ')"
-  for _pass in 1 2; do
-    hs_nvim --headless "${REPO_ROOT}/README.md" "+luafile ${REPO_ROOT}/tools/nvim-wait.lua" >/dev/null 2>&1 &
-    ui_wait $! "Neovim language tools" "$total" nvim_tool_count || warn "Neovim did not finish all its language tools."
-  done
-  done_mark herdspace-nvim-tools "$(nvim_lock_sha)"
+# note_neovim_kept says once that herdspace no longer needs Neovim, for a
+# person who keeps the Neovim that an older herdspace installed.
+note_neovim_kept() {
+  [ "$MODE" != "check" ] && keep_neovim && nv_pending || return 0
+  [ ! -f "${STATE_DIR}/neovim-note" ] || return 0
+  info "The Neovim that an older herdspace installed stays, because you asked. herdspace no longer needs it. To remove it, run: herdspace remove neovim"
+  mkdir -p "$STATE_DIR"
+  : >"${STATE_DIR}/neovim-note"
 }
 
 server_answers() {
@@ -508,8 +309,8 @@ setup_optional_tools() {
 }
 
 setup_server_common() {
-  run_part "Neovim plugins" nvim_plugins_ready install_nvim_plugins
-  run_part "Neovim language tools" nvim_tools_ready install_nvim_tools
+  run_part "Remove the old Neovim" neovim_retired retire_neovim
+  note_neovim_kept
   run_part "Auto Title plugin" auto_title_ready install_auto_title
   run_part "Agent integrations and skill" agents_ready install_agents
   setup_optional_tools

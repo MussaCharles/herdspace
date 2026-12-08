@@ -9,26 +9,25 @@ hjson() { python3 -I "$ROOT/tests/herdr_json.py" "$@"; }
 export PATH="${HOME}/.local/bin:${PATH}"
 failures=0
 pass() { printf 'PASS %s\n' "$1"; }
-fail() { printf 'FAIL %s\n' "$1"; failures=$((failures + 1)); }
+failed_names=
+fail() { printf 'FAIL %s\n' "$1"; failures=$((failures + 1)); failed_names="${failed_names}  - $1"$'\n'; }
 check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$name"; else fail "$name"; fi; }
 contains() { case "$1" in *"$2"*) pass "$3" ;; *) fail "$3: wanted [$2] in [${1:0:300}]" ;; esac; }
 lacks() { case "$1" in *"$2"*) fail "$3: found [$2]" ;; *) pass "$3" ;; esac; }
 same() { check "$1" cmp -s "$2" "$3"; }
 
-for tool in herdr nvim lazygit delta eza zoxide fzf rg bat fd hopen herdr-update-check herdspace; do
+for tool in herdr lazygit delta eza zoxide fzf rg bat fd hopen herdr-update-check herdspace; do
   check "command ${tool}" command -v "$tool"
 done
-check 'nvim runs' nvim --version
 check 'delta runs' delta --version
 check 'eza runs' eza --version
 
 same 'herdr configuration' "$ROOT/config/herdr/config.toml" "$HOME/.config/herdr/config.toml"
 if [ "$PLATFORM" = linux ]; then lg="$HOME/.config/lazygit"; else lg="$HOME/Library/Application Support/lazygit"; fi
 same 'lazygit configuration' "$ROOT/config/lazygit/config.yml" "$lg/config.yml"
-same 'neovim keys' "$ROOT/config/nvim/lua/config/keymaps.lua" "$HOME/.config/herdspace-nvim/lua/config/keymaps.lua"
+# Neovim is not part of herdspace: the setup installs none of it, and writes nothing in ~/.config/nvim.
 [ ! -e "$HOME/.config/nvim" ] && pass 'the setup writes nothing in ~/.config/nvim' || fail 'the setup writes nothing in ~/.config/nvim'
-# The herdspace editor runs with NVIM_APPNAME, as the herdspace shell sets it.
-export NVIM_APPNAME=herdspace-nvim
+[ ! -e "$HOME/.config/herdspace-nvim" ] && [ ! -e "$HOME/.local/share/herdspace-nvim" ] && [ ! -e "$HOME/.local/opt/neovim" ] && pass 'the setup installs no Neovim of its own' || fail 'the setup installs no Neovim of its own'
 same 'herdspace shell' "$ROOT/config/shell/zshrc.zsh" "$HOME/.config/herdspace/zshrc.zsh"
 contains "$(cat "$HOME/.zshrc")" '# >>> herdspace >>>' 'zshrc loads the herdspace shell from a block'
 same 'p10k' "$ROOT/config/shell/p10k.zsh" "$HOME/.p10k.zsh"
@@ -58,152 +57,6 @@ git -C "$work" -c user.name=t -c user.email=t@example.com commit -q --allow-empt
 lg_out="$(cd "$work" && python3 "$ROOT/tests/pty_run.py" 8 'q' lazygit 2>&1)"
 contains "$lg_out" 'Status' 'lazygit opens'
 lacks "$lg_out" 'field' 'lazygit accepts its configuration'
-
-# Neovim loads the configuration and the preview logic works.
-# The body runs in pcall, and Neovim always quits: a headless Neovim with an
-# error before its qa! waits forever, and once held a CI job until its limit.
-cat >"$work/test.lua" <<'LUA'
-local ok, err = pcall(function()
-local preview = require("preview")
-local a, b = vim.fn.tempname(), vim.fn.tempname()
-vim.fn.writefile({ "a" }, a); vim.fn.writefile({ "b" }, b)
-preview.open(a)
-local first = preview.current()
-preview.open(b)
-local result = {
-  ok = pcall(require, "neo-tree"),
-  colors = vim.g.colors_name,
-  replaced = not vim.api.nvim_buf_is_valid(first),
-  current = preview.current() ~= nil,
-}
-preview.pin()
-result.pinned = preview.current() == nil
-result.confirm = vim.o.confirm
-result.netrw_off = vim.g.loaded_netrw == 1
-result.flush = vim.api.nvim_get_hl(0, { name = "Normal" }).bg == nil
-result.venv = require("lazy.core.config").plugins["venv-selector.nvim"] ~= nil
-local md = require("lazy.core.plugin").values(require("lazy.core.config").plugins["render-markdown.nvim"], "opts", false)
-result.md_icons = #(md.heading and md.heading.icons or {})
-result.md_checkbox = md.checkbox and md.checkbox.enabled == true
-result.image_off = not (Snacks.config.image and Snacks.config.image.enabled)
-result.ctrl_q = vim.fn.maparg("<C-q>", "n") ~= ""
-vim.fn.writefile({ vim.json.encode(result) }, vim.env.RESULT)
-end)
-if not ok then vim.fn.writefile({ vim.json.encode({ error = tostring(err) }) }, vim.env.RESULT) end
-vim.cmd("qa!")
-LUA
-# perl stops Neovim after 40 seconds with SIGALRM, also on macOS, which has no timeout command.
-(cd "$work" && RESULT="$work/result.json" perl -e 'alarm shift; exec @ARGV or die' 40 nvim --headless "+luafile $work/test.lua" >"$work/test.out" 2>&1)
-rc=$?
-nv="$(cat "$work/result.json" 2>/dev/null)"
-if [ "$rc" -eq 0 ] && [ -n "$nv" ]; then pass 'the Neovim check ends'; else fail "the Neovim check ends: exit ${rc}"; tail -n 20 "$work/test.out" | sed 's/^/  nvim: /'; fi
-lacks "$nv" '"error"' 'the Neovim check runs with no error'
-contains "$nv" '"colors":"onedark"' 'neovim theme'
-contains "$nv" '"ok":true' 'neo-tree loads'
-contains "$nv" '"replaced":true' 'preview replaces the old buffer'
-contains "$nv" '"pinned":true' 'pin keeps the buffer'
-contains "$nv" '"confirm":true' 'neovim asks before it quits with unsaved changes'
-contains "$nv" '"netrw_off":true' 'netrw shows no folder listing in the editor'
-contains "$nv" '"flush":true' 'the editor has the background of the terminal'
-contains "$nv" '"venv":true' 'the Python venv selector is set up'
-contains "$nv" '"md_icons":6' 'Markdown headings show icons'
-contains "$nv" '"md_checkbox":true' 'Markdown checkboxes show as boxes'
-contains "$nv" '"image_off":true' 'Neovim shows no images, because they make it slow'
-contains "$nv" '"ctrl_q":true' 'Ctrl+Q is mapped at startup'
-
-# `nvim .` opens the file tree and an empty editor, with no folder buffer.
-cat >"$work/tree.lua" <<'LUA'
-vim.defer_fn(function()
-  local tree, folder = false, false
-  local focused = vim.bo[vim.api.nvim_get_current_buf()].filetype == "neo-tree"
-  for _, win in ipairs(vim.api.nvim_list_wins()) do
-    local buf = vim.api.nvim_win_get_buf(win)
-    if vim.bo[buf].filetype == "neo-tree" then tree = true end
-    local name = vim.api.nvim_buf_get_name(buf)
-    if name ~= "" and vim.fn.isdirectory(name) == 1 then folder = true end
-  end
-  vim.fn.writefile({ vim.json.encode({ tree = tree, folder = folder, focused = focused }) }, vim.env.RESULT)
-  vim.cmd("qa!")
-end, 3000)
-LUA
-# NVIM_LIMIT is the most seconds that a Neovim check can take. pty_run.py ends
-# when Neovim quits, so a fast machine does not wait for it. A slow runner
-# took more than 12 seconds to start Neovim and write the result.
-NVIM_LIMIT=40
-tree_out="$(cd "$work" && RESULT="$work/tree.json" python3 "$ROOT/tests/pty_run.py" "$NVIM_LIMIT" '' nvim . "+luafile $work/tree.lua" >/dev/null 2>&1; cat "$work/tree.json" 2>/dev/null)"
-contains "$tree_out" '"tree":true' 'nvim . opens the file tree'
-contains "$tree_out" '"folder":false' 'nvim . keeps no folder buffer in the editor'
-contains "$tree_out" '"focused":true' 'nvim . puts the cursor in the file tree'
-
-# A Markdown file opens with no warnings and no spell marks, because the
-# files are for reading.
-printf '# A\n#### B\nteh  \n' >"$work/read.md"
-cat >"$work/read.lua" <<'LUA'
-vim.defer_fn(function()
-  vim.fn.writefile({ vim.json.encode({
-    diag = vim.diagnostic.is_enabled(),
-    spell = vim.wo.spell,
-    ft = vim.bo.filetype,
-  }) }, vim.env.RESULT)
-  vim.cmd("qa!")
-end, 3000)
-LUA
-read_out="$(cd "$work" && RESULT="$work/read.json" python3 "$ROOT/tests/pty_run.py" "$NVIM_LIMIT" '' nvim read.md "+luafile $work/read.lua" >"$work/read.screen" 2>&1; cat "$work/read.json" 2>/dev/null)"
-# With no result, show the last screen of Neovim, so that a CI log says what
-# stopped it, for example a question.
-[ -n "$read_out" ] || { echo "  screen: the Neovim screen of the Markdown check:"; grep -v '^[[:space:]]*$' "$work/read.screen" | tail -n 15 | sed 's/^/  screen: /'; }
-contains "$read_out" '"ft":"markdown"' 'a Markdown file opens as Markdown'
-contains "$read_out" '"diag":false' 'the editor shows no warnings'
-contains "$read_out" '"spell":false' 'a Markdown file has no spell marks'
-# herdspace editor normal keeps the defaults of LazyVim: the warnings are on,
-# and herdspace adds no rule against the spell marks. A Lua file has no spell
-# check, so no question about a spell file can stop Neovim.
-mkdir -p "$HOME/.config/herdspace" && echo normal >"$HOME/.config/herdspace/editor"
-printf 'local x = 1\n' >"$work/normal.lua"
-cat >"$work/normal-check.lua" <<'LUA'
-vim.defer_fn(function()
-  vim.fn.writefile({ vim.json.encode({
-    diag = vim.diagnostic.is_enabled(),
-    no_spell_rule = pcall(vim.api.nvim_get_autocmds, { group = "herdspace_no_spell" }),
-  }) }, vim.env.RESULT)
-  vim.cmd("qa!")
-end, 3000)
-LUA
-rm -f "$work/normal.json"
-(cd "$work" && RESULT="$work/normal.json" python3 "$ROOT/tests/pty_run.py" "$NVIM_LIMIT" '' nvim normal.lua "+luafile $work/normal-check.lua" >"$work/normal.screen" 2>&1)
-normal_out="$(cat "$work/normal.json" 2>/dev/null)"
-contains "$normal_out" '"diag":true' 'herdspace editor normal shows the warnings'
-contains "$normal_out" '"no_spell_rule":false' 'herdspace editor normal adds no rule against the spell marks'
-[ -n "$normal_out" ] || tail -c 1500 "$work/normal.screen" | tr -cd '[:print:]\n' | sed 's/^/  screen: /'
-rm -f "$HOME/.config/herdspace/editor"
-
-# Over SSH, "yy" sends the line as OSC 52 to the outer terminal, and "p"
-# pastes the same line back with no question to the terminal.
-printf 'copy me\n' >"$work/copy.txt"
-cat >"$work/copy.lua" <<'LUA'
-vim.defer_fn(function()
-  vim.cmd("normal! yyp")
-  vim.fn.writefile({ vim.json.encode({
-    provider = vim.g.clipboard and vim.g.clipboard.name or "",
-    lines = vim.api.nvim_buf_line_count(0),
-  }) }, vim.env.RESULT)
-  vim.defer_fn(function() vim.cmd("qa!") end, 300)
-end, 3000)
-LUA
-rm -f "$work/copy.json" "$work/copy.raw"
-(cd "$work" && RESULT="$work/copy.json" PTY_RAW="$work/copy.raw" python3 "$ROOT/tests/pty_run.py" "$NVIM_LIMIT" '' env SSH_CONNECTION='10.0.0.1 1 10.0.0.2 22' nvim copy.txt "+luafile $work/copy.lua" >/dev/null 2>&1)
-copy_out="$(cat "$work/copy.json" 2>/dev/null)"
-contains "$copy_out" '"provider":"herdspace OSC 52"' 'over SSH the editor copies with OSC 52'
-contains "$copy_out" '"lines":2' 'over SSH p pastes the line that yy copied'
-if LC_ALL=C grep -q "]52;c;$(printf 'copy me\n' | base64)" "$work/copy.raw" 2>/dev/null; then
-  pass 'over SSH yy sends the line to the outer terminal'
-else
-  fail 'over SSH yy sends the line to the outer terminal'
-fi
-# With no SSH and no Herdr, the editor keeps the clipboard of LazyVim.
-rm -f "$work/copy.json"
-(cd "$work" && RESULT="$work/copy.json" python3 "$ROOT/tests/pty_run.py" "$NVIM_LIMIT" '' env -u SSH_CONNECTION -u TERM_PROGRAM nvim copy.txt "+luafile $work/copy.lua" >/dev/null 2>&1)
-contains "$(cat "$work/copy.json" 2>/dev/null)" '"provider":""' 'with no SSH the editor keeps the system clipboard'
 
 # Herdr itself. This server is throwaway, so a stop is safe.
 server_up() { case "$(herdr workspace list 2>/dev/null)" in *workspace_list*) return 0 ;; *) return 1 ;; esac; }
@@ -290,12 +143,26 @@ contains "$attach_all" 'status=0' 'hopen --all attaches to the named session'
 contains "$(hopen --all no-such-list 2>&1)" 'No project list' 'hopen --all rejects an unknown name'
 
 # hopen --find and --grep open a file, or a search result at its line.
-mkdir -p "$work/hb-find/src"
+mkdir -p "$work/hb-find/src" "$work/bin"
+# A stub editor that ends at once. Its name is nano, so it gets +LINE.
+printf '#!/bin/sh\necho "OPENED $*"\n' >"$work/bin/nano"
+chmod 755 "$work/bin/nano"
 printf 'one\ntwo needle()\n' >"$work/hb-find/src/a.txt"
-found="$(cd "$work/hb-find" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color EDITOR='echo OPENED' hopen --find 2>&1)"
-contains "$found" 'OPENED src/a.txt' 'hopen --find opens the chosen file in the editor'
-found="$(cd "$work/hb-find" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color EDITOR='echo OPENED' hopen --grep 'needle()' 2>&1)"
-contains "$found" 'OPENED +2 src/a.txt' 'hopen --grep opens the file at the line of the result'
+found="$(cd "$work/hb-find" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color hopen --find 2>&1)"
+contains "$found" 'src/a.txt' 'hopen --find opens the chosen file in the viewer'
+contains "$found" 'q: quit' 'the viewer of hopen --find shows its keys'
+found="$(cd "$work/hb-find" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color HOPEN_CODE=editor HOPEN_EDITOR="$work/bin/nano" hopen --find 2>&1)"
+contains "$found" 'OPENED' 'hopen --find opens the editor of the person with HOPEN_CODE=editor'
+found="$(cd "$work/hb-find" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color HOPEN_CODE=editor HOPEN_EDITOR="$work/bin/nano" hopen --grep 'needle()' 2>&1)"
+contains "$found" 'OPENED +2 src/a.txt' 'hopen --grep opens the editor at the line of the result, with HOPEN_CODE=editor'
+found="$(cd "$work/hb-find" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color hopen --grep 'needle()' 2>&1)"
+contains "$found" 'needle()' 'hopen --grep opens the viewer at the result'
+found="$(cd "$work/hb-find" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color HOPEN_EDITOR="$work/bin/nano" VISUAL=false hopen --edit 2>&1)"
+contains "$found" 'OPENED src/a.txt' 'hopen --edit opens the chosen file in the editor of the person'
+found="$(cd "$work/hb-find" && env HOPEN_EDITOR="$work/bin/nano" VISUAL=false hopen --edit src/a.txt:2 2>&1)"
+contains "$found" 'OPENED +2 src/a.txt' 'hopen --edit FILE:LINE opens the file at the line'
+found="$(cd "$work/hb-find" && env -u HOPEN_EDITOR VISUAL="$work/bin/nano" EDITOR=false hopen --edit src/a.txt 2>&1)"
+contains "$found" 'OPENED src/a.txt' 'hopen --edit uses $VISUAL before $EDITOR'
 
 # --with-ignored searches only the chosen folders, with the files that
 # .gitignore names, but never a folder of dependencies inside them.
@@ -305,13 +172,13 @@ printf 'build/\nnode_modules/\n' >"$work/hb-ign/.gitignore"
 echo 'needle src' >"$work/hb-ign/src/a.txt"
 echo 'needle log' >"$work/hb-ign/build/logs/run.log"
 echo 'needle dep' >"$work/hb-ign/build/node_modules/x/dep.js"
-ign_find() { (cd "$work/hb-ign" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color FZF_DEFAULT_OPTS="--query $1" EDITOR='echo OPENED' hopen --find "${@:2}" 2>&1); }
+ign_find() { (cd "$work/hb-ign" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color FZF_DEFAULT_OPTS="--query $1" HOPEN_CODE=editor HOPEN_EDITOR="$work/bin/nano" hopen --find "${@:2}" 2>&1); }
 contains "$(ign_find run.log --with-ignored build)" 'OPENED build/logs/run.log' 'hopen --find --with-ignored opens an ignored file'
 mkdir -p "$work/hb-ign/-x" && echo 'dash' >"$work/hb-ign/-x/dash.txt"
 contains "$(ign_find dash.txt --with-ignored -x)" 'OPENED ./-x/dash.txt' 'hopen --with-ignored reads a folder name with a dash as a folder'
 case "$(ign_find run.log)" in *OPENED*) fail 'hopen --find skips the ignored files' ;; *) pass 'hopen --find skips the ignored files' ;; esac
 case "$(ign_find dep.js --with-ignored build)" in *OPENED*) fail 'hopen --with-ignored skips node_modules' ;; *) pass 'hopen --with-ignored skips node_modules' ;; esac
-found="$(cd "$work/hb-ign" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color EDITOR='echo OPENED' hopen --grep 'needle' --with-ignored build 2>&1)"
+found="$(cd "$work/hb-ign" && python3 "$ROOT/tests/pty_run.py" 6 '\r' env TERM=xterm-256color HOPEN_CODE=editor HOPEN_EDITOR="$work/bin/nano" hopen --grep 'needle' --with-ignored build 2>&1)"
 contains "$found" 'OPENED +1 build/logs/run.log' 'hopen --grep --with-ignored finds text in an ignored file'
 ign_pal="$(cd "$work/hb-ign" && python3 "$ROOT/tests/pty_run.py" 6 'ignored\r' env TERM=dumb HERDR_ACTIVE_PANE_ID=w1:p1 HERDR_ACTIVE_PANE_CWD="$work/hb-ign" hopen --palette 2>&1)"
 contains "$ign_pal" ') build/logs' 'the palette offers the ignored folders'
@@ -398,10 +265,9 @@ lacks "$notes_screen" '# Notes' 'the reader renders the heading'
 contains "$notes_screen" 'q: quit' 'the reader shows its keys'
 # Quick open, like Cmd+P in VS Code. A file of code opens in the code viewer
 # of hopen: from a shell at its prompt in that pane, and q gives the shell
-# back. With HOPEN_CODE=editor, as with Ctrl+E, the file opens in Neovim: from
-# a shell at its prompt in that pane, and Ctrl+Q gives the shell back. From a
-# busy pane, Neovim opens in a split with the focus, the next file opens in the
-# same Neovim, and Ctrl+Q closes the files and then the split.
+# back. With HOPEN_CODE=editor, as with Ctrl+E, the file opens in the editor
+# of the person: from a shell at its prompt in that pane, and from a busy pane
+# in a split with the focus.
 printf 'second\n' >"$work/hb-pal/second.txt"
 printf 'notes\n' >"$work/hb-pal/notes.txt"
 qo_json="$(herdr tab create --workspace "$pal_ws" --cwd "$work/hb-pal" --label qo --focus)"
@@ -410,26 +276,16 @@ qo_pane="$(printf '%s' "$qo_json" | hjson result.root_pane.pane_id)"
 # quick FILE PANE runs quick open from PANE, and chooses FILE. pty_run.py ends
 # when hopen ends, so the limit of 20 seconds costs nothing on a fast machine.
 # quick_view does the same with the code viewer, the default.
-quick() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 20 '' env TERM=xterm-256color HOPEN_CODE=editor FZF_DEFAULT_OPTS="--query $1 --select-1" HERDR_ACTIVE_PANE_ID="$2" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --quick-open >/dev/null 2>&1); }
+mkdir -p "$work/bin"
+printf '#!/bin/sh\n# Print the line and the base name of the file, so that a narrow pane does not wrap them.\nout=\nfor a in "$@"; do case "$a" in +*) out="$out $a" ;; *) out="$out ${a##*/}" ;; esac; done\necho "STUBEDIT$out"\nexec sleep 600\n' >"$work/bin/vi"
+chmod 755 "$work/bin/vi"
+quick() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 20 '' env TERM=xterm-256color HOPEN_CODE=editor HOPEN_EDITOR="$work/bin/vi" VISUAL=false EDITOR=false FZF_DEFAULT_OPTS="--query $1 --select-1" HERDR_ACTIVE_PANE_ID="$2" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --quick-open >/dev/null 2>&1); }
 quick_view() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 20 '' env -u HOPEN_CODE TERM=xterm-256color FZF_DEFAULT_OPTS="--query $1 --select-1" HERDR_ACTIVE_PANE_ID="$2" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --quick-open >/dev/null 2>&1); }
 focused_in() { herdr pane layout --pane "$1" | hjson result.layout.focused_pane_id; }
 fg_of() { herdr pane process-info --pane "$1" 2>/dev/null | hjson 'result.process_info.foreground_processes[].name' --join ' '; }
 # shows PANE TEXT waits at most 30 seconds until PANE shows TEXT. A slow
-# runner can take that long to start Neovim or the reader.
+# runner can take that long to start the viewer or the reader.
 shows() { for _ in $(seq 1 120); do herdr pane read "$1" 2>/dev/null | grep -q "$2" && return 0; sleep 0.25; done; return 1; }
-# quit_editor PANE presses Ctrl+Q until Neovim in PANE ends, at most 40 seconds.
-# LazyVim adds its keys late, at VeryLazy, so on a slow runner the first press
-# can come before the Ctrl+Q key exists. A new press comes every 2 seconds,
-# only while Neovim still runs.
-quit_editor() {
-  local i
-  for i in $(seq 0 159); do
-    case "$(fg_of "$1")" in *nvim*) ;; *) return 0 ;; esac
-    # Escape first ends a mode or a message that can keep Ctrl+Q from Neovim.
-    [ $((i % 8)) -ne 0 ] || { herdr pane send-keys "$1" esc >/dev/null 2>&1; herdr pane send-keys "$1" ctrl+q >/dev/null 2>&1; }
-    sleep 0.25
-  done
-}
 sleep 1
 quick_view notes.txt "$qo_pane"
 shows "$qo_pane" 'q: quit' && pass 'from a shell, quick open shows a file of code in the viewer, in that pane' || { fail 'from a shell, quick open shows a file of code in the viewer, in that pane'; herdr pane read "$qo_pane" 2>/dev/null | tail -8 | sed 's/^/  screen: /'; }
@@ -439,45 +295,35 @@ herdr pane send-text "$qo_pane" q >/dev/null
 for _ in $(seq 1 40); do case " $(fg_of "$qo_pane") " in *" zsh "* | *" bash "* | *" sh "*) break ;; esac; sleep 0.25; done
 case " $(fg_of "$qo_pane") " in *" zsh "* | *" bash "* | *" sh "*) pass 'q in the viewer gives the shell back' ;; *) fail "q in the viewer gives the shell back: $(fg_of "$qo_pane")" ;; esac
 sleep 1
+# Ctrl+E, and HOPEN_CODE=editor, open the editor of the person: HOPEN_EDITOR
+# wins over $VISUAL and $EDITOR. The stub editor prints its arguments and waits.
 quick notes.txt "$qo_pane"
-shows "$qo_pane" notes.txt && pass 'from a shell, quick open opens the file in that pane' || fail 'from a shell, quick open opens the file in that pane'
-[ "$(panes_in "$qo_tab")" = 1 ] && pass 'from a shell, quick open makes no split' || fail "from a shell, quick open makes no split: $(panes_in "$qo_tab") panes"
-quit_editor "$qo_pane"
-case " $(fg_of "$qo_pane") " in *" zsh "* | *" bash "* | *" sh "*) pass 'Ctrl+Q in Neovim gives the shell back' ;; *) fail "Ctrl+Q in Neovim gives the shell back: $(fg_of "$qo_pane")"; herdr pane read "$qo_pane" 2>/dev/null | tail -8 | sed 's/^/  screen: /' ;; esac
+shows "$qo_pane" 'STUBEDIT notes.txt' && pass 'from a shell, the edit key opens the editor of herdspace in that pane' || { fail 'from a shell, the edit key opens the editor of herdspace in that pane'; herdr pane read "$qo_pane" 2>/dev/null | tail -8 | sed 's/^/  screen: /'; }
+[ "$(panes_in "$qo_tab")" = 1 ] && pass 'from a shell, the edit key makes no split' || fail "from a shell, the edit key makes no split: $(panes_in "$qo_tab") panes"
+herdr pane send-keys "$qo_pane" ctrl+c >/dev/null
+for _ in $(seq 1 40); do case " $(fg_of "$qo_pane") " in *" zsh "* | *" bash "* | *" sh "*) break ;; esac; sleep 0.25; done
+case " $(fg_of "$qo_pane") " in *" zsh "* | *" bash "* | *" sh "*) pass 'ending the editor gives the shell back' ;; *) fail "ending the editor gives the shell back: $(fg_of "$qo_pane")" ;; esac
 herdr pane run "$qo_pane" "sleep 600" >/dev/null
 for _ in $(seq 1 80); do case "$(fg_of "$qo_pane")" in *sleep*) break ;; esac; sleep 0.25; done
 case "$(fg_of "$qo_pane")" in *sleep*) pass 'the pane is busy for the next checks' ;; *) fail "the pane is busy for the next checks: $(fg_of "$qo_pane")" ;; esac
 quick notes.txt "$qo_pane"
 for _ in $(seq 1 80); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
-[ "$(panes_in "$qo_tab")" = 2 ] && pass 'from a busy pane, quick open opens the editor in a split' || fail "from a busy pane, quick open opens the editor in a split: $(panes_in "$qo_tab") panes"
+[ "$(panes_in "$qo_tab")" = 2 ] && pass 'from a busy pane, the edit key opens the editor in a split' || fail "from a busy pane, the edit key opens the editor in a split: $(panes_in "$qo_tab") panes"
 qo_editor="$(focused_in "$qo_pane")"
-[ -n "$qo_editor" ] && [ "$qo_editor" != "$qo_pane" ] && pass 'quick open puts the focus on the new editor' || fail "quick open puts the focus on the new editor: $qo_editor"
-shows "$qo_editor" notes.txt && pass 'the editor shows the chosen file' || fail 'the editor shows the chosen file'
-herdr pane focus --pane "$qo_editor" --direction left >/dev/null 2>&1
-quick second.txt "$qo_pane"
-shows "$qo_editor" second.txt && pass 'the open editor shows the next file' || fail 'the open editor shows the next file'
-[ "$(panes_in "$qo_tab")" = 2 ] && pass 'quick open uses the open editor of the tab' || fail "quick open uses the open editor of the tab: $(panes_in "$qo_tab") panes"
-[ "$(focused_in "$qo_pane")" = "$qo_editor" ] && pass 'quick open moves the focus to the open editor' || fail "quick open moves the focus to the open editor: $(focused_in "$qo_pane")"
-herdr pane send-keys "$qo_editor" ctrl+q >/dev/null
-# Wait until Neovim shows the other file, so that the next Ctrl+Q closes the
-# last one. A slow runner needs more time here.
-for _ in $(seq 1 60); do herdr pane read "$qo_editor" 2>/dev/null | grep -q 'second.txt' || break; sleep 0.25; done
-[ "$(panes_in "$qo_tab")" = 2 ] && pass 'Ctrl+Q closes one file, and the editor stays while a file is open' || fail "Ctrl+Q with two files: $(panes_in "$qo_tab") panes"
-shows "$qo_editor" notes.txt || true
-herdr pane send-keys "$qo_editor" ctrl+q >/dev/null
-# Neovim stops its language servers before it quits, which can take a while
-# on a busy runner.
-for _ in $(seq 1 160); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
-[ "$(panes_in "$qo_tab")" = 1 ] && pass 'Ctrl+Q on the last file closes the split of quick open' || { fail "Ctrl+Q on the last file closes the split: $(panes_in "$qo_tab") panes"; herdr pane read "$qo_editor" 2>&1 | grep -v '^[[:space:]]*$' | sed 's/^/  before: /'; herdr pane send-keys "$qo_editor" esc >/dev/null; herdr pane send-text "$qo_editor" ":ls!" >/dev/null; herdr pane send-keys "$qo_editor" enter >/dev/null; sleep 1; herdr pane read "$qo_editor" 2>&1 | grep -v '^[[:space:]]*$' | tail -12 | sed 's/^/  ls: /'; }
+[ -n "$qo_editor" ] && [ "$qo_editor" != "$qo_pane" ] && pass 'the edit key puts the focus on the new editor' || fail "the edit key puts the focus on the new editor: $qo_editor"
+shows "$qo_editor" 'STUBEDIT notes.txt' && pass 'the editor shows the chosen file' || fail 'the editor shows the chosen file'
+herdr pane send-keys "$qo_editor" ctrl+c >/dev/null
+for _ in $(seq 1 40); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
+[ "$(panes_in "$qo_tab")" = 1 ] && pass 'ending the editor closes its split' || fail "ending the editor closes its split: $(panes_in "$qo_tab") panes"
 [ "$(focused_in "$qo_pane")" = "$qo_pane" ] && pass 'the focus returns to the old pane' || fail "the focus returns to the old pane: $(focused_in "$qo_pane")"
-# A Markdown file opens in the reader of hopen, not in Neovim: from the busy
+# A Markdown file opens in the reader of hopen, not in the editor: from the busy
 # pane, in a split on the right. q quits the reader and closes the split.
 quick NOTES.md "$qo_pane"
 # Wait for the split and its focus: a slow runner makes the split late.
 for _ in $(seq 1 120); do [ "$(panes_in "$qo_tab")" = 2 ] && [ "$(focused_in "$qo_pane")" != "$qo_pane" ] && break; sleep 0.25; done
 qo_reader="$(focused_in "$qo_pane")"
 shows "$qo_reader" 'q: quit' && pass 'quick open shows a Markdown file in the reader' || fail "quick open shows a Markdown file in the reader: $(fg_of "$qo_reader")"
-case " $(fg_of "$qo_reader") " in *nvim*) fail 'a Markdown file does not open in Neovim' ;; *) pass 'a Markdown file does not open in Neovim' ;; esac
+case " $(fg_of "$qo_reader") " in *sleep*) fail 'a Markdown file does not open in the editor' ;; *) pass 'a Markdown file does not open in the editor' ;; esac
 herdr pane send-text "$qo_reader" q >/dev/null
 for _ in $(seq 1 40); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 1 ] && pass 'q in the reader closes its split' || fail "q in the reader closes its split: $(panes_in "$qo_tab") panes"
@@ -487,19 +333,18 @@ quick_view notes.txt "$qo_pane"
 for _ in $(seq 1 120); do [ "$(panes_in "$qo_tab")" = 2 ] && [ "$(focused_in "$qo_pane")" != "$qo_pane" ] && break; sleep 0.25; done
 qo_viewer="$(focused_in "$qo_pane")"
 shows "$qo_viewer" 'q: quit' && pass 'quick open shows a file of code in the viewer, in a split' || fail "quick open shows a file of code in the viewer, in a split: $(fg_of "$qo_viewer")"
-case " $(fg_of "$qo_viewer") " in *nvim*) fail 'with no Neovim in the tab, a file of code does not open in Neovim' ;; *) pass 'with no Neovim in the tab, a file of code does not open in Neovim' ;; esac
 herdr pane send-text "$qo_viewer" q >/dev/null
 for _ in $(seq 1 40); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 1 ] && pass 'q in the viewer closes its split' || fail "q in the viewer closes its split: $(panes_in "$qo_tab") panes"
 # Search from a popup opens the result like quick open: from the busy pane,
-# Neovim opens in a split at the line of the result.
-grep_pop() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 6 '' env -u HERDR_PANE_ID TERM=xterm-256color HOPEN_CODE=editor FZF_DEFAULT_OPTS="--select-1" HERDR_ACTIVE_PANE_ID="$qo_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --grep "$1" >/dev/null 2>&1); }
+# the editor opens in a split at the line of the result.
+grep_pop() { (cd "$work/hb-pal" && python3 "$ROOT/tests/pty_run.py" 6 '' env -u HERDR_PANE_ID TERM=xterm-256color HOPEN_CODE=editor HOPEN_EDITOR="$work/bin/vi" FZF_DEFAULT_OPTS="--select-1" HERDR_ACTIVE_PANE_ID="$qo_pane" HERDR_ACTIVE_WORKSPACE_ID="$pal_ws" HERDR_ACTIVE_TAB_ID="$qo_tab" HERDR_ACTIVE_PANE_CWD="$work/hb-pal" hopen --grep "$1" >/dev/null 2>&1); }
 grep_pop second
 for _ in $(seq 1 80); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 2 ] && pass 'search from a popup opens the result in a split' || fail "search from a popup opens the result in a split: $(panes_in "$qo_tab") panes"
 qo_found="$(focused_in "$qo_pane")"
-shows "$qo_found" second.txt && pass 'the split shows the file of the result' || fail 'the split shows the file of the result'
-herdr pane send-keys "$qo_found" ctrl+q >/dev/null
+shows "$qo_found" 'STUBEDIT +1 second.txt' && pass 'the split shows the file of the result, at its line' || fail 'the split shows the file of the result, at its line'
+herdr pane send-keys "$qo_found" ctrl+c >/dev/null
 for _ in $(seq 1 160); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
 # A file name with colons cannot run a command through the line of a result.
 # shellcheck disable=SC2016 # The name holds the text $(...) on purpose.
@@ -531,11 +376,17 @@ contains "$(cd "$work/hb-pal" && HERDR_ACTIVE_PANE_ID="$pal_pane" hopen --palett
 check 'Herdr has the quick open key' grep -qF -- 'hopen\" --quick-open' "$HOME/.config/herdr/config.toml"
 contains "$(in_pal 'window\r')" 'Open a new terminal window' 'the palette prints the command for a second window'
 grep -qx window "${XDG_CACHE_HOME:-$HOME/.cache}/herdspace/palette-recent" && pass 'the palette remembers the last action' || fail 'the palette remembers the last action'
-# The palette shows and changes the editor mode.
-rm -f "$HOME/.config/herdspace/editor"
-in_pal 'hs-editor\rnormal\r' >/dev/null
-[ "$(cat "$HOME/.config/herdspace/editor" 2>/dev/null)" = normal ] && pass 'the palette changes the editor mode' || fail 'the palette changes the editor mode'
-rm -f "$HOME/.config/herdspace/editor"
+# The palette offers to choose the editor, and herdspace editor saves the choice
+# for herdspace only.
+contains "$(cd "$work/hb-pal" && HERDR_ACTIVE_PANE_ID="$pal_pane" hopen --palette --print)" 'Choose the editor that herdspace opens for editing' 'the palette offers to choose the editor'
+contains "$(cd "$work/hb-pal" && HERDR_ACTIVE_PANE_ID="$pal_pane" hopen --palette --print)" 'Edit a file in your editor' 'the palette offers to edit a file'
+rm -f "$HOME/.config/herdspace/editor-command"
+contains "$(env -u HOPEN_EDITOR VISUAL= EDITOR=vim herdspace editor)" 'vim (from EDITOR)' 'herdspace editor shows $EDITOR'
+herdspace editor "$work/bin/vi" >/dev/null
+contains "$(env -u HOPEN_EDITOR VISUAL=nano EDITOR=vim herdspace editor)" 'from herdspace editor' 'the editor of herdspace wins over VISUAL and EDITOR'
+contains "$(HOPEN_EDITOR=nano herdspace editor)" 'nano (from HOPEN_EDITOR)' 'HOPEN_EDITOR wins over the saved editor'
+herdspace editor default >/dev/null
+[ ! -e "$HOME/.config/herdspace/editor-command" ] && pass 'herdspace editor default forgets the choice' || fail 'herdspace editor default forgets the choice'
 contains "$(in_pal '\r')" 'Recently used' 'the palette shows the recent actions first'
 lacks "$(cat "${XDG_CACHE_HOME:-$HOME/.cache}/herdspace/palette-recent")" "$work" 'the recent list holds no paths'
 herdr workspace close "$pal_ws" >/dev/null 2>&1 || true
@@ -597,7 +448,7 @@ pane_labels() { HERDR_SESSION=hb-tpl herdr pane list | hjson "result.panes[works
 hopen hb-tpl --no-attach >/dev/null 2>&1
 # Auto Title starts with the session and renames panes it thinks are its own.
 sleep 15
-contains "$(pane_labels one)" 'agent,editor,git' 'template code makes three named panes'
+contains "$(pane_labels one)" 'agent,files,git' 'template code makes three named panes'
 contains "$(pane_labels two)" 'agent,shell' 'the default template applies to the other folders'
 if [ "$(pane_labels three)" = '-' ] || [ "$(pane_labels three | tr ',' '\n' | wc -l | tr -d ' ')" = 1 ]; then pass 'plain keeps one pane'; else fail "plain keeps one pane: $(pane_labels three)"; fi
 git_pane() { HERDR_SESSION=hb-tpl herdr pane list | hjson "result.panes[workspace_id=$(tpl_ws one)][label=git].pane_id" --first; }
@@ -605,8 +456,8 @@ fg_of() { HERDR_SESSION=hb-tpl herdr pane process-info --pane "$1" | hjson 'resu
 sleep 2
 contains "$(fg_of "$(git_pane)")" 'lazygit' 'template starts lazygit'
 hopen hb-tpl --no-attach >/dev/null 2>&1
-contains "$(pane_labels one)" 'agent,editor,git' 'a second run adds no panes'
-contains "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/hopen/hb-tpl.tsv")" '=editor' 'hopen saves the pane IDs'
+contains "$(pane_labels one)" 'agent,files,git' 'a second run adds no panes'
+contains "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/hopen/hb-tpl.tsv")" '=files' 'hopen saves the pane IDs'
 # A second session writes the same pane IDs to the shared Auto Title file. That
 # made Auto Title forget the names of the first session after a restart.
 mkdir -p "$HOME/hb-other/one"
@@ -622,7 +473,7 @@ contains "$restart_out" 'programs started again' 'hopen reports the restarted pr
 sleep 3
 contains "$(fg_of "$(git_pane)")" 'lazygit' 'lazygit runs again after a stop'
 sleep 12
-contains "$(pane_labels one)" 'agent,editor,git' 'pane names stay after a stop'
+contains "$(pane_labels one)" 'agent,files,git' 'pane names stay after a stop'
 contains "$(hopen hb-tpl --template nope --no-attach 2>&1)" 'No template named nope' 'unknown template is refused'
 # --apply runs inside a pane. A new workspace with one pane stands in for it.
 newroot="$(HERDR_SESSION=hb-tpl herdr workspace create --cwd "$HOME/hb-tpl" --label applied --no-focus | hjson result.root_pane.pane_id)"
@@ -773,5 +624,6 @@ sleep 1
 herdr session delete hb-named >/dev/null 2>&1
 rm -rf "$HOME/hb-set" "${XDG_STATE_HOME:-$HOME/.local/state}/hopen/hb-named.tsv"
 
+[ -z "$failed_names" ] || printf 'FAILED CHECKS:\n%s' "$failed_names"
 printf 'RESULT failures=%s\n' "$failures"
 [ "$failures" -eq 0 ]

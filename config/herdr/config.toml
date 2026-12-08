@@ -46,7 +46,7 @@ rows = [
 enabled = false
 
 # The prefix is alt+space, Option+Space on a Mac: one hand presses both keys,
-# and the shell, Neovim, and the agents do not use it. Ghostty sends Option as
+# and the shell, the editors, and the agents do not use it. Ghostty sends Option as
 # Alt (macos-option-as-alt). To change it, run: herdspace prefix KEY. The setup
 # keeps that choice in ~/.config/herdspace/prefix and writes it below.
 # The client bootstrap scripts release the other keys in Ghostty. A Mac uses
@@ -73,8 +73,8 @@ width = "80%"
 height = "70%"
 
 # Quick open, like Cmd+P in VS Code: choose a file of the project, and it opens
-# in the Neovim pane of the tab, or in a new split on the right, with the focus
-# on it. Linux keeps Ctrl+P for the shell and Neovim, so use the prefix, then F.
+# in the viewer of hopen (Ctrl+E opens your editor), in the focused shell or in
+# a new split on the right, with the focus on it. Linux keeps Ctrl+P for the shell and the editors, so use the prefix, then F.
 [[keys.command]]
 key = ["cmd+p", "prefix+f"]
 type = "popup"

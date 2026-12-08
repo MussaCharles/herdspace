@@ -101,7 +101,7 @@ flowchart TD
   classDef stop fill:#2a0f12,stroke:#ff7b72,stroke-width:2px,color:#ffa198
   a["Install packages"]:::step --> b["Set up zsh and the prompt"]:::step
   b --> c["Write configuration files<br/>and make backups"]:::data
-  c --> d["Install the Neovim plugins"]:::step
+  c --> d["Remove the Neovim of an<br/>older herdspace"]:::step
   d --> e{"Is a Herdr server<br/>running?"}:::ask
   e -- " yes " --> g["Use that server"]:::host
   e -- " no " --> f["Start one for the setup"]:::host
@@ -180,7 +180,8 @@ The first word is `server`, `client`, or `both`. The script finds the system. Pu
 | `--replace-all` | Use the repository version of every file, with backups. |
 | `-y`, `--yes` | Answer every question of the setup with no prompt. It installs the missing prerequisites (see [The prerequisites step](#the-prerequisites-step)), replaces each changed file with the herdspace version after a backup, adds only the block of the shell extras to your own `~/.zshrc`, keeps your own `~/.config/nvim`, uses the herdspace keys, adds no optional tool, and moves no export from your bash files. `--keep-existing` wins over it for the files. The summary at the end lists each answer that `--yes` gave, and each backup. It does not skip a password: if `sudo` needs one, the setup asks for it or stops with the fix. |
 | `--version <tag>` | With `curl`: download another release. |
-| `--skip-nvim-tools` | Server: do not install the Neovim language tools. |
+| `--keep-neovim` | Server: keep the Neovim that an older herdspace installed. The setup removes it by default. See [Remove the Neovim of an older herdspace](#remove-the-neovim-of-an-older-herdspace). `--keep-existing` keeps it too. |
+| `--skip-nvim-tools` | Server: not needed. The setup accepts it and ignores it, because a saved setup of an older release can pass it. |
 | `--skip-login-service` | Server: do not start Herdr at login. |
 | `--server <name>` | Client: not needed. The client setup accepts it, ignores it, and drops it from the saved setup. Older releases used it to copy a terminal description to the server. |
 | `--no-ghostty` | Linux client: use another terminal. WSL always uses this. |
@@ -223,7 +224,7 @@ flowchart LR
 
 Each machine runs one role:
 
-- The client setup prepares the machine that you use: Ghostty, its keys, and the shell. It installs no Herdr, no `hopen`, and no Neovim there. You run Herdr on the server, through SSH.
+- The client setup prepares the machine that you use: Ghostty, its keys, and the shell. It installs no Herdr and no `hopen` there. You run Herdr on the server, through SSH.
 - The client setup needs no server, and it does not connect to one. An `ssh` that you type in Ghostty sends the terminal type `xterm-256color`, which each server knows. Run the server setup on the server itself.
 - `both` runs the server setup and then the client setup on one machine, for Herdr on the machine that you use.
 
@@ -233,12 +234,12 @@ Each machine runs one role:
 | Free `Ctrl` arrow keys on a Mac | yes |  | yes |
 | zsh, Oh My Zsh, and Powerlevel10k, with a different color on each side | yes | yes | yes |
 | fzf, zoxide, eza, bat, and fd | yes | yes | yes |
-| ripgrep and Node.js, for Neovim and its language tools |  | yes | yes |
+| ripgrep, and Node.js for the optional tool mermaid-cli |  | yes | yes |
 | ImageMagick on Linux, for the image copies of `hopen --read` (macOS has `sips`) |  | yes | yes |
 | Herdr, with keys, colors, and sidebar |  | yes | yes |
 | Auto Title plugin |  | yes | yes |
 | Agent skill and integration for each agent program that it finds. See [Agent programs and integrations](agents.md#agent-programs-and-integrations) |  | yes | yes |
-| Neovim with a file tree, and lazygit with delta |  | yes | yes |
+| lazygit with delta. herdspace installs no editor: [you choose one](files.md#edit-a-file) |  | yes | yes |
 | `hopen`, which opens the projects of one list or of every list, with templates |  | yes | yes |
 | A login service that starts Herdr, and a check for new versions |  | yes | yes |
 
@@ -287,7 +288,7 @@ herdspace changes only the tools that it added. If you installed a tool yourself
 
 The palette needs ncdu 2.5 or newer for its fast scan with more threads. Some systems have an older ncdu, for example ncdu 1.18 on Debian 12. In that case, the setup asks about it too, and `herdspace add ncdu` adds a new ncdu to `~/.local/bin`, for you only. The old ncdu stays, and `~/.local/bin` comes first in the PATH. With an older ncdu, the palette still opens it, with no thread option.
 
-On Debian 12, Neovim uses its basic syntax colors, not Tree-sitter. The Tree-sitter plugin of Neovim builds its language parsers with `tree-sitter` 0.26.1 or newer, and each Linux release file of `tree-sitter` needs glibc 2.39. Debian 12 has glibc 2.36, so no parser builds. Ubuntu 24.04 and macOS have Tree-sitter colors. The code viewer of herdspace (`hopen --view`) does not use Tree-sitter, so its colors are the same on each system.
+The code viewer of herdspace (`hopen --view`) does not use Tree-sitter, so its colors are the same on each system.
 
 ## Rules that the setup follows
 
@@ -295,7 +296,7 @@ On Debian 12, Neovim uses its basic syntax colors, not Tree-sitter. The Tree-sit
 - A script asks before it replaces a file that you changed, and it makes a backup first.
 - A script never stops a Herdr server that was already running, because a stop closes every pane.
 - On Linux, tools from release pages have a pinned version and a checksum. On macOS, the tools come from Homebrew.
-- Herdr and Neovim do not contact their sites in the background. The update check asks the Homebrew API.
+- Herdr does not contact its site in the background. The update check asks the Homebrew API.
 
 ## Network use and privacy
 
@@ -304,10 +305,9 @@ herdspace sends no telemetry. No script sends data about your machine, your proj
 | Part | When | Address |
 |------|------|---------|
 | `bootstrap.sh` | At each setup | `github.com`, for the release files of herdspace |
-| The setup on Linux | At each setup | The package mirrors of your system, with `apt-get`. `github.com`, for the release files of Herdr, Neovim, lazygit, fzf, eza, zoxide, delta, and the Ghostty package of Debian 13, each with a pinned checksum |
+| The setup on Linux | At each setup | The package mirrors of your system, with `apt-get`. `github.com`, for the release files of Herdr, lazygit, fzf, eza, zoxide, delta, and the Ghostty package of Debian 13, each with a pinned checksum |
 | The setup on macOS | At each setup | Homebrew and its package hosts. If Homebrew is missing, `raw.githubusercontent.com`, for the Homebrew install script |
 | The shell setup | At each setup | `github.com`, for Oh My Zsh, Powerlevel10k, and two zsh plugins, at pinned commits |
-| Neovim | At the setup on a server | `github.com`, for the Neovim plugins, at the commits of the lock file |
 | Powerlevel10k | At its first start | `github.com`, for its `gitstatusd` program |
 | `herdspace update`, `herdspace --version` | When you run it | `github.com/MussaCharles/herdspace/releases/latest`, for the tag of the latest release. The update then downloads the release files |
 | The update notice of the shell | At most once a day, in the background | The same address as `herdspace update`. `HERDSPACE_UPDATE_CHECK=0` turns it off |
@@ -409,7 +409,7 @@ The command does these steps:
 5. On a Mac, if the setup turned off the Ctrl arrow shortcuts of Mission Control, it turns them on again. The setup records that in `~/.local/share/herdspace/done/mission-control`.
 6. It removes the [optional tools](#optional-tools) that `herdspace add` installed.
 7. It puts the machine back in the state that it had before the first setup, from the record in `~/.local/share/herdspace/before` (see below).
-8. It removes the data of the herdspace Neovim, your choice of keys and look, the cache, and the state folder. A backup file keeps its folder. It removes the `herdspace` command last.
+8. It removes the Neovim that an older setup installed, with its configuration and data (see [Remove the Neovim of an older herdspace](#remove-the-neovim-of-an-older-herdspace)), your choice of keys, look, and editor, the cache, and the state folder. A backup file keeps its folder. It removes the `herdspace` command last.
 
 The command never removes a project, a Herdr session, or Herdr. It never changes a file of yours. The output ends with what stays and how to remove it by hand: Herdr and the other tools, Oh My Zsh in `~/.oh-my-zsh`, the backups named `*.bak-<date>` that did not go back in place, and the integrations and the plugin of Herdr.
 
@@ -488,7 +488,7 @@ If more than one file differs from the herdspace version, the script first lists
   3 files differ from the herdspace version:
     1. ~/.p10k.zsh
     2. ~/.config/herdr/config.toml
-    3. ~/.config/nvim/lua/config/keymaps.lua
+    3. ~/.config/lazygit/config.yml
 
     v  Review one file at a time, with its difference             (Enter)
     K  Keep all 3 files
@@ -550,37 +550,25 @@ The extras add and never replace. If you set an alias, a function, a variable, o
 
 An older herdspace put your own lines in `~/.zshrc.local`. The herdspace shell still loads that file if it exists. You can move its lines into `~/.zshrc`, below the block.
 
-### Your Neovim files
+### Remove the Neovim of an older herdspace
 
-herdspace keeps its Neovim files in `~/.config/herdspace-nvim`, and its plugins in `~/.local/share/herdspace-nvim`. Your `~/.config/nvim` stays yours, and the setup writes nothing in it. Neovim reads the herdspace folder when `NVIM_APPNAME=herdspace-nvim` is set.
+Releases before this one installed Neovim with LazyVim, its plugins, the language tools of Mason, and the parsers of Tree-sitter. herdspace does not need them now: the viewer reads files, and your own editor edits them (see [Edit a file](files.md#edit-a-file)).
 
-The herdspace shell sets `NVIM_APPNAME=herdspace-nvim` only if you have no `~/.config/nvim`. Then `nvim`, and the layouts of `hopen`, start the herdspace editor. If you have your own `~/.config/nvim`, `nvim` starts your own Neovim. At a terminal, the setup asks about it:
+When you update, the setup says that herdspace no longer needs Neovim, lists what it removes, and removes it. It runs the same steps as `herdspace remove neovim`. It removes only what herdspace installed, and checks each file against the checksum that the setup recorded:
 
-- `k`, or Enter: keep your own Neovim. The setup saves the answer and does not ask again. It prints a line about your Neovim in each run.
-- `r`: use the herdspace editor. The setup moves `~/.config/nvim` to `~/.config/nvim.bak-<date>`. In a new shell, `nvim` starts the herdspace editor.
-- `d`: show the difference between your folder and the herdspace editor, in the pager. `q` comes back to the question.
+- The configuration in `~/.config/herdspace-nvim`. A file that you changed gets a backup next to it first, named `<file>.bak-<date>`. The summary at the end names each backup and the command that puts it back.
+- The plugins, the Mason tools, the parsers, and the caches in `~/.local/share/herdspace-nvim`, `~/.local/state/herdspace-nvim`, and `~/.cache/herdspace-nvim`.
+- The Neovim program that the setup installed: on Linux, `~/.local/opt/neovim` and the link `~/.local/bin/nvim`. On a Mac, the Homebrew formula `neovim`, only when the record of the machine before the first setup shows that the setup added it.
 
-With no terminal, or with `--keep-existing`, the setup keeps your folder and asks nothing. `--replace-all` moves it to a backup. To be asked again in the next update, run this command:
+Your own Neovim stays: one that you or the system installed before the setup, with Homebrew or `apt`, and your own `~/.config/nvim`. The setup never changes them. A file in `~/.config/herdspace-nvim` that the setup did not write also stays.
 
-```bash
-rm ~/.local/share/herdspace/own-nvim
-```
-
-To try the herdspace editor one time:
+To keep the Neovim of the older herdspace, add `--keep-neovim` to the update. `--keep-existing` keeps it too. The setup then says once that herdspace no longer needs it. To remove it later, run this command:
 
 ```bash
-NVIM_APPNAME=herdspace-nvim nvim .
+herdspace remove neovim
 ```
 
-To use the herdspace editor always, add this line to your `~/.zshrc`, below the herdspace block:
-
-```bash
-export NVIM_APPNAME=herdspace-nvim
-```
-
-To change the herdspace editor, put your own plugin settings in `~/.config/herdspace-nvim/lua/plugins/local.lua`. LazyVim loads each file in `lua/plugins/`, and the setup never writes that file.
-
-An older herdspace put its Neovim files in `~/.config/nvim`. If that folder holds only those files, the setup moves it to a backup folder, `~/.config/nvim.bak-<date>`, and says so. If the folder holds a file that you changed or added, the setup leaves the folder where it is. The old plugins in `~/.local/share/nvim` stay. You can remove them.
+`herdspace uninstall` removes the same things, with the rest of the setup.
 
 ### Bash aliases in zsh
 
@@ -650,7 +638,6 @@ The script takes some minutes. These options make it shorter:
 
 | Option | Effect |
 |--------|--------|
-| `--skip-nvim-tools` | Neovim installs its language tools at its first start. |
 | `--skip-login-service` | Herdr starts at your next `herdr` command. |
 
 A systemd user service starts Herdr at boot. On a machine with no systemd user session, the script skips the service. If the script cannot turn on linger, it shows a warning, and Herdr starts at your first login.

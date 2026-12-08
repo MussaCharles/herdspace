@@ -4,7 +4,11 @@
 # commands that change the system, so the real account does not change.
 #
 # The test needs Homebrew with the tools installed.
-# Usage: tests/run-macos.sh [server|client|prereqs|keys|both|partial]...   Default: server client prereqs keys both
+# Usage: tests/run-macos.sh [server|client|prereqs|keys|both|partial|upgrade]...   Default: server client prereqs keys both
+# upgrade installs each older release (UPGRADE_TAGS, default "0.31.0 0.30.1"), changes one file
+# of its Neovim configuration, and updates to this folder: the update must remove the
+# Neovim of herdspace, and keep a Homebrew Neovim that was there before the first setup.
+# It downloads the old releases, and their Neovim plugins, so it is not in the default list.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ "$(uname -s)" = Darwin ] || { echo 'This test runs only on macOS.'; exit 1; }
@@ -58,6 +62,12 @@ case "\$1" in
     shift
     for f in "\$@"; do echo "\$f" >>"${TEST_HOME}/brew-installed"; done
     ;;
+  uninstall)
+    shift
+    for f in "\$@"; do
+      case "\$f" in --*) ;; *) grep -vx "\$f" "${TEST_HOME}/brew-installed" >"${TEST_HOME}/brew-installed.new"; mv "${TEST_HOME}/brew-installed.new" "${TEST_HOME}/brew-installed" ;; esac
+    done
+    ;;
 esac
 exit 0
 STUB
@@ -91,7 +101,7 @@ stop_setup_at() {
   # perl makes a new process group and writes its ID. A job with & ignores
   # SIGINT, so perl also sets it back, as at a terminal.
   run perl -e 'setpgrp(0, 0); open(my $f, ">", shift) or die; print $f getpgrp(); close($f); $SIG{INT} = "DEFAULT"; exec @ARGV or die' \
-    "$pgfile" "$ROOT/bootstrap.sh" server --skip-nvim-tools >"${TEST_HOME}/stopped.log" 2>&1 </dev/null &
+    "$pgfile" "$ROOT/bootstrap.sh" server >"${TEST_HOME}/stopped.log" 2>&1 </dev/null &
   pid=$!
   for _ in $(seq 1 600); do
     [ -s "$pgfile" ] && [ "$( (wc -l <"$manifest") 2>/dev/null || echo 0)" -ge "$1" ] && break
@@ -159,11 +169,46 @@ partial_runs() {
   stop_setup_at 20 INT
   grep -q 'The setup stopped before its end' "${TEST_HOME}/stopped.log" && echo 'PASS partial: Ctrl-C prints how to finish the setup' || { echo 'FAIL partial: Ctrl-C prints how to finish the setup'; tail -n 5 "${TEST_HOME}/stopped.log"; status=1; }
   stop_setup_at 60 KILL
-  out="$(run "$ROOT/bootstrap.sh" server --skip-nvim-tools 2>&1)" || { echo "FAIL partial: the next run ends: ${out: -900}"; status=1; }
+  out="$(run "$ROOT/bootstrap.sh" server 2>&1)" || { echo "FAIL partial: the next run ends: ${out: -900}"; status=1; }
   case "$out" in *'stopped before its end. This run cleans up'*) echo 'PASS partial: the next run names the stopped setup' ;; *) echo 'FAIL partial: the next run names the stopped setup'; status=1 ;; esac
   [ ! -f "${state}/run-in-progress" ] && echo 'PASS partial: the next run removes the run marker' || { echo 'FAIL partial: the next run removes the run marker'; status=1; }
   left="$(find "${TEST_HOME}/home" \( -name '*.hs-tmp.*' -o -name '*.hs-new' \) -not -path '*/.cache/*' | head -n 3)"
   [ -z "$left" ] && echo 'PASS partial: no temporary file is left' || { echo "FAIL partial: temporary files are left: ${left}"; status=1; }
+}
+
+# mac_upgrade TAG PERSON installs the release TAG with the stub Homebrew, and updates to
+# this folder. With PERSON yes, the Homebrew Neovim was there before the setup.
+mac_upgrade() {
+  local tag="$1" person="$2" home="${TEST_HOME}/home" state out opts
+  state="${home}/.local/share/herdspace"
+  opts="${home}/.config/herdspace-nvim/lua/config/options.lua"
+  rm -rf "$home" "${TEST_HOME}/brew-installed" "${TEST_HOME}/loaded"
+  mkdir -p "${home}/.claude" "${home}/.pi/agent/extensions" "${home}/.config/nvim"
+  echo 'vim.o.number = true' >"${home}/.config/nvim/init.lua"
+  [ "$person" != yes ] || echo neovim >"${TEST_HOME}/brew-installed"
+  : >"$CALLS"
+  curl -fsSL "https://github.com/MussaCharles/herdspace/releases/download/${tag}/bootstrap.sh" -o "${TEST_HOME}/old-${tag}.sh" || { echo "FAIL upgrade ${tag}: the release downloads"; status=1; return 0; }
+  run bash "${TEST_HOME}/old-${tag}.sh" server --skip-login-service --skip-nvim-tools </dev/null >"${TEST_HOME}/old-${tag}.log" 2>&1 || { echo "FAIL upgrade ${tag}: the old setup runs"; tail -n 15 "${TEST_HOME}/old-${tag}.log"; status=1; return 0; }
+  [ -f "$opts" ] && echo '-- A line of the person.' >>"$opts"
+  : >"$CALLS"
+  out="$(run "$ROOT/bootstrap.sh" server --skip-login-service </dev/null 2>&1)" || { echo "FAIL upgrade ${tag}: the update runs: ${out: -600}"; status=1; }
+  case "$out" in *'no longer needs Neovim'*) echo "PASS upgrade ${tag} (person ${person}): the update says that herdspace no longer needs Neovim" ;; *) echo "FAIL upgrade ${tag}: the update says that herdspace no longer needs Neovim"; status=1 ;; esac
+  for gone in "${home}/.config/herdspace-nvim/init.lua" "${home}/.local/share/herdspace-nvim" "${home}/.local/state/herdspace-nvim" "${home}/.cache/herdspace-nvim"; do
+    [ ! -e "$gone" ] && echo "PASS upgrade ${tag}: ${gone#"$home"/} is gone" || { echo "FAIL upgrade ${tag}: ${gone#"$home"/} is left"; status=1; }
+  done
+  [ -z "$(find "${home}/.config/herdspace-nvim" -type f ! -name '*.bak-*' 2>/dev/null)" ] && echo "PASS upgrade ${tag}: no file of the herdspace Neovim configuration is left" || { echo "FAIL upgrade ${tag}: configuration files are left"; status=1; }
+  ls "${opts}".bak-* >/dev/null 2>&1 && case "$out" in *'options.lua.bak-'*) echo "PASS upgrade ${tag}: the changed file has a backup, and the summary names it" ;; *) echo "FAIL upgrade ${tag}: the summary names no backup"; status=1 ;; esac || { echo "FAIL upgrade ${tag}: the changed file has no backup"; status=1; }
+  grep -q 'vim.o.number' "${home}/.config/nvim/init.lua" && echo "PASS upgrade ${tag}: the own configuration stays" || { echo "FAIL upgrade ${tag}: the own configuration stays"; status=1; }
+  if [ "$person" = yes ]; then
+    grep -q 'brew uninstall' "$CALLS" && { echo "FAIL upgrade ${tag}: the Homebrew Neovim of the person stays"; status=1; } || echo "PASS upgrade ${tag}: the Homebrew Neovim of the person stays"
+  else
+    grep -q 'brew uninstall --formula neovim' "$CALLS" && echo "PASS upgrade ${tag}: the Homebrew Neovim that the setup added goes" || { echo "FAIL upgrade ${tag}: the Homebrew Neovim that the setup added goes"; status=1; }
+  fi
+  : >"$CALLS"
+  out="$(run "$ROOT/bootstrap.sh" server --skip-login-service </dev/null 2>&1)" || { echo "FAIL upgrade ${tag}: a second update runs"; status=1; }
+  case "$out" in *'no longer needs Neovim'*) echo "FAIL upgrade ${tag}: a second update removes nothing more"; status=1 ;; *) echo "PASS upgrade ${tag}: a second update removes nothing more" ;; esac
+  grep -q 'brew uninstall' "$CALLS" && { echo "FAIL upgrade ${tag}: a second update uninstalls nothing"; status=1; } || echo "PASS upgrade ${tag}: a second update uninstalls nothing"
+  run "$ROOT/bootstrap.sh" server --skip-login-service --check </dev/null >/dev/null 2>&1 && echo "PASS upgrade ${tag}: a check finds nothing to do" || { echo "FAIL upgrade ${tag}: a check finds nothing to do"; status=1; }
 }
 
 before="$(stat -f %m "$HOME/.config/herdr/config.toml" 2>/dev/null) $(find "$HOME/Library/LaunchAgents" -type f | wc -l)"
@@ -178,16 +223,22 @@ cd "${TEST_HOME}/cwd" || exit 1
 for target in "$@"; do
   case "$target" in
     partial) partial_runs ;;
+    upgrade)
+      for tag in ${UPGRADE_TAGS:-0.31.0 0.30.1}; do
+        mac_upgrade "$tag" no
+        mac_upgrade "$tag" yes
+      done
+      ;;
     server)
       partial_runs
-      run "$ROOT/bootstrap.sh" server --skip-nvim-tools || status=1
+      run "$ROOT/bootstrap.sh" server || status=1
       run "$ROOT/tests/verify-server.sh" macos || status=1
       "$ROOT/tests/test-install.sh" || status=1
       grep -q 'brew install herdr' "$CALLS" && echo 'PASS brew installs herdr' || { echo 'FAIL brew installs herdr'; status=1; }
       grep -q 'brew install herdr.*NO_ASK=1' "$CALLS" && echo 'PASS brew does not ask again before an install' || { echo 'FAIL brew does not ask again before an install'; status=1; }
       grep -q 'launchctl bootstrap' "$CALLS" && echo 'PASS launch agent loads' || { echo 'FAIL launch agent loads'; status=1; }
       plutil -lint "${TEST_HOME}/home/Library/LaunchAgents/local.herdr.server.plist" >/dev/null && echo 'PASS plist is valid' || { echo 'FAIL plist is valid'; status=1; }
-      run "$ROOT/tests/test-idempotent.sh" bootstrap.sh "${TEST_HOME}/home/.config/herdr/config.toml" server --skip-nvim-tools || status=1
+      run "$ROOT/tests/test-idempotent.sh" bootstrap.sh "${TEST_HOME}/home/.config/herdr/config.toml" server || status=1
       backups="$(find "${TEST_HOME}/home" -name '*.bak-*' -not -path '*/.cache/*' -not -path '*/.oh-my-zsh/*' -not -path '*/.local/*' | wc -l | tr -d ' ')"
       echo "RESULT server backups=${backups}"
       [ "$backups" = 0 ] || status=1
@@ -235,11 +286,11 @@ for target in "$@"; do
     both)
       # One machine that is a server and a client. A check after the run must
       # find nothing to do, so the two parts do not undo each other.
-      run "$ROOT/bootstrap.sh" both --skip-nvim-tools || status=1
+      run "$ROOT/bootstrap.sh" both || status=1
       grep -q 'BOOTSTRAP_ROLE=both' "${TEST_HOME}/home/.config/herdspace/env.zsh" && echo 'PASS both: one role' || { echo 'FAIL both: one role'; status=1; }
       grep -q 'herdr-update-check' "${TEST_HOME}/home/.zprofile" && echo 'PASS both: server login block' || { echo 'FAIL both: server login block'; status=1; }
       grep -q 'keybind = super+alt+t=new_tab' "${TEST_HOME}/home/.config/ghostty/config.ghostty" && echo 'PASS both: ghostty configuration' || { echo 'FAIL both: ghostty configuration'; status=1; }
-      if out="$(run "$ROOT/bootstrap.sh" both --check --skip-nvim-tools 2>&1)"; then echo 'PASS both: a check finds nothing to do'; else echo 'FAIL both: a check finds nothing to do'; printf '%s\n' "$out" | grep -E '\[(todo|diff)\]'; status=1; fi
+      if out="$(run "$ROOT/bootstrap.sh" both --check 2>&1)"; then echo 'PASS both: a check finds nothing to do'; else echo 'FAIL both: a check finds nothing to do'; printf '%s\n' "$out" | grep -E '\[(todo|diff)\]'; status=1; fi
       ;;
     *) echo "Unknown target: ${target}"; status=1 ;;
   esac

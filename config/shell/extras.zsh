@@ -50,9 +50,10 @@ if [[ -t 0 && -t 1 ]]; then
   _hs_export BAT_THEME "TwoDark"
   _hs_export FZF_DEFAULT_COMMAND 'fd --type f --hidden --follow --exclude .git'
   _hs_export FZF_DEFAULT_OPTS '--height 40% --layout=reverse --border --cycle'
-  # nvim starts the herdspace editor, from ~/.config/herdspace-nvim, unless you
-  # have your own ~/.config/nvim. Then nvim stays yours.
-  if [[ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/nvim" ]]; then
+  # An older herdspace installed its own Neovim, in ~/.config/herdspace-nvim.
+  # While that folder exists, nvim starts it, unless you have your own
+  # ~/.config/nvim. A new setup has no such folder, and sets nothing.
+  if [[ -d "${XDG_CONFIG_HOME:-$HOME/.config}/herdspace-nvim" && ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/nvim" ]]; then
     _hs_export NVIM_APPNAME herdspace-nvim
   fi
 

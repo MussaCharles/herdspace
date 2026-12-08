@@ -8,13 +8,14 @@
 #        herdspace --version               The installed and the latest version.
 #        herdspace version                 The same as --version.
 #        herdspace keys [normal|herdr]     Show or change the Ghostty keys (client).
-#        herdspace editor [reader|normal]  Show or change the Neovim defaults (server).
+#        herdspace editor [COMMAND|default]  Show or choose the editor that herdspace opens (server).
 #        herdspace prefix [KEY|default]    Show or change the Herdr prefix key (server).
 #        herdspace mode [auto|light|dark]  Show or change the light or dark mode of Herdr (server).
 #        herdspace theme [NAME|random|default]  Show or change the Herdr theme of a mode (server).
 #        herdspace color [NAME|#rrggbb|random|default]  Show or change the Herdr accent color.
 #        herdspace add [TOOL]              Add an optional tool (lazydocker, btop, ncdu, mermaid-cli), or list them (server).
 #        herdspace remove TOOL             Remove an optional tool that herdspace added.
+#        herdspace remove neovim           Remove the Neovim that an older herdspace installed.
 #        herdspace uninstall --check       List what an uninstall changes. Change nothing.
 #        herdspace uninstall [--yes]       Remove what the setup wrote. Ask once first.
 #        herdspace help                    This help.
@@ -64,6 +65,8 @@ source "${HERDSPACE_LIB}/prefix.sh"
 source "${HERDSPACE_LIB}/theme.sh"
 # shellcheck source=lib/herdspace/tools.sh
 source "${HERDSPACE_LIB}/tools.sh"
+# shellcheck source=lib/herdspace/neovim.sh
+source "${HERDSPACE_LIB}/neovim.sh"
 # shellcheck source=lib/herdspace/uninstall.sh
 source "${HERDSPACE_LIB}/uninstall.sh"
 

@@ -21,8 +21,7 @@ set -euo pipefail
 export HOME="$tmp/home"
 mkdir -p "\$HOME"
 # Use only this home folder. A variable of the machine, for example
-# NVIM_APPNAME=herdspace-nvim from a terminal in the herdspace editor, would
-# change what the setup says about your own Neovim.
+# NVIM_APPNAME, set by a Neovim of the machine, must change nothing here.
 unset NVIM_APPNAME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 REPO_ROOT="$ROOT"
 source "$ROOT/bootstrap/lib/common.sh"
@@ -176,7 +175,7 @@ out="$(run "YES_NOTES='Replaced ~/.p10k.zsh with the herdspace version. Your fil
 contains "$out" '--yes answered these questions:' 'the summary lists the answers of --yes'
 contains "$out" 'Replaced ~/.p10k.zsh with the herdspace version' 'the summary names each answer of --yes'
 
-# A changed file of a folder, for example the Neovim files, gets its question too.
+# A changed file of a folder, for example the templates, gets its question too.
 out="$(python3 "$ROOT/tests/pty_run.py" 6 'r\r' env TERM=xterm-256color "$tmp/run.sh" "
   mkdir -p $tmp/tree \$HOME/tree; printf 'new\n' >$tmp/tree/a.lua; printf 'mine\n' >\$HOME/tree/a.lua
   MODE=ask CHANGED_FILES_READY=1 CHANGED_FILES=\"\$HOME/tree/a.lua\"
@@ -202,11 +201,6 @@ contains "$out" 'README.md#client-machine' 'the next steps of a server link to t
 contains "$out" 'hopen .' 'the next steps of a server name hopen'
 lacks "$(run 'finish_run none')" 'Next steps' 'the server part of a run of both prints no next steps'
 
-# The progress bar of the language tools counts the servers of tools/nvim-wait.lua.
-lua_list="$(sed -n 's/^local servers = { \(.*\) }$/\1/p' "$ROOT/tools/nvim-wait.lua" | tr -d '",' | tr -s ' ')"
-sh_list="$(sed -n 's/^NVIM_SERVERS="\(.*\)"$/\1/p' "$ROOT/bootstrap/lib/server.sh")"
-[ -n "$sh_list" ] && [ "$lua_list" = "$sh_list" ] && pass 'the progress bar counts the same servers that Neovim installs' || fail "the progress bar counts the same servers that Neovim installs: [$lua_list] [$sh_list]"
-
 # A file with no manifest entry, from an install before the manifest existed.
 # If it matches an older herdspace version, the setup updates it with no
 # question. If a person changed it, the setup asks.
@@ -221,65 +215,6 @@ contains "$(run "REPO_ROOT=$tmp/repo; manifest_set \$HOME/app.toml 0000; printf 
 out="$(run "REPO_ROOT=$tmp/repo; MODE=apply; rm -f \$STATE_DIR/manifest.tsv; printf 'old = true\n' >\$HOME/app.toml; install_file $tmp/repo/config/app.toml \$HOME/app.toml </dev/null; cat \$HOME/app.toml")"
 contains "$out" 'new = true' 'the setup updates a file from an older herdspace'
 lacks "$out" 'differs' 'the setup asks nothing about a file from an older herdspace'
-
-# The Neovim files of an older herdspace move out of ~/.config/nvim. A folder
-# with a file of the person stays.
-nv() { run "source $ROOT/bootstrap/lib/server.sh; MODE=apply; rm -rf \$HOME/.config/nvim* \$STATE_DIR/manifest.tsv; mkdir -p \$HOME/.config/nvim/lua/config; cp $ROOT/config/nvim/init.lua \$HOME/.config/nvim/; cp $ROOT/config/nvim/lua/config/keymaps.lua \$HOME/.config/nvim/lua/config/; echo '{}' >\$HOME/.config/nvim/lazy-lock.json; $1; move_old_nvim; ls -d \$HOME/.config/nvim* 2>/dev/null | sed 's|.*/||'"; }
-out="$(nv true)"
-contains "$out" 'nvim.bak-' 'the Neovim files of an older herdspace move to a backup folder'
-lacks "$(printf '%s\n' "$out" | grep -x nvim)" 'nvim' 'no ~/.config/nvim is left after the move'
-contains "$out" 'herdspace-nvim' 'the move says where the herdspace Neovim files are'
-out="$(nv 'echo "-- mine" >>$HOME/.config/nvim/init.lua')"
-contains "$(printf '%s\n' "$out" | grep -x nvim)" 'nvim' 'a changed Neovim file keeps ~/.config/nvim where it is'
-lacks "$out" 'nvim.bak-' 'a changed Neovim file makes no backup folder'
-out="$(nv 'echo x >$HOME/.config/nvim/lua/plugins.lua')"
-contains "$(printf '%s\n' "$out" | grep -x nvim)" 'nvim' 'a Neovim file of the person keeps ~/.config/nvim where it is'
-contains "$out" 'Your own ~/.config/nvim stays, and nvim starts it' 'the setup says that your own Neovim starts'
-contains "$out" 'NVIM_APPNAME=herdspace-nvim nvim' 'the setup says how to start the herdspace editor'
-out="$(nv 'echo x >$HOME/.config/nvim/lua/plugins.lua; export NVIM_APPNAME=herdspace-nvim')"
-lacks "$out" 'Your own' 'with NVIM_APPNAME=herdspace-nvim, the setup says nothing about your own Neovim'
-out="$(nv true)"
-lacks "$out" 'Your own' 'the folder of an older herdspace moves with no note about your own Neovim'
-out="$(nv 'rm -rf $HOME/.config/nvim')"
-lacks "$out" 'nvim' 'with no ~/.config/nvim, nothing moves'
-
-# The question about your own ~/.config/nvim, at a terminal.
-nvq() {
-  python3 "$ROOT/tests/pty_run.py" 6 "$1" env TERM=xterm-256color PAGER=cat "$tmp/run.sh" "
-    source $ROOT/bootstrap/lib/server.sh; MODE=ask; STAMP=test
-    rm -rf \$HOME/.config/nvim* \$STATE_DIR/own-nvim; mkdir -p \$HOME/.config/nvim/lua
-    echo 'mine = 1' >\$HOME/.config/nvim/lua/plugins.lua; ${2:-true}
-    move_old_nvim; ls -d \$HOME/.config/nvim* | sed 's|.*/|DIR=|'; echo SAVED=\$(cat \$STATE_DIR/own-nvim 2>/dev/null)" 2>&1
-}
-out="$(nvq '\r')"
-contains "$out" 'Use the herdspace editor' 'the setup asks about your own Neovim'
-contains "$out" 'DIR=nvim' 'Enter keeps your own Neovim'
-contains "$out" 'SAVED=keep' 'the setup saves the keep answer'
-out="$(nvq 'r\r')"
-contains "$out" 'DIR=nvim.bak-test' 'r moves your own Neovim to a backup'
-lacks "$out" 'DIR=nvim
-' 'r leaves no ~/.config/nvim'
-contains "$out" 'nvim starts the herdspace editor' 'r says that nvim starts the herdspace editor'
-lacks "$out" 'SAVED=keep' 'r saves no answer'
-out="$(nvq 'd\rk\r')"
-contains "$out" 'mine = 1' 'd shows the difference with your own files'
-contains "$out" 'DIR=nvim' 'after d, k keeps your own Neovim'
-out="$(nvq 'r\r' 'mkdir -p $STATE_DIR; echo keep >$STATE_DIR/own-nvim')"
-lacks "$out" 'Use the herdspace editor' 'a saved keep answer asks nothing'
-contains "$out" 'DIR=nvim' 'a saved keep answer keeps your own Neovim'
-contains "$out" 'rm ~/.local/share/herdspace/own-nvim' 'the setup says how to be asked again'
-out="$(nvq 'r\r' 'MODE=keep')"
-lacks "$out" 'Use the herdspace editor' '--keep-existing asks nothing about your own Neovim'
-contains "$out" 'DIR=nvim' '--keep-existing keeps your own Neovim'
-out="$(nvq '' 'ASSUME_YES=1')"
-lacks "$out" 'Use the herdspace editor' '--yes asks nothing about your own Neovim'
-contains "$out" 'DIR=nvim' '--yes keeps your own Neovim, the answer of Enter'
-lacks "$out" 'SAVED=keep' '--yes saves no answer, so a run at a terminal can still ask'
-out="$(nvq '' 'MODE=replace')"
-contains "$out" 'DIR=nvim.bak-test' '--replace-all moves your own Neovim to a backup'
-out="$(nvq '' 'ASK_ALL=keep')"
-contains "$out" 'DIR=nvim' 'keep all keeps your own Neovim'
-lacks "$out" 'Use the herdspace editor' 'keep all asks nothing about your own Neovim'
 
 echo "RESULT failures=${failures}"
 exit $((failures > 0))

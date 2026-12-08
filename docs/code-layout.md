@@ -35,7 +35,7 @@ The setup installs the modules before the command, so that a new command never r
 | `lib/hopen/sessions.py` | The Herdr sessions: start one, open the projects of a list, start the programs again, apply a template, and attach. |
 | `lib/hopen/templates.py` | The layout templates: find, list, and read one, and the guard of the pane names. |
 | `lib/hopen/panes.py` | The Herdr panes: wait for one, split, open a tab, find the editor of a tab, and open a file in it. |
-| `lib/hopen/editor.py` | Open a file in the editor, and the command that starts the herdspace Neovim. |
+| `lib/hopen/editor.py` | Open a file: in the viewer or the reader to read it, or in the editor of the person (`HOPEN_EDITOR`, `$VISUAL`, `$EDITOR`, then `nano` or `vi`), at the line. |
 | `lib/hopen/paint.py` | The colors of the results of the palette, by meaning: good, warning, bad, names, and secondary text. Plain text with `NO_COLOR` or with no terminal. |
 | `lib/hopen/ui.py` | The look of the menus, like a Herdr popup, and the questions: a choice, a text, a yes or no, and a pick of folders. |
 | `lib/hopen/tasks.py` | `hopen --task`, with the environment of the project. |
@@ -85,7 +85,8 @@ A new group needs a new file with `items` and `ACTIONS`, and its name in `GROUPS
 | `lib/herdspace/common.sh` | The helpers that more than one command uses: the installed and the latest version, and checksums. |
 | `lib/herdspace/version.sh` | `herdspace version`, and the notice of a new release. |
 | `lib/herdspace/update.sh` | `herdspace update`, which runs the setup of a release again with the saved options. |
-| `lib/herdspace/editor.sh` | `herdspace editor`, the defaults of the herdspace Neovim. |
+| `lib/herdspace/editor.sh` | `herdspace editor`, the editor that herdspace opens for editing. |
+| `lib/herdspace/neovim.sh` | `herdspace remove neovim`, and the setup step that removes the Neovim of an older herdspace. |
 | `lib/herdspace/keys.sh` | `herdspace keys`, the Ghostty keys of a client. |
 | `lib/herdspace/herdrconf.sh` | The saved choices in the Herdr configuration: read, write, check, reload. The setup also loads it, to keep the choices in an update. |
 | `lib/herdspace/prefix.sh` | `herdspace prefix`, the prefix key of Herdr. |
