@@ -8,6 +8,7 @@ Scope: quick open, find and search in the files, Neovim, Markdown, and the code 
 
 | Action | Mac | Linux |
 |--------|-----|-------|
+| Open a file, a folder, or a workspace, with the recent ones first (`hopen --open`). See [Open a file, a folder, or a workspace](hopen.md#open-a-file-a-folder-or-a-workspace). | `Cmd+O` | `alt+space`, `shift+o` |
 | Quick open a file of the project: in the Neovim of the tab, or else in the [code viewer](#view-a-file-of-code) | `Cmd+P` | `alt+space`, `f` |
 | Quick open a folder: view it, or open a shell there (`hopen --quick-folder`). See [Quick open a folder](hopen.md#quick-open-a-folder). | `Cmd+Shift+O` | `Ctrl+Shift+O`, or `alt+space`, `shift+f` |
 | Find a file in the shell, and open it | `ff` | `ff` |

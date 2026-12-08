@@ -2,7 +2,9 @@
 """Measure the code viewer (hopen --view): the first screen, a scroll frame,
 a jump to the end, and the start of the process in a pseudo terminal. Then
 the same for the folder list (hopen --view FOLDER) of a folder of 5,000
-entries, with git. Last, the project tree (hopen --tree-here) of a large
+entries, with git. Then the picker of hopen --open on the same folder and on
+a folder of 50,000 entries: the first frame, the full read, and a key of the
+filter. Last, the project tree (hopen --tree-here) of a large
 repository: the first frame, an expanded folder, a refresh, and the run of git.
 
 Usage: tools/bench-viewer.py [FILE]   With no FILE, a file of 10,000 lines of
@@ -25,7 +27,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
-from hopen import folder, mode, previews, themes, tree, viewer  # noqa: E402
+from hopen import folder, mode, opener, previews, themes, tree, viewer  # noqa: E402
 
 ROWS, COLS = 50, 120
 
@@ -153,7 +155,7 @@ def preview_send(home):
     return took
 
 
-def process_start(path, home, command):
+def process_start(path, home, command, quit=b"q"):
     """The time from the start of COMMAND in a pseudo terminal to the end of
     its first frame."""
     pid, fd = pty.fork()
@@ -172,7 +174,7 @@ def process_start(path, home, command):
             except OSError:
                 break
     took = (time.perf_counter() - start) * 1000
-    os.write(fd, b"q")
+    os.write(fd, quit)
     end = time.time() + 5
     while time.time() < end:
         if select.select([fd], [], [], 0.2)[0]:
@@ -235,6 +237,46 @@ def folder_git(path):
     start = time.perf_counter()
     folder.git_status(path)
     return (time.perf_counter() - start) * 1000
+
+
+def open_fresh(path, home):
+    null = os.open(os.devnull, os.O_WRONLY)
+    v = opener.Opener(path, home, fd_in=0, fd_out=null)
+    v.rows, v.cols, v.height = ROWS, COLS, ROWS - 2
+    return v
+
+
+def open_first_frame(path, home):
+    start = time.perf_counter()
+    open_fresh(path, home).draw()
+    return (time.perf_counter() - start) * 1000
+
+
+def open_full_read(path, home):
+    """The time to read and sort the whole folder, which the first frame does not wait for."""
+    start = time.perf_counter()
+    opener.order(opener.Reader(path).take())
+    return (time.perf_counter() - start) * 1000
+
+
+def open_key_frame(path, home):
+    """The mean and the largest time of a key of the filter and its frame, on the complete list."""
+    v = open_fresh(path, home)
+    v.draw()
+    deadline = time.time() + 20
+    while v.found is None and v.reading and time.time() < deadline:
+        time.sleep(0.01)
+    v.finish_read()
+    times = []
+    for _ in range(20):
+        for char in "file_1":
+            start = time.perf_counter()
+            v.handle(char)
+            v.draw()
+            times.append((time.perf_counter() - start) * 1000)
+        v.handle("\x15")
+        v.draw()
+    return statistics.mean(times), max(times)
 
 
 def sample_repo(work, folders=500, per_folder=100):
@@ -392,6 +434,22 @@ def main():
         print(f"RESULT folder_git_ms={best(folder_git, where):.1f} (in the background, after the first frame)")
         process_start(where, home, [hopen, "--view", where])
         print(f"RESULT folder_process_start_ms={best(process_start, where, home, [hopen, '--view', where]):.1f}")
+        process_start(where, home, [hopen, "--open", where], b"\x03")
+        print(f"RESULT open_process_start_ms={best(process_start, where, home, [hopen, '--open', where], b'\x03'):.1f} (5,000 entries)")
+        print(f"RESULT open_first_frame_ms={best(open_first_frame, where, home):.2f} (5,000 entries)")
+        print(f"RESULT open_full_read_ms={best(open_full_read, where, home):.2f} (5,000 entries, in the background after the first frame)")
+        mean, worst = open_key_frame(where, home)
+        print(f"RESULT open_filter_key_ms mean={mean:.3f} max={worst:.3f} (5,000 entries)")
+        big = os.path.join(work, "big")
+        os.makedirs(big)
+        for n in range(50000):
+            open(os.path.join(big, f"file_{n}.txt"), "w").close()
+        print(f"RESULT open_first_frame_ms={best(open_first_frame, big, home):.2f} (50,000 entries)")
+        print(f"RESULT open_full_read_ms={best(open_full_read, big, home):.2f} (50,000 entries, in the background after the first frame)")
+        process_start(big, home, [hopen, "--open", big], b"\x03")
+        print(f"RESULT open_process_start_ms={best(process_start, big, home, [hopen, '--open', big], b'\x03'):.1f} (50,000 entries)")
+        mean, worst = open_key_frame(big, home)
+        print(f"RESULT open_filter_key_ms mean={mean:.3f} max={worst:.3f} (50,000 entries)")
         repo = os.environ.get("BENCH_REPO") or sample_repo(work)
         count = sum(len(names) for _, _, names in os.walk(repo) if ".git" not in _)
         print(f"RESULT tree_repo files={count}")

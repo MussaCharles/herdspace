@@ -2,7 +2,7 @@
 import os
 import sys
 
-from .. import core, lists, ui
+from .. import core, lists, prefix, ui
 from . import then_wait
 
 
@@ -13,6 +13,8 @@ def session_command():
 
 
 def items(ctx):
+    ctx.add("open", "Projects", "Open a file, a folder, or a workspace",
+            f"Cmd+O, {prefix.now(ctx.home)} Shift+O" if ctx.pane else "hopen --open")
     if ctx.pane:
         ctx.add("here", "Projects", "Open this folder as its own workspace", "herdr workspace create")
         ctx.add("window", "Projects", "Open this session in a new window", session_command())
@@ -24,6 +26,12 @@ def items(ctx):
     ctx.add("all", "Projects", "Open every list in the background", "hopen --all")
     ctx.add("lists", "Projects", "Show every list and its state", "hopen --list")
     ctx.add("convert", "Projects", "Write a herdspace.toml from a VS Code list", "hopen --convert")
+
+
+def open_any(ctx, action):
+    """The picker of hopen --open, in the place of this popup."""
+    sys.stdout.flush()
+    core.exec_program([ctx.self_path, "--open", ctx.dir])
 
 
 def here(ctx, action):
@@ -57,6 +65,7 @@ def convert(ctx, action):
 
 
 ACTIONS = {
+    "open": open_any,
     "here": here,
     "window": window,
     "folder": folder,

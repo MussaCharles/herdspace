@@ -34,6 +34,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --view FILE[:LINE] [--line N] [--search TEXT] [--preview]
        hopen --view FOLDER
        hopen --tree | --tree-here [FOLDER]
+       hopen --open [FOLDER]
        hopen --icons [on|off|auto]
        hopen --theme [herdr|NAME]
        hopen --palette
@@ -90,6 +91,10 @@ def parse(argv, version):
             o.action = arg[2:]
         elif arg == "--tree-here":
             o.action = "tree-here"
+            if args and not args[0].startswith("-"):
+                o.view = args.pop(0)
+        elif arg == "--open":
+            o.action = "open"
             if args and not args[0].startswith("-"):
                 o.view = args.pop(0)
         elif arg == "--icons":
@@ -282,6 +287,9 @@ def main(version, self_path, argv):
         text, code = mode.show(home, o.theme)
         print(text, file=sys.stderr if code else sys.stdout)
         return code
+    if action == "open":
+        from . import opener
+        return opener.main([o.view] if o.view else [], self_path, home)
     if action == "tree-here":
         return tree.view(os.path.abspath(o.view or here()), home)
     if action == "read":

@@ -83,6 +83,18 @@ description = "Quick open a file"
 width = "80%"
 height = "70%"
 
+# Open a file, a folder, or a workspace, like File > Open, Open Folder, Open
+# Workspace from File, and Open Recent in VS Code. Cmd+O is free in Ghostty on a
+# Mac. On Linux, Ctrl+O belongs to the shell and Ctrl+Shift+O is the split of
+# Ghostty (and quick open for folders), so use the prefix, then Shift+O.
+[[keys.command]]
+key = ["cmd+o", "prefix+shift+o"]
+type = "popup"
+command = "cd \"${HERDR_ACTIVE_PANE_CWD:-.}\" && exec \"$HOME/.local/bin/hopen\" --open"
+description = "Open a file, a folder, or a workspace"
+width = "80%"
+height = "70%"
+
 # Quick open for folders: choose a folder of the project, and go there in the
 # current shell, or open a shell there in a new pane or tab.
 [[keys.command]]
