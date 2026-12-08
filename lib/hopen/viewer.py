@@ -25,7 +25,7 @@ import signal
 import sys
 import time
 
-from . import cells, core, mode, pager, previews, syntax, ui
+from . import cells, clipboard, core, mode, pager, previews, syntax, ui
 
 TAB = 4  # The viewer shows a tab as spaces to the next multiple of TAB.
 CAP = 5000  # The viewer colors only the first CAP characters of a line.
@@ -49,7 +49,8 @@ HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
 SGR = re.compile(r"\033\[([0-9;]*)m")
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   "
         "c: changes since the commit or not staged   : line   / n N: search   Backspace: back   "
-        "click: choose a line   p: keep this file in its own pane   e: edit at the line   r: load again   q: quit")
+        "click: choose a line   yp yl yy: copy path, path:line, line (P and L: relative)   v: select lines   "
+        "p: keep this file in its own pane   e: edit at the line   r: load again   q: quit")
 USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"
 
 
@@ -329,6 +330,8 @@ class Viewer(pager.Pager):
         kind = self.marks.get(k + 1)
         gutter = codes[MARK_STYLES[kind]] + GLYPHS[kind] + cells.RESET if kind else " "
         number_code = (codes["head"] + cells.BOLD) if k + 1 == self.line else codes["number"]
+        if self.select and min(self.select, self.line) <= k + 1 <= max(self.select, self.line):
+            number_code = codes["head"] + cells.BOLD + "\033[7m"  # The lines that v selected.
         out = [gutter, number_code, f"{k + 1:>{self.number_width}}", cells.RESET, " "]
         text = self.lines[k]
         first, end = self.window(text)
@@ -406,6 +409,83 @@ class Viewer(pager.Pager):
         info = cells.cut(info, room) if room > 0 else ""
         right = f"{info}   {keys}" if info else keys
         return self.status_bar(left, middle, right)
+
+    # Copy --------------------------------------------------------------------
+
+    def shown_path(self, relative):
+        """The path of the file for a copy: absolute, or relative to the folder
+        where the viewer runs (the project, when the tree opened it). A file
+        outside that folder keeps its absolute path."""
+        path = os.path.abspath(self.path)
+        if relative:
+            here = os.path.relpath(os.path.realpath(path), os.path.realpath(os.getcwd()))
+            if not here.startswith(".."):
+                return here
+        return path
+
+    def copy(self, text, what):
+        """Copy TEXT to the clipboard (clipboard.py), and say WHAT was copied."""
+        how = clipboard.copy(text, self.write)
+        if how:
+            self.message = f"Copied {what}" + ("" if how == "terminal" else f" ({how})")
+        else:
+            self.message = f"Cannot copy {what}: it is too long for the terminal, and no clipboard command was found."
+
+    def lines_range(self):
+        """(first, last) of the selected lines, from 1, or the chosen line."""
+        line = self.current()
+        a, b = (self.select, self.line) if self.select else (line, line)
+        return min(a, b), max(a, b)
+
+    def yank_key(self, key):
+        """The key after y: what to copy."""
+        first, last = self.lines_range()
+        at = str(first) if first == last else f"{first}-{last}"
+        if key in ("p", "P"):
+            path = self.shown_path(key == "P")
+            self.copy(path, f"the path {path}")
+        elif key in ("l", "L"):
+            ref = f"{self.shown_path(key == 'L')}:{at}"
+            self.copy(ref, ref)
+        elif key == "y":
+            self.copy("\n".join(self.lines[first - 1:last]), f"line {at}" if first == last else f"lines {at}")
+            self.select = 0
+            self.rows_cache = {}
+        elif key != "esc":
+            self.message = "Copy: p path, P relative path, l path:line, L relative path:line, y the text of the line"
+
+    def select_key(self, key):
+        """A key while v has selected lines: j and k, the page keys, and the
+        wheel move the end of the selection. y copies, v and Esc end it."""
+        if key in ("v", "esc"):
+            self.select = 0
+        elif key in ("j", "down", "k", "up", " ", "pgdn", "b", "pgup", "d", "u", "g", "G", "home", "end"):
+            step = {"j": 1, "down": 1, "k": -1, "up": -1, " ": self.height - 2, "pgdn": self.height - 2,
+                    "b": 2 - self.height, "pgup": 2 - self.height, "d": self.height // 2, "u": -(self.height // 2)}
+            if key in ("g", "home"):
+                end = 1
+            elif key in ("G", "end"):
+                end = len(self.lines)
+            else:
+                end = self.line + step[key]
+            self.choose(max(1, min(end, len(self.lines))))
+            if self.line <= self.top:
+                self.top = self.line - 1
+            elif self.line > self.top + self.height:
+                self.top = self.line - self.height
+            self.top = max(0, min(self.top, self.bottom()))
+        elif key == "y":
+            self.yank_key("y")
+            return
+        elif key in ("l", "L"):
+            self.yank_key(key)
+            self.select = 0
+        else:
+            return
+        self.rows_cache = {}
+        if self.select:
+            first, last = self.lines_range()
+            self.message = f"Selected {last - first + 1} lines.   y: copy the text   l: copy path:lines   Esc: stop"
 
     # Moves -------------------------------------------------------------------
 
@@ -498,6 +578,23 @@ class Viewer(pager.Pager):
             return True
         if key in ("q", "Q", "\x03"):
             return False
+        if self.yank:
+            self.yank = False
+            self.yank_key(key)
+            return True
+        if self.select:
+            self.select_key(key)
+            return True
+        if key == "y":
+            self.yank = True
+            self.message = "Copy: p path   P relative path   l path:line   L relative path:line   y the text of the line"
+            return True
+        if key == "v":
+            self.choose(self.current())
+            self.select = self.line
+            self.message = "Select lines with j and k. y copies the text, Esc stops."
+            self.rows_cache = {}
+            return True
         if key in ("g", "home", "G", "end"):
             self.back.append(self.top)
             self.forward = []
@@ -817,6 +914,8 @@ class Viewer(pager.Pager):
     settling = 0.0  # When a change was first seen, while the viewer waits for the file to stay the same.
     settling_stamp = None
     gone = False
+    yank = False  # y was pressed: the next key says what to copy.
+    select = 0  # The line where v started a selection, or 0.
     match_lines = {}
     from_list = False  # True when the folder list shows the file: Backspace at the first place goes back to it.
 

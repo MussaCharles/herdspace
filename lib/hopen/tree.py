@@ -26,7 +26,7 @@ import shlex
 import signal
 import time
 
-from . import cells, core, folder, icons, mode, pager, previews, ui
+from . import cells, clipboard, core, folder, icons, mode, pager, previews, ui
 
 CHECK = 0.5  # The tree looks for a change after this many idle seconds.
 SETTLE = 0.3  # A refresh waits until nothing changed for this long...
@@ -41,7 +41,7 @@ STYLES = {"add": "t_add", "mod": "t_mod", "new": "t_new", "del": "t_del", "confl
           "ignored": "t_ignored"}
 COMPARING = "Comparing with the default branch."
 NO_BASE = "There is no default branch (or no commit) to compare with."
-HELP = ("j k: move   l →: open folder   h ←: close folder   Enter: open file or folder   p: open in a new pane   d: git diff   o: choose "
+HELP = ("j k: move   l →: open folder   h ←: close folder   Enter: open file or folder   p: open in a new pane   d: git diff   yp yP: copy the path   o: choose "
         "where   b: branch changes   /: find a file   r: load again   q: close")
 USAGE = "Usage: hopen --tree-here [FOLDER]"
 
@@ -268,6 +268,7 @@ def join(rel, name):
 
 
 class Tree(pager.Pager):
+    yank = False  # y was pressed: the next key says what to copy.
     WAKE_KEYS = ((b"r", "resize"), (b"g", "git"))
 
     def __init__(self, start, home, fd_in=0, fd_out=1, look="dark"):
@@ -666,6 +667,20 @@ class Tree(pager.Pager):
         from . import panes
         return panes.Place.active()
 
+    def yank_key(self, key):
+        """The key after y: copy the path of the chosen row. p is the absolute
+        path, and P the path from the top of the tree."""
+        node = self.chosen()
+        if key in ("p", "P") and node:
+            path = self.path_of(node.rel)
+            if key == "P":
+                path = node.rel or "."
+            how = clipboard.copy(path, self.write)
+            self.message = (f"Copied the path {path}" + ("" if how == "terminal" else f" ({how})")) if how else \
+                "No clipboard command was found, and the terminal got nothing."
+        elif key != "esc":
+            self.message = "Copy: p path   P path from the top of the tree"
+
     def open_file(self, node, ask, keep=False):
         """Show the file in the viewer, in a pane next to the tree, through the
         placement of quick open. The viewer is the preview viewer of the tab:
@@ -800,6 +815,10 @@ class Tree(pager.Pager):
             self.mouse(key)
             return True
         page = max(1, self.height - 2)
+        if self.yank:
+            self.yank = False
+            self.yank_key(key)
+            return True
         if key in ("q", "Q", "\x03"):
             return False
         if key in ("j", "down", "\x0e"):
@@ -828,6 +847,9 @@ class Tree(pager.Pager):
             node = self.chosen()
             if node and not node.is_dir:
                 self.open_file(node, True)
+        elif key == "y":
+            self.yank = True
+            self.message = "Copy: p path   P path from the top of the tree"
         elif key == "p":
             node = self.chosen()
             if node and not node.is_dir:
