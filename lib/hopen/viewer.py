@@ -25,7 +25,7 @@ import signal
 import sys
 import time
 
-from . import cells, core, mode, pager, syntax, ui
+from . import cells, core, mode, pager, previews, syntax, ui
 
 TAB = 4  # The viewer shows a tab as spaces to the next multiple of TAB.
 CAP = 5000  # The viewer colors only the first CAP characters of a line.
@@ -47,8 +47,8 @@ HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
 SGR = re.compile(r"\033\[([0-9;]*)m")
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   "
         "c: changes since the commit or not staged   : line   / n N: search   Backspace: back   "
-        "click: choose a line   e: edit at the line   r: load again   q: quit")
-USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT]"
+        "click: choose a line   p: keep this file in its own pane   e: edit at the line   r: load again   q: quit")
+USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"
 
 
 # The file -------------------------------------------------------------------
@@ -185,10 +185,13 @@ def bat_spans(path, theme, lines):
 # The viewer -----------------------------------------------------------------
 
 class Viewer(pager.Pager):
-    WAKE_KEYS = ((b"r", "resize"), (b"g", "git"), (b"b", "bat"))
+    WAKE_KEYS = ((b"r", "resize"), (b"g", "git"), (b"b", "bat"), (b"o", "open"))
 
-    def __init__(self, path, home, fd_in=0, fd_out=1, line=0, query="", look="dark"):
-        super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "viewer"), fd_in, fd_out)
+    def __init__(self, path, home, fd_in=0, fd_out=1, line=0, query="", look="dark", preview=False, pipe=None):
+        super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "viewer"), fd_in, fd_out, pipe)
+        self.preview = preview  # The project tree reuses this viewer for its next files (previews.py).
+        self.registry = ""  # The registry file of a preview viewer, while it runs.
+        self.next_viewer = None  # The viewer that takes the terminal when a new file arrives.
         self.path, self.home = path, home
         self.key = os.path.abspath(path)
         self.name = cells.CONTROL.sub("", os.path.basename(path))
@@ -513,6 +516,8 @@ class Viewer(pager.Pager):
             self.message = "Loaded again."
         elif key == "e":
             self.edit()
+        elif key == "p":
+            self.pin()
         elif key == "?":
             self.message = HELP
         return True
@@ -628,6 +633,9 @@ class Viewer(pager.Pager):
         if key == "resize":
             self.layout()
             return True
+        if key == "open":
+            self.open_next()
+            return self.next_viewer is None
         if key == "git":
             if self.git_again:
                 self.start_git()
@@ -678,14 +686,63 @@ class Viewer(pager.Pager):
         core.exec_program(["sh", "-c", f'{command} {at}-- "$1"', "sh", self.path])
 
     def run(self):
-        previous = signal.signal(signal.SIGWINCH, lambda *_: self.wake(b"r"))
+        current = [self]  # A preview viewer hands the terminal to a new viewer for each file.
+        previous = signal.signal(signal.SIGWINCH, lambda *_: current[0].wake(b"r"))
+        before = None
+        if self.preview:
+            before = signal.signal(signal.SIGUSR1, lambda *_: current[0].wake(b"o"))
+            self.register()
         self.enter()
         try:
-            self.run_inside()
+            while True:
+                current[0].run_inside()
+                if current[0].next_viewer is None:
+                    break
+                current[0] = current[0].next_viewer
         finally:
             self.leave()
+            if self.registry:
+                previews.unregister(self.registry)
+            if before is not None:
+                signal.signal(signal.SIGUSR1, before)
             signal.signal(signal.SIGWINCH, previous)
         return 0
+
+    def register(self):
+        """Tell the project tree of this tab that it can reuse this viewer.
+        Only inside Herdr: the registry file names the tab."""
+        env = os.environ
+        if env.get("HERDR_SOCKET_PATH") and env.get("HERDR_TAB_ID"):
+            self.registry = previews.register(self.home, env["HERDR_SOCKET_PATH"], env["HERDR_TAB_ID"],
+                                              env.get("HERDR_PANE_ID", ""))
+
+    def pin(self):
+        """Keep this file in its own pane: the tree opens its next file in a
+        new viewer."""
+        if not self.registry:
+            self.message = "This viewer is already its own pane." if not self.preview else "Not in Herdr."
+            return
+        previews.unregister(self.registry)
+        self.registry, self.preview = "", False
+        self.message = "Kept: the tree opens the next file in a new pane."
+
+    def open_next(self):
+        """The tree sent a file (the mailbox of previews.py): make the viewer
+        for it, which takes the terminal. A file that cannot be shown leaves
+        a message here."""
+        path = previews.take(self.home)
+        if not path or not os.path.isfile(path):
+            return
+        self.keep_place()
+        try:
+            new = Viewer(path, self.home, self.fd_in, self.fd_out, look=self.look, preview=True, pipe=(self.wake_r, self.wake_w))
+        except (OSError, core.Fail) as error:
+            self.message = f"Cannot show {os.path.basename(path)}: {getattr(error, 'strerror', None) or error}"
+            return
+        new.registry = self.registry
+        if hasattr(self, "saved"):
+            new.saved = self.saved
+        self.next_viewer = new
 
     def run_inside(self):
         """Show the file in a terminal that the caller already set up: run,
@@ -711,7 +768,7 @@ def print_file(path, out=None):
     return 0
 
 
-def view(path, home, line=0, query=""):
+def view(path, home, line=0, query="", preview=False):
     """hopen --view PATH. LINE (from 1) is the line to show and choose. QUERY
     marks its matches, as / does."""
     path, at = split_target(path)
@@ -726,17 +783,19 @@ def view(path, home, line=0, query=""):
     look = mode.look(home)
     mode.apply_ui(look)
     sys.stdout.flush()
-    return Viewer(path, home, line=line, query=query, look=look).run()
+    return Viewer(path, home, line=line, query=query, look=look, preview=preview).run()
 
 
 def main(args, home=None):
     """The arguments after --view: FILE[:LINE] [--line N] [--search TEXT]."""
     home = os.environ.get("HOME", "") if home is None else home
-    path, line, query = "", 0, ""
+    path, line, query, preview = "", 0, "", False
     args = list(args)
     while args:
         arg = args.pop(0)
-        if arg in ("--line", "--search"):
+        if arg == "--preview":
+            preview = True
+        elif arg in ("--line", "--search"):
             if not args:
                 print(USAGE, file=sys.stderr)
                 return 2
@@ -762,6 +821,6 @@ def main(args, home=None):
         print(USAGE, file=sys.stderr)
         return 2
     try:
-        return view(path, home, line, query)
+        return view(path, home, line, query, preview)
     except core.Fail as fail:
         return fail.code

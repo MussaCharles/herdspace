@@ -45,10 +45,13 @@ def reader_command(path, line="", query=""):
     return shlex.join(words)
 
 
-def viewer_command(path, line="", query=""):
+def viewer_command(path, line="", query="", preview=False):
     """The shell command that shows PATH in the code viewer of hopen, at the
-    LINE, with the matches of QUERY marked."""
+    LINE, with the matches of QUERY marked. With PREVIEW, the project tree
+    shows its next files in this viewer (see previews.py)."""
     words = [hopen_path(), "--view", path]
+    if preview:
+        words.append("--preview")
     if line and str(line).isdigit():
         words += ["--line", str(line)]
     if query:

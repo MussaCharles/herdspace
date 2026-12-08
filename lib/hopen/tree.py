@@ -26,7 +26,7 @@ import shlex
 import signal
 import time
 
-from . import cells, core, folder, icons, mode, pager, ui
+from . import cells, core, folder, icons, mode, pager, previews, ui
 
 CHECK = 0.5  # The tree looks for a change after this many idle seconds.
 SETTLE = 0.3  # A refresh waits until nothing changed for this long...
@@ -41,7 +41,7 @@ STYLES = {"add": "t_add", "mod": "t_mod", "new": "t_new", "del": "t_del", "confl
           "ignored": "t_ignored"}
 COMPARING = "Comparing with the default branch."
 NO_BASE = "There is no default branch (or no commit) to compare with."
-HELP = ("j k: move   l →: open folder   h ←: close folder   Enter: open file or folder   d: git diff   o: choose "
+HELP = ("j k: move   l →: open folder   h ←: close folder   Enter: open file or folder   p: open in a new pane   d: git diff   o: choose "
         "where   b: branch changes   /: find a file   r: load again   q: close")
 USAGE = "Usage: hopen --tree-here [FOLDER]"
 
@@ -666,14 +666,21 @@ class Tree(pager.Pager):
         from . import panes
         return panes.Place.active()
 
-    def open_file(self, node, ask):
+    def open_file(self, node, ask, keep=False):
         """Show the file in the viewer, in a pane next to the tree, through the
-        placement of quick open. With ASK, a menu asks where first."""
-        from . import panes
+        placement of quick open. The viewer is the preview viewer of the tab:
+        a later Enter shows its file in the same pane (previews.py), as the
+        preview tab of VS Code does. With ASK, a menu asks where first, and
+        with KEEP (the key p), the file gets a pane of its own: neither of
+        them reuses the preview viewer."""
+        from . import editor, panes
         path = self.path_of(node.rel)
         place = self.place()
         if not place.pane:
             self.message = "Outside Herdr there is no other pane to open the file in."
+            return
+        preview = not ask and not keep and not editor.is_markdown(path) and editor.is_viewable(path)
+        if preview and not panes.editor_pane(place.tab) and self.reuse(place, path):
             return
         if ask:
             where = self.menu()
@@ -687,9 +694,21 @@ class Tree(pager.Pager):
             if beside:
                 place.pane, place.where = beside, "right"
         try:
-            panes.open_target(place, path, self.root, "", self.home)
+            panes.open_target(place, path, self.root, "", self.home, preview=preview)
         except core.Fail as fail:
             self.message = str(fail)
+
+    def reuse(self, place, path):
+        """Show PATH in the preview viewer of the tab, and give it the focus.
+        False when the tab has none, for example when it was closed or kept
+        with p, so that the caller opens a new one."""
+        from . import panes
+        found = previews.find(self.home, os.environ.get("HERDR_SOCKET_PATH", ""), place.tab)
+        if not found or not previews.send(self.home, found[0], path):
+            return False
+        if found[1]:
+            panes.focus_pane(found[1])
+        return True
 
     def beside(self, pane):
         """The pane on the right of PANE, or "" when there is none."""
@@ -809,6 +828,10 @@ class Tree(pager.Pager):
             node = self.chosen()
             if node and not node.is_dir:
                 self.open_file(node, True)
+        elif key == "p":
+            node = self.chosen()
+            if node and not node.is_dir:
+                self.open_file(node, False, keep=True)
         elif key == "d":
             self.show_diff()
         elif key == "b":

@@ -174,7 +174,7 @@ class Pager:
     self.rows, self.cols, and self.height (the rows of the text) in its
     layout, and defines total(), draw(), and handle(key)."""
 
-    def __init__(self, state_dir, fd_in=0, fd_out=1):
+    def __init__(self, state_dir, fd_in=0, fd_out=1, pipe=None):
         self.state_dir = state_dir
         self.fd_in, self.fd_out = fd_in, fd_out
         self.rows, self.cols, self.height = 24, 80, 23
@@ -183,7 +183,8 @@ class Pager:
         self.query, self.matches = "", []
         self.message = ""
         self.pending = []
-        self.wake_r, self.wake_w = os.pipe()
+        # PIPE is the wake pipe of an earlier pager that this one replaces in the same terminal.
+        self.wake_r, self.wake_w = pipe or os.pipe()
         self.settings = self.load_settings()
         self.watch = None
 

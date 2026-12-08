@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- `Enter` on a file in the project tree shows the file in one reused viewer pane, as the preview tab of VS Code does, instead of a new pane for each file. The first `Enter` opens the viewer, and each later `Enter` replaces its file, with no new process: the next file shows in about 2 ms. `p` in the tree, or `p` in the viewer, keeps a file in its own pane, and the next `Enter` opens a new viewer. After you close the viewer, the next `Enter` opens a new one. `hopen --view FILE --preview` starts a viewer that the tree can reuse. A Neovim in the tab, a Markdown file, and `o` keep their rules.
+
 ### Fixed
 
 - The viewer no longer loads `threading` at start on Python 3.12. The loader of `hopen` used `importlib.util`, which imports `threading` there. It now uses `importlib.machinery`, so the viewer starts a little faster, and the unit test `test_the_viewer_loads_only_its_modules` passes in a clean `ubuntu:24.04` container.
