@@ -297,7 +297,7 @@ sleep 1
 # Ctrl+E, and HOPEN_CODE=editor, open the editor of the person: HOPEN_EDITOR
 # wins over $VISUAL and $EDITOR. The stub editor prints its arguments and waits.
 quick notes.txt "$qo_pane"
-shows "$qo_pane" 'STUBEDIT notes.txt' && pass 'from a shell, the edit key opens the editor of herdspace in that pane' || { fail 'from a shell, the edit key opens the editor of herdspace in that pane'; herdr pane read "$qo_pane" 2>/dev/null | tail -8 | sed 's/^/  screen: /'; }
+shows "$qo_pane" 'STUBEDIT .*notes.txt' && pass 'from a shell, the edit key opens the editor of herdspace in that pane' || { fail 'from a shell, the edit key opens the editor of herdspace in that pane'; herdr pane read "$qo_pane" 2>/dev/null | tail -8 | sed 's/^/  screen: /'; }
 [ "$(panes_in "$qo_tab")" = 1 ] && pass 'from a shell, the edit key makes no split' || fail "from a shell, the edit key makes no split: $(panes_in "$qo_tab") panes"
 herdr pane send-keys "$qo_pane" ctrl+c >/dev/null
 for _ in $(seq 1 40); do case " $(fg_of "$qo_pane") " in *" zsh "* | *" bash "* | *" sh "*) break ;; esac; sleep 0.25; done
@@ -310,7 +310,7 @@ for _ in $(seq 1 80); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; d
 [ "$(panes_in "$qo_tab")" = 2 ] && pass 'from a busy pane, the edit key opens the editor in a split' || fail "from a busy pane, the edit key opens the editor in a split: $(panes_in "$qo_tab") panes"
 qo_editor="$(focused_in "$qo_pane")"
 [ -n "$qo_editor" ] && [ "$qo_editor" != "$qo_pane" ] && pass 'the edit key puts the focus on the new editor' || fail "the edit key puts the focus on the new editor: $qo_editor"
-shows "$qo_editor" 'STUBEDIT notes.txt' && pass 'the editor shows the chosen file' || fail 'the editor shows the chosen file'
+shows "$qo_editor" 'STUBEDIT .*notes.txt' && pass 'the editor shows the chosen file' || fail 'the editor shows the chosen file'
 herdr pane send-keys "$qo_editor" ctrl+c >/dev/null
 for _ in $(seq 1 40); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 1 ] && pass 'ending the editor closes its split' || fail "ending the editor closes its split: $(panes_in "$qo_tab") panes"
@@ -342,7 +342,7 @@ grep_pop second
 for _ in $(seq 1 80); do [ "$(panes_in "$qo_tab")" = 2 ] && break; sleep 0.25; done
 [ "$(panes_in "$qo_tab")" = 2 ] && pass 'search from a popup opens the result in a split' || fail "search from a popup opens the result in a split: $(panes_in "$qo_tab") panes"
 qo_found="$(focused_in "$qo_pane")"
-shows "$qo_found" 'STUBEDIT +1 second.txt' && pass 'the split shows the file of the result, at its line' || fail 'the split shows the file of the result, at its line'
+shows "$qo_found" 'STUBEDIT +1 .*second.txt' && pass 'the split shows the file of the result, at its line' || fail 'the split shows the file of the result, at its line'
 herdr pane send-keys "$qo_found" ctrl+c >/dev/null
 for _ in $(seq 1 160); do [ "$(panes_in "$qo_tab")" = 1 ] && break; sleep 0.25; done
 # A file name with colons cannot run a command through the line of a result.

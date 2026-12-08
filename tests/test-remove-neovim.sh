@@ -144,5 +144,18 @@ out="$(setup_step "$H" ask 0)"
 contains "$out" 'CHANGED=0' 'a second update changes nothing'
 [ "$snap" = "$(snapshot "$H")" ] && pass 'a second update leaves the files as they are' || fail 'a second update leaves the files as they are'
 
+# ---------- scenario 4: no manifest (an install from before the manifest)
+H="$tmp/four"
+fake_old "$H"
+rm -f "$H/.local/share/herdspace/manifest.tsv"
+echo '-- my line' >>"$H/.config/herdspace-nvim/lua/config/options.lua"
+mkdir -p "$H/.config/herdspace-nvim/lua/plugins"
+echo mine >"$H/.config/herdspace-nvim/lua/plugins/local.lua"
+out="$(setup_step "$H" ask 0)"
+gone "$H/.config/herdspace-nvim/init.lua" 'with no manifest, a file of the old setup goes'
+gone "$H/.config/herdspace-nvim/lua/config/options.lua" 'with no manifest, the changed file moves to a backup'
+here "$H/.config/herdspace-nvim/lua/config/options.lua.bak-"* 'with no manifest, the changed file has a backup'
+here "$H/.config/herdspace-nvim/lua/plugins/local.lua" 'a file of the person in the folder stays'
+
 echo "RESULT remove-neovim failures=${failures}"
 exit $((failures > 0))

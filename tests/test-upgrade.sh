@@ -31,8 +31,10 @@ mkdir -p "${HOME}/.config/nvim"
 echo 'vim.o.number = true' >"${HOME}/.config/nvim/init.lua"
 printf '#!/bin/sh\necho NVIM-OF-THE-PERSON\n' | sudo tee /usr/local/bin/nvim >/dev/null
 sudo chmod 755 /usr/local/bin/nvim
-printf '#!/bin/sh\necho "OPENED $*"\n' >/tmp/stub-nano
-chmod 755 /tmp/stub-nano
+# The editor stub is named nano, so that herdspace gives it +LINE.
+mkdir -p /tmp/stubbin
+printf '#!/bin/sh\necho "OPENED $*"\n' >/tmp/stubbin/nano
+chmod 755 /tmp/stubbin/nano
 
 echo "== install ${TAG}"
 # A fresh test image has no curl. A person downloads the setup with it.
@@ -81,7 +83,10 @@ for gone in "${HOME}/.local/opt/neovim" "${HOME}/.local/bin/nvim" "${HOME}/.loca
   [ ! -e "$gone" ] && [ ! -L "$gone" ] && pass "the update removes ${gone#"$HOME"/}" || fail "the update removes ${gone#"$HOME"/}"
 done
 left="$(find "${HOME}/.config/herdspace-nvim" -type f ! -name '*.bak-*' 2>/dev/null)"
-[ -z "$left" ] && pass "no file of the herdspace Neovim configuration is left" || fail "no file of the herdspace Neovim configuration is left: ${left}"
+if [ -z "$left" ]; then pass "no file of the herdspace Neovim configuration is left"; else
+  fail "no file of the herdspace Neovim configuration is left: ${left}"
+  echo "manifest lines: $(grep -c . "$MANIFEST") ($(grep -c nvim "$MANIFEST") of nvim)"; grep -i -n 'neovim\|nvim' /tmp/upgrade-new.log | head -30
+fi
 grep -q 'herdspace-nvim' "$MANIFEST" && fail "the manifest forgets the Neovim files" || pass "the manifest forgets the Neovim files"
 # The file that the person changed has a backup, and the summary names it.
 ls "${OPTIONS}".bak-* >/dev/null 2>&1 && grep -q 'options.lua.bak-' /tmp/upgrade-new.log && pass "the changed configuration file has a backup, and the summary names it" || fail "the changed configuration file has a backup, and the summary names it"
@@ -94,9 +99,9 @@ case "$view_out" in *'q: quit'*) pass "hopen --view opens the viewer" ;; *) fail
 mkdir -p "${HOME}/up-find" && printf 'x\n' >"${HOME}/up-find/a.txt"
 find_out="$(cd "${HOME}/up-find" && TERM=xterm-256color python3 "${REPO_DIR}/tests/pty_run.py" 8 '\r' "${HOME}/.local/bin/hopen" --find 2>&1)"
 case "$find_out" in *'q: quit'*) pass "hopen --find opens the viewer" ;; *) fail "hopen --find opens the viewer: ${find_out:0:300}" ;; esac
-edit_out="$(HOPEN_EDITOR=/tmp/stub-nano "${HOME}/.local/bin/hopen" --edit README.md:3 2>&1)"
+edit_out="$(HOPEN_EDITOR=/tmp/stubbin/nano "${HOME}/.local/bin/hopen" --edit README.md:3 2>&1)"
 [ "$edit_out" = "OPENED +3 README.md" ] && pass "hopen --edit opens the editor at the line" || fail "hopen --edit opens the editor at the line: ${edit_out}"
-edit_out="$(env -u HOPEN_EDITOR VISUAL=/tmp/stub-nano EDITOR=false "${HOME}/.local/bin/hopen" --edit README.md 2>&1)"
+edit_out="$(env -u HOPEN_EDITOR VISUAL=/tmp/stubbin/nano EDITOR=false "${HOME}/.local/bin/hopen" --edit README.md 2>&1)"
 [ "$edit_out" = "OPENED README.md" ] && pass "hopen --edit uses VISUAL before EDITOR" || fail "hopen --edit uses VISUAL before EDITOR: ${edit_out}"
 # hopen is Python now. The update removes the bash modules of an older hopen.
 [ -z "$(find "${HOME}/.local/lib/hopen" -name '*.sh' 2>/dev/null)" ] && pass "the update removes the bash modules of an older hopen" || fail "the update removes the bash modules of an older hopen: $(find "${HOME}/.local/lib/hopen" -name '*.sh' | head -3)"

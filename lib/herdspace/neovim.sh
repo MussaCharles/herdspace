@@ -30,10 +30,35 @@ nv_data_dirs() {
   printf '%s\n' "${HOME}/.local/share/${NV_APPNAME}" "${HOME}/.local/state/${NV_APPNAME}" "${XDG_CACHE_HOME:-$HOME/.cache}/${NV_APPNAME}"
 }
 
-# nv_manifest_files prints the configuration files that the setup wrote.
+# NV_FILES lists the configuration files that older releases wrote. They name
+# the files of herdspace when the manifest has no line for them, for example
+# on an install from before the manifest, or after the manifest was removed.
+NV_FILES="init.lua lua/config/autocmds.lua lua/config/keymaps.lua lua/config/lazy.lua lua/config/options.lua lua/plugins/close.lua lua/plugins/explorer.lua lua/plugins/markdown.lua lua/plugins/python.lua lua/plugins/ui.lua lua/preview.lua"
+
+# nv_manifest_files prints the configuration files that the setup wrote: the
+# files that the manifest names, and the files of NV_FILES when a mark, the
+# program, or the data of the herdspace Neovim shows that the setup was here.
 nv_manifest_files() {
-  [ -f "$(nv_manifest)" ] || return 0
-  awk -F '\t' -v p="$(nv_config)/" 'index($1, p) == 1 {print $1}' "$(nv_manifest)" | sort -u
+  local rel conf d seen=0
+  conf="$(nv_config)"
+  {
+    [ ! -f "$(nv_manifest)" ] || awk -F '\t' -v p="${conf}/" 'index($1, p) == 1 {print $1}' "$(nv_manifest)"
+    [ -z "$(nv_marks)" ] || seen=1
+    [ -z "$(nv_program)" ] || seen=1
+    for d in $(nv_data_dirs); do [ ! -d "$d" ] || seen=1; done
+    if [ "$seen" = 1 ]; then
+      for rel in $NV_FILES; do [ ! -e "${conf}/${rel}" ] && [ ! -L "${conf}/${rel}" ] || printf '%s/%s\n' "$conf" "$rel"; done
+    fi
+  } | sort -u
+}
+
+# nv_known_hash FILE succeeds when the hash of FILE is the hash of a version
+# that a release of herdspace shipped (bootstrap/known-hashes.tsv).
+nv_known_hash() {
+  local list="${REPO_ROOT:-}/bootstrap/known-hashes.tsv" rel
+  [ -n "${REPO_ROOT:-}" ] && [ -f "$list" ] || return 1
+  rel="config/nvim/${1#"$(nv_config)"/}"
+  grep -Fxq -- "${rel}"$'\t'"$(tools_sha "$1")" "$list"
 }
 
 nv_recorded() { awk -F '\t' -v d="$1" '$1 == d {h = $2} END {print h}' "$(nv_manifest)" 2>/dev/null; }
@@ -98,7 +123,7 @@ neovim_remove() {
     [ -n "$f" ] || continue
     [ -f "$f" ] || [ -L "$f" ] || continue
     recorded="$(nv_recorded "$f")"
-    if [ -L "$f" ] || [ -z "$recorded" ] || [ "$recorded" != "$(tools_sha "$f")" ]; then
+    if [ -L "$f" ] || { [ -z "$recorded" ] && ! nv_known_hash "$f"; } || { [ -n "$recorded" ] && [ "$recorded" != "$(tools_sha "$f")" ]; }; then
       case "$(basename "$f")" in
         lazy-lock.json | lazyvim.json) [ "$dry" = 1 ] || rm -f "$f"; nv_say remove "$f"; continue ;;
       esac
