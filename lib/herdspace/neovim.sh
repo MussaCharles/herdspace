@@ -115,9 +115,12 @@ neovim_plan() { NV_DRY=1 neovim_remove; }
 # neovim_remove removes the herdspace Neovim, as the file says. It prints each
 # step. It fails only when a step could not finish.
 neovim_remove() {
-  local dry="${NV_DRY:-0}" f d kind recorded stamp left=0 conf rc=0
+  local dry="${NV_DRY:-0}" f d kind recorded stamp left=0 conf rc=0 nv_state mf mtmp
   stamp="${STAMP:-$(date +%Y%m%d-%H%M%S)}"
   conf="$(nv_config)"
+  nv_state="$(tools_state)"
+  mf="${nv_state}/manifest.tsv"
+  mtmp="${nv_state}/.manifest.tsv.hs-tmp.$$"
   # The configuration files of the setup. A changed file gets a backup first.
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -158,7 +161,7 @@ neovim_remove() {
     tree)
       nv_say remove "${HOME}/.local/opt/neovim/ (the Neovim that the setup unpacked)"
       if [ "$dry" != 1 ]; then
-        rm -rf "${HOME}/.local/opt/neovim" "$(tools_state)/installed/neovim"
+        rm -rf "${HOME}/.local/opt/neovim" "${nv_state}/installed/neovim"
         if [ -L "${HOME}/.local/bin/nvim" ] && [ "$(readlink "${HOME}/.local/bin/nvim")" = "${HOME}/.local/opt/neovim/bin/nvim" ]; then
           rm -f "${HOME}/.local/bin/nvim"
         fi
@@ -176,9 +179,8 @@ neovim_remove() {
   esac
   if [ "$dry" != 1 ]; then
     # Forget the files: the manifest no longer lists them.
-    if [ -f "$(nv_manifest)" ] && [ -n "$(awk -F '\t' -v p="${conf}/" 'index($1, p) == 1 {print 1; exit}' "$(nv_manifest)")" ]; then
-      awk -F '\t' -v p="${conf}/" 'index($1, p) != 1' "$(nv_manifest)" >"$(nv_manifest).nv-tmp" &&
-        mv -f "$(nv_manifest).nv-tmp" "$(nv_manifest)"
+    if [ -f "$mf" ] && [ -n "$(awk -F '\t' -v p="${conf}/" 'index($1, p) == 1 {print 1; exit}' "$mf")" ]; then
+      awk -F '\t' -v p="${conf}/" 'index($1, p) != 1' "$mf" >"$mtmp" && mv -f "$mtmp" "$mf"
     fi
     # Empty folders of the configuration go. A file of the person keeps its folder.
     if [ -d "$conf" ]; then
