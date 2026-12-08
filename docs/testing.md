@@ -290,6 +290,8 @@ The GIF files play 3 times faster than the recording. To change the speed, set `
 
 `tests/shot-viewer.sh` takes screenshots of `hopen --view` in a Herdr pane in real Ghostty, on a sample git repository with a changed, an added, and a removed block, and a new file: the syntax colors and the git marks, the next change, a search, an untracked file, and the light mode. The files go to `tests/.work/shots`, and their names start with `viewer`.
 
+`tests/shot-icons.sh` takes screenshots of the file icons in a Herdr pane in real Ghostty, on a sample project with many kinds of files: the folder list of the viewer, the project tree, and quick open, in the dark and the light mode. The files go to `tests/.work/shots`, and their names start with `icons`.
+
 ## Before a release
 
 Run every test above. All tests must pass. `tests/run-upgrade.sh` proves that an update from an older release asks about no file that the person did not change.

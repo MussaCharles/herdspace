@@ -28,6 +28,8 @@
 #        --with-ignored FOLDER   With --find, --quick-open, or --grep: search only
 #                                FOLDER, with the files that .gitignore names. Repeat
 #                                it for more folders.
+#        hopen --icons [on|off|auto]   Show, or set, the file icons of the project tree,
+#                                the folder view, and quick open.
 #        hopen --ports           Show the TCP ports that your programs listen on.
 #        hopen --palette         Choose an action from a menu, like the command
 #                                palette of VS Code. Cmd+Shift+P opens it in Herdr.

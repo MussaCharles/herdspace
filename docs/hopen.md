@@ -111,6 +111,7 @@ hopen .
 | `hopen --terminal` | Show or hide a terminal below the editor, like `Cmd+J` in VS Code. The first time, it splits the current pane down in its folder. A hidden terminal waits in its own tab, with the label `terminal`, and its shell keeps running. The other panes keep their places. In Herdr, `Cmd+J` (Mac), `Ctrl+Shift+J` (Linux), or the prefix, then `T`, runs it. |
 | `hopen --tree` | Show, focus, or hide a read-only project tree on the left of the current pane, with the git status of each file. In Herdr, `Cmd+B` (Mac), `Ctrl+Shift+B` (Linux), or the prefix, then `E`, runs it. See [The project tree](files.md#the-project-tree). |
 | `hopen --tree-here [FOLDER]` | Show the project tree in the current terminal. `hopen --tree` starts it in the pane that it opens. |
+| `hopen --icons [on\|off\|auto]` | Show, or set, the file and folder icons of the project tree, the folder view, and quick open. `auto` (the default) shows them in Ghostty and in a Herdr pane. The palette action "Layout: Show or hide the file icons" does the same. |
 | `hopen --ports` | Show each TCP port that your programs listen on, with the program and its project, like the Ports view of VS Code. |
 | `hopen --palette` | Choose an action from a menu, like the command palette of VS Code. In Herdr, `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Linux) opens it. See [The command palette](#the-command-palette). |
 | `hopen --version` | Show the installed release. |

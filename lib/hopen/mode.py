@@ -34,7 +34,7 @@ PALETTES = {
         "bg": "#282a36", "row": "#45475a", "fg": "#f8f8f2", "dim": "#6272a4", "accent": "#bd93f9",
         "pointer": "#ff79c6", "match": "#ffffff", "mark": "#50fa7b",
         "green": "#50fa7b", "yellow": "#f1fa8c", "red": "#ff5555", "cyan": "#8be9fd", "orange": "#ffb86c",
-        "pink": "#ff79c6", "code": "#343746",
+        "blue": "#4e82ef", "pink": "#ff79c6", "code": "#343746",
         "groups": {
             "Projects": "#50fa7b", "Workspace and tabs": "#8be9fd", "Layout": "#f1fa8c", "Agents": "#ff79c6",
             "Files": "#ffb86c", "Git": "#ff5555", "Sessions": "#bd93f9", "Herdr": "#4e82ef",
@@ -45,7 +45,7 @@ PALETTES = {
         "bg": "#eff1f5", "row": "#ccd0da", "fg": "#4c4f69", "dim": "#6c6f85", "accent": "#8230ee",
         "pointer": "#b81c8e", "match": "#000000", "mark": "#2e721f",
         "green": "#2e721f", "yellow": "#8c5912", "red": "#c80e36", "cyan": "#036b95", "orange": "#af4101",
-        "pink": "#b81c8e", "code": "#dce0e8",
+        "blue": "#0b56ec", "pink": "#b81c8e", "code": "#dce0e8",
         "groups": {
             "Projects": "#2e721f", "Workspace and tabs": "#036b95", "Layout": "#8c5912", "Agents": "#b81c8e",
             "Files": "#af4101", "Git": "#c80e36", "Sessions": "#8230ee", "Herdr": "#0b56ec",
@@ -56,7 +56,7 @@ PALETTES = {
         "bg": "", "row": "", "fg": "", "dim": "#6c7baa", "accent": "#9d5ef6",
         "pointer": "#f8008f", "match": "", "mark": "#049629",
         "green": "#049629", "yellow": "#7c8606", "red": "#ff1818", "cyan": "#038daa", "orange": "#c86700",
-        "pink": "#f8008f", "code": "",
+        "blue": "#457bee", "pink": "#f8008f", "code": "",
         "groups": {
             "Projects": "#049629", "Workspace and tabs": "#038daa", "Layout": "#7c8606", "Agents": "#f8008f",
             "Files": "#c86700", "Git": "#ff1818", "Sessions": "#9d5ef6", "Herdr": "#457bee",
@@ -93,6 +93,19 @@ def tree_colors(mode):
     """The color of each style of the project tree in MODE."""
     p = PALETTES.get(mode, PALETTES["dark"])
     return {**syntax_colors(mode), **{style: p[key] for style, key in TREE.items()}}
+
+
+# The palette color of each color family of the file and folder icons
+# (icons.py). This table and the palettes are the one place that gives the
+# icons their colors: a theme that replaces the palette replaces them too.
+ICONS = {"blue": "blue", "cyan": "cyan", "green": "green", "yellow": "yellow", "orange": "orange", "red": "red",
+         "purple": "accent", "pink": "pink", "gray": "dim", "folder": "accent"}
+
+
+def icon_colors(mode):
+    """The color of each color family of the icons in MODE."""
+    p = PALETTES.get(mode, PALETTES["dark"])
+    return {family: p[key] for family, key in ICONS.items()}
 
 
 def current(home):
