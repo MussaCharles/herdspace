@@ -1,6 +1,6 @@
 # herdspace
 
-The human side of Herdr, the terminal multiplexer for coding agents. Herdr runs the agents. herdspace helps a person stay in the loop with them from one terminal: open projects (`hopen`), find (the command palette, quick open, and search), read (Neovim), and review (lazygit with delta), set up with one command. These instructions are for every coding agent that works in this repository. Codex and other agents read this file. Claude Code reads `CLAUDE.md`, a link to this file.
+The human side of Herdr, the terminal multiplexer for coding agents. Herdr runs the agents. herdspace helps a person stay in the loop with them from one terminal: open projects (`hopen`), find (the command palette, quick open, and search), read (the viewer and the Markdown reader), and review (lazygit with delta), set up with one command. These instructions are for every coding agent that works in this repository. Codex and other agents read this file. Claude Code reads `CLAUDE.md`, a link to this file.
 
 ## The parts
 

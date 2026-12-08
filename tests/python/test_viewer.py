@@ -243,8 +243,7 @@ class ViewerTest(Base):
         with mock.patch.object(v, "leave"), mock.patch.object(viewer.core, "exec_program") as run, \
                 mock.patch.dict(os.environ, {"EDITOR": "nvim"}):
             v.handle("e")
-        self.assertEqual(run.call_args[0][0][:3], ["sh", "-c", 'nvim +42 -- "$1"'])
-        self.assertEqual(run.call_args[0][0][-1], v.path)
+        self.assertEqual(run.call_args[0][0], ["nvim", "+42", v.path])
 
     def edit(self, v, text, bump=1):
         """Write TEXT in the file of V, with a new time, as an agent does."""

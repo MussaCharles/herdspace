@@ -2,7 +2,7 @@
 
 Scope: the keys that the client setup changes, what each key does with herdspace, and how to keep the keys of your terminal.
 
-By default, the client setup changes some keys of Ghostty and macOS. With the change, Herdr and Neovim use the keys of a code editor, for example `Cmd+T` for a new tab. The setup for one machine as both makes the same change.
+By default, the client setup changes some keys of Ghostty and macOS. With the change, Herdr and your editor use the keys of a code editor, for example `Cmd+T` for a new tab. The setup for one machine as both makes the same change.
 
 ## The keys that change
 
@@ -11,15 +11,15 @@ By default, the client setup changes some keys of Ghostty and macOS. With the ch
 | `Cmd+T` | `Ctrl+Shift+T` | Ghostty: a new Ghostty tab | Herdr: a new tab |
 | `Cmd+W` | `Ctrl+Shift+W` | Ghostty: close the terminal | Herdr: close the tab |
 | `Cmd+K` | `Ctrl+Shift+K` | Ghostty, on a Mac: clear the screen | Herdr: go to any workspace, tab, or agent |
-| `Cmd+E` | `Ctrl+Shift+E` | Ghostty: search for the selected text on a Mac, or split down on Linux | Neovim: go to the file tree. On a Mac, Ghostty still searches when you select text in Ghostty. |
+| `Cmd+E` | `Ctrl+Shift+E` | Ghostty: search for the selected text on a Mac, or split down on Linux | Your editor: for example, go to the file tree. On a Mac, Ghostty still searches when you select text in Ghostty. |
 | `Cmd+Shift+G` | `Ctrl+Shift+G` | Ghostty, on a Mac: go to the previous search result | Herdr: open lazygit over the pane. On a Mac, Ghostty still uses it while its search is open. |
 | `Cmd+J` | `Ctrl+Shift+J` | Ghostty: scroll to the selection on a Mac, or write the screen to a file and paste its path on Linux | Herdr: show or hide the terminal below the editor (`hopen --terminal`). On a Mac, Ghostty still uses it when you select text in Ghostty. On Linux, `Ctrl+Alt+Shift+J` keeps the Ghostty action. |
 | `Cmd+B` | `Ctrl+Shift+B` | Ghostty: nothing | Herdr: show, focus, or hide the project tree on the left (`hopen --tree`) |
 | `Cmd+Shift+O` | `Ctrl+Shift+O` | Ghostty, on Linux: split the terminal on the right | Herdr: quick open a folder (`hopen --quick-folder`). On Linux, `Ctrl+Alt+Shift+O` keeps the Ghostty split. |
-| `Cmd+P` | | Ghostty: nothing | Herdr: quick open, a file in the editor of the tab. On Linux, use `Alt+Space`, then `F`, because `Ctrl+P` stays with the shell and Neovim. |
+| `Cmd+P` | | Ghostty: nothing | Herdr: quick open, a file in the viewer. On Linux, use `Alt+Space`, then `F`, because `Ctrl+P` stays with the shell and the editors. |
 | `Cmd+Shift+P` | `Ctrl+Shift+P` | Ghostty: the command palette of Ghostty | Herdr: the command palette of `hopen` |
-| | `Ctrl+Shift+F` | Ghostty: search | Neovim: search the project |
-| `Option` | | macOS: type special characters, for example `å` | Sends `Alt`, for the `Alt` keys of Herdr and Neovim |
+| | `Ctrl+Shift+F` | Ghostty: search | Your editor: search the project |
+| `Option` | | macOS: type special characters, for example `å` | Sends `Alt`, for the `Alt` keys of Herdr and the editors |
 | `Ctrl+Left`, `Ctrl+Right` | | macOS: move one Mission Control space to the left or right | Herdr: the previous or next tab |
 | `Ctrl+Up`, `Ctrl+Down` | | macOS: Mission Control and the windows of the app | Herdr: the previous or next workspace |
 
@@ -29,7 +29,7 @@ Ghostty cannot limit a key to one program. In a Ghostty window with no Herdr, th
 
 ## Replacement keys for Ghostty
 
-The herdspace keys give each Ghostty action that loses its key a replacement key. Herdr and Neovim do not use these keys.
+The herdspace keys give each Ghostty action that loses its key a replacement key. Herdr and the editors do not use these keys.
 
 | Ghostty action | Mac | Linux |
 |----------------|-----|-------|
@@ -83,7 +83,7 @@ The prefix key of Herdr is `Alt+Space`. Press it, release it, and then press the
 
 herdspace sets the prefix to `Alt+Space`, which is `Option+Space` on a Mac. One hand presses both keys. Herdr and tmux use `Ctrl+B` by default.
 
-Herdr cannot pass the prefix key on to the program in a pane. A prefix takes its key from every program inside Herdr. For that reason, herdspace uses a key that the shell, Neovim, lazygit, fzf, and the agents do not use. In zsh, `Alt+Space` expands the history, as `Tab` after `!!` also does.
+Herdr cannot pass the prefix key on to the program in a pane. A prefix takes its key from every program inside Herdr. For that reason, herdspace uses a key that the shell, the editors, lazygit, fzf, and the agents do not use. In zsh, `Alt+Space` expands the history, as `Tab` after `!!` also does.
 
 On a Mac, Ghostty sends `Option` as `Alt`, because the herdspace Ghostty file sets `macos-option-as-alt`. If you keep the keys of your terminal (`--keep-terminal-keys`), add `macos-option-as-alt = true` to your Ghostty file. Else `Option+Space` types a space. If Raycast, Alfred, or another app uses `Option+Space`, that app gets the key first. Give the app another key. On Linux, GNOME and KDE use `Alt+Space` for the window menu. Turn off that shortcut in the keyboard settings.
 

@@ -2,7 +2,7 @@
 
 Quick open lets the person choose a file of the project, and opens it with the
 focus on it. In Herdr, Enter opens the file in the focused pane when it runs
-Neovim or is a shell at its prompt, else in the Neovim pane of the tab, else in
+a Neovim or Vim, or is a shell at its prompt, else in the Neovim pane of the tab, else in
 a new split on the right. A shell or a new split shows a file of code in the
 viewer of hopen (hopen --view), and a Markdown file in the reader. Ctrl+V,
 Alt+V, Ctrl+S, Alt+S, and Ctrl+T open the file in a new pane on a side or in
@@ -21,8 +21,8 @@ from . import core, editor, icons, mode, panes, places, search, ui
 
 KEYS = {"ctrl-v": "right", "ctrl-s": "down", "alt-v": "left", "alt-s": "up", "ctrl-t": "tab"}
 EXPECT = ",".join(KEYS) + ",ctrl-e"
-MARKDOWN_HELP = ("A Markdown file opens in the reader, and a file of code in the viewer or the Neovim of the tab. "
-                 "Ctrl+E opens the editor.")
+MARKDOWN_HELP = ("A Markdown file opens in the reader, and a file of code in the viewer. "
+                 "Ctrl+E opens your editor.")
 
 
 def need(command, what):
@@ -81,7 +81,7 @@ def quick_open(folder, search_in, home):
     top = core.run(["git", "-C", folder, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     root = top.stdout.rstrip("\n") if top.returncode == 0 else folder
     place = panes.Place.active()
-    header = "Type to filter. Enter opens the file. Esc closes. In Neovim, Ctrl+Q closes the file."
+    header = "Type to filter. Enter opens the file. Esc closes."
     if place.pane:
         header += "\nCtrl+V opens the file in a new pane on the right, Alt+V on the left, Ctrl+S below, Alt+S above, Ctrl+T in a new tab."
     header += "\n" + MARKDOWN_HELP
@@ -97,7 +97,7 @@ def quick_open(folder, search_in, home):
     read = key != "ctrl-e"
     if not place.pane:
         os.chdir(root)
-        editor.open_in_editor(name, read=read)
+        editor.open_file(name, read=read)
     place.where = KEYS.get(key, "")
     panes.open_target(place, f"{root}/{name}", root, "", home, read=read)
     return 0
@@ -169,7 +169,7 @@ def go_folder(place, path, where, home):
     return 0
 
 
-def find_file(folder, search_in):
+def find_file(folder, search_in, edit=False):
     need("fzf", "hopen --find")
     need_terminal("hopen --find")
     shown, extra, field = with_icons(os.environ.get("HOME", ""), dimmed)
@@ -179,7 +179,7 @@ def find_file(folder, search_in):
     if not name:
         return 0
     os.chdir(folder)
-    editor.open_in_editor(name)
+    editor.open_file(name, read=not edit)
 
 
 def grep_files(folder, text, search_in, home):
@@ -197,7 +197,7 @@ def grep_files(folder, text, search_in, home):
             return 0
         os.chdir(folder)
         fields = hit.split(":")
-        editor.open_in_editor(fields[0], fields[1] if len(fields) > 1 else "", text)
+        editor.open_file(fields[0], fields[1] if len(fields) > 1 else "", text)
     # In a Herdr popup, the result opens like quick open, at its line.
     env = os.environ.get
     place = panes.Place(env("HERDR_ACTIVE_PANE_ID") or "", env("HERDR_ACTIVE_WORKSPACE_ID") or "",

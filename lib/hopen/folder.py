@@ -486,10 +486,10 @@ class FolderView(pager.Pager):
         from . import editor
         entry = self.chosen()
         target = os.path.join(self.path, entry.name) if entry and not entry.is_dir else self.path
-        command = editor.editor_command(self.home)
+        words = editor.edit_words(self.home, target)
         self.leave()
         os.chdir(self.path)
-        core.exec_program(["sh", "-c", f'{command} -- "$1"', "sh", target])
+        core.exec_program(words)
 
     # git ---------------------------------------------------------------------
 

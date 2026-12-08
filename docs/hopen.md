@@ -102,7 +102,8 @@ hopen .
 | `hopen --completion zsh` | Print the shell completion script for zsh or bash. See [Shell completion](#shell-completion). |
 | `hopen --task test` | Run the task `test` of the project of the current folder. With no name, choose a task from a menu. See [Tasks](#tasks). |
 | `hopen --quick-folder` | Choose a folder of the project with fzf, and show it in the folder list of the viewer, go there in the current shell, or open a shell there in a new pane on any side or in a new tab. A menu asks which, with the choice of the last time first. In Herdr, `Cmd+Shift+O` (Mac), `Ctrl+Shift+O` (Linux), or the prefix, then `Shift+F`, opens it. Outside Herdr, it prints the folder, so `cd "$(hopen --quick-folder)"` goes there. See [Quick open a folder](#quick-open-a-folder). |
-| `hopen --find` | Choose a file of the current folder with fzf, and open it in the editor. The shell command `ff` does the same. |
+| `hopen --find` | Choose a file of the current folder with fzf, and open it in the viewer (the reader for Markdown). The shell command `ff` does the same. |
+| `hopen --edit [FILE[:LINE]]` | Open a file in your editor (`$VISUAL`, then `$EDITOR`, then `nano` or `vi`), at the line. With no file, choose one first. See [Edit a file](files.md#edit-a-file). |
 | `hopen --grep TEXT` | Search the files of the current folder for TEXT, choose a result, and open the file at that line. The shell command `fif TEXT` does the same. |
 | `--with-ignored FOLDER` | With `--find`, `--quick-open`, or `--grep`: search only FOLDER, with the files that `.gitignore` names. Repeat it for more folders. See [Search the ignored files](files.md#search-the-ignored-files). |
 | `hopen --read FILE` | Read a Markdown file, rendered, with its images and a table of contents. `--line N` starts at the heading of line N of the file, and `--search TEXT` marks each match of TEXT. See [Read a Markdown file](files.md#read-a-markdown-file). |
@@ -206,24 +207,25 @@ In a list of processes, only a high CPU or memory use has a color. The colors ar
 
 ### Quick open
 
-Press `Cmd+P` in Herdr, as in VS Code. On Linux, press `Alt+Space`, then `F`, because `Ctrl+P` stays with the shell and Neovim. A popup lists the files of the git project of the focused pane, or of its folder, with a preview.
+Press `Cmd+P` in Herdr, as in VS Code. On Linux, press `Alt+Space`, then `F`, because `Ctrl+P` stays with the shell and the editors. A popup lists the files of the git project of the focused pane, or of its folder, with a preview.
 
 ![Quick open: the typed letters find src/index.js, and the preview shows the file](media/quick-open.png)
 
-Type to filter, and press Enter:
+Type to filter, and press Enter. The file opens for reading:
 
-1. If the focused pane runs Neovim, the file opens there.
-2. If the focused pane is a shell at its prompt, the file opens in that pane, in the [code viewer](files.md#view-a-file-of-code). Press `e` to edit the file at the line, or `q` to get the shell back.
-3. If another pane of the tab runs Neovim, the file opens there, and the focus moves to that pane.
-4. In all other cases, the code viewer opens the file in a split on the right, with the focus on it. When you quit the viewer, the split closes, and the focus returns to the old pane.
+1. If the focused pane is a shell at its prompt, the file opens in that pane, in the [code viewer](files.md#view-a-file-of-code). Press `e` to edit the file at the line, in your [editor](files.md#edit-a-file), or `q` to get the shell back.
+2. If the focused pane runs Neovim or Vim, the file opens there, so that a person who edits keeps editing.
+3. In all other cases, the code viewer opens the file in a split on the right, with the focus on it. When you quit the viewer, the split closes, and the focus returns to the old pane.
 
-The viewer opens at once and shows the git changes of the file, so it is the fast way to read what an agent changed. A file that Neovim shows already stays in Neovim, so that you keep editing there. To close a file in Neovim, press `Ctrl+Q`. With no other file open, `Ctrl+Q` closes Neovim. With unsaved changes, Neovim asks first.
+The viewer opens at once and shows the git changes of the file, so it is the fast way to read what an agent changed.
 
 `Ctrl+V` opens the file in a new pane on the right, `Alt+V` on the left, `Ctrl+S` below, `Alt+S` above, and `Ctrl+T` in a new tab. The pane closes with the viewer or the editor.
 
-Press `Ctrl+E` in place of Enter to open the file in Neovim, not in the viewer. To keep Neovim for all files of code, as before, set `export HOPEN_CODE=editor` in your shell. A file that is not text, such as an image, opens in the editor.
+Press `Ctrl+E` in place of Enter to open the file in your editor, not in the viewer. Your editor is `HOPEN_EDITOR`, then `$VISUAL`, then `$EDITOR`, then `nano` or `vi`. See [Edit a file](files.md#edit-a-file). A file that is not text, such as an image, opens in the editor too. `HOPEN_CODE=editor` makes each file of code open in the editor, as before. It still works for now, and it will go in a later release.
 
-A Markdown file (`.md` or `.markdown`) opens in the [Markdown reader](files.md#read-a-markdown-file), not in Neovim. It opens in the focused shell at its prompt, or else in a split on the right. Press `Ctrl+E` in place of Enter to open a Markdown file in the editor. The search of the palette and `ff` and `fif` do the same, and a search result starts the reader at the heading of its line, with each match marked. The palette has the same action: "Files: Quick open". Outside Herdr, `hopen --quick-open` opens the file in the editor in the same terminal.
+A Markdown file (`.md` or `.markdown`) opens in the [Markdown reader](files.md#read-a-markdown-file). It opens in the focused shell at its prompt, or else in a split on the right. Press `Ctrl+E` in place of Enter to open a Markdown file in the editor. The search of the palette and `ff` and `fif` do the same, and a search result starts the reader at the heading of its line, with each match marked. The palette has the same action: "Files: Quick open". Outside Herdr, `hopen --quick-open` opens the file in the viewer or the reader in the same terminal.
+
+`hopen --edit [FILE[:LINE]]` opens a file in your editor at once. With no file, it lists the files of the folder first, as `hopen --find` does. The palette has the action "Files: Edit a file in your editor".
 
 ### Quick open a folder
 
@@ -248,7 +250,7 @@ In Herdr, an action that starts a program can open it beside the current pane. F
 | `Ctrl+S` | In a split below the current pane |
 | `Ctrl+T` | In a new tab |
 
-The keys work for these actions: open this folder in the editor, read a Markdown file, lazygit, find a file, search in the files, run a task, start an agent, and open a worktree. A worktree opens as a shell in its folder. For another action, the keys work as Enter. In the numbered menu, type the place after the name or the number, for example `edit right`, `3 down`, or `git tab`.
+The keys work for these actions: edit a file, read a Markdown file, lazygit, find a file, search in the files, run a task, start an agent, and open a worktree. A worktree opens as a shell in its folder. For another action, the keys work as Enter. In the numbered menu, type the place after the name or the number, for example `edit right`, `3 down`, or `git tab`.
 
 The palette shows only the actions that fit the place. For example, the Git actions show only in a git folder, and the Layout actions only in Herdr.
 
@@ -257,14 +259,14 @@ The palette shows only the actions that fit the place. For example, the Git acti
 | Recently used | The last 5 actions that you ran. |
 | Projects | Open a list. Open this folder in Herdr. Open this folder as its own workspace. Open this session in a new window. Open every list. Show every list. Write a `herdspace.toml` from a VS Code list. |
 | Tasks | Run a task of the project of the current folder. |
-| Files | Quick open, in Herdr. Go to a folder of the project, or open a shell there, in Herdr. Find a file (`ff`), outside Herdr. Search in the files (`fif`): in Herdr, the result opens like quick open, at its line. Open this folder in the editor. Read a Markdown file, rendered. Choose folders, and search them with the ignored files. |
+| Files | Quick open, in Herdr. Go to a folder of the project, or open a shell there, in Herdr. Find a file (`ff`), outside Herdr. Search in the files (`fif`): in Herdr, the result opens like quick open, at its line. Edit a file in your editor. Read a Markdown file, rendered. Choose folders, and search them with the ignored files. |
 | Git | lazygit over the pane, or in a new pane or tab. A new worktree for an agent, on a new branch. Open, show, or remove a worktree. |
 | Agents | Go to an agent: the blocked and done agents come first. Explain the state of an agent. Start an agent program in a new pane. Show the Herdr integrations, add one for an agent, or remove one. |
 | Layout | Split the tab with a template. Split right or down. Zoom the pane. Show every template. Change the text size. |
 | Workspace and tabs | A new tab or workspace. Rename the workspace, the tab, or the pane. Close the tab. |
 | Sessions | Show the sessions. Stop a session. |
 | Network | Show the ports that your programs listen on. |
-| herdspace | Show the version. Update herdspace. Change the Ghostty keys, on a client. Change the editor mode (reader or normal), on a server. |
+| herdspace | Show the version. Update herdspace. Change the Ghostty keys, on a client. Choose the editor, on a server. |
 | Herdr | Check for a new Herdr version. Reload the Herdr configuration. Show the state of the server. |
 | Help | Show the keys. Show the links to the cheat sheet and the docs. |
 
@@ -313,7 +315,7 @@ The output is a table in the popup. Enter closes it, and Esc goes back to the pa
 
 The logs, lazydocker, btop, ncdu, and the live GPU view are live programs. After you choose one, a short menu asks where it opens: in the popup, in a new pane on the right, on the left, below, or above the current pane, or in a new tab. The place that you chose last time for that program comes first, so Enter keeps it. The first time, the popup comes first. Esc goes back to the palette. In the popup, the program changes only the window where you opened the palette. When it ends, for example with `q` or `Ctrl+C`, Enter closes the popup, and Esc goes back to the palette. To skip the menu, press `Ctrl+V` (right), `Alt+V` (left), `Ctrl+S` (below), `Alt+S` (above), or `Ctrl+T` (new tab) in place of Enter in the palette.
 
-The other actions that open something ask the same question, with no popup row unless they can run in the popup: "Files: Open this folder in the editor", "Files: Read a Markdown file, rendered" (with the popup), "Git: Open lazygit in a new pane or tab", "Agents: Start an agent", and the herdspace actions `update` and `keys`. The first time, a new pane on the right comes first (below for `update` and `keys`). After that, the place of the last time comes first, so a person who works in panes chooses once and then presses Enter. A new pane or tab can move the other windows of the same session too, because Herdr has one focus for all windows of a session. If Docker does not answer, the action says how to start it.
+The other actions that open something ask the same question, with no popup row unless they can run in the popup: "Files: Edit a file in your editor", "Files: Read a Markdown file, rendered" (with the popup), "Git: Open lazygit in a new pane or tab", "Agents: Start an agent", and the herdspace actions `update` and `keys`. The first time, a new pane on the right comes first (below for `update` and `keys`). After that, the place of the last time comes first, so a person who works in panes chooses once and then presses Enter. A new pane or tab can move the other windows of the same session too, because Herdr has one focus for all windows of a session. If Docker does not answer, the action says how to start it.
 
 ### System
 

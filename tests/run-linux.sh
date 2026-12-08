@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # run-linux.sh runs a full server bootstrap in throwaway containers.
 # Usage: tests/run-linux.sh [image ...]   Default: ubuntu:24.04 debian:12
-# Set FULL=1 to install the Neovim language tools too.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # shellcheck source=tests/lib-docker.sh
@@ -9,7 +8,6 @@ source tests/lib-docker.sh
 mkdir -p tests/.work
 [ "$#" -gt 0 ] || set -- ubuntu:24.04 debian:12
 flags="--skip-login-service"
-[ "${FULL:-0}" = "1" ] || flags="${flags} --skip-nvim-tools"
 status=0
 for base in "$@"; do
   tag="hb-test-$(printf '%s' "$base" | tr -c 'a-z0-9' '-')"
@@ -36,7 +34,7 @@ for base in "$@"; do
     # next run must clean up after it and finish.
     echo \"STEP \$(date -u +%H:%M:%S) stopped setup\"
     # setsid gives the setup its own process group. The kill stops the whole
-    # group, also a Neovim that the setup started in the background, and the
+    # group, also a program that the setup started in the background, and the
     # test waits until no process of the group is left.
     setsid ./bootstrap.sh server ${flags} >/tmp/stopped.log 2>&1 </dev/null &
     pg=\$!
@@ -80,10 +78,13 @@ for base in "$@"; do
     [ \"\$backups\" -eq 0 ]
     getent passwd tester | grep -q zsh
     echo RESULT login-shell-zsh
-    echo \"RESULT parsers=\$(ls \$HOME/.local/share/herdspace-nvim/site/parser 2>/dev/null | wc -l)\"
-    if [ \"${FULL:-0}\" = 1 ]; then [ \"\$(ls \$HOME/.local/share/herdspace-nvim/site/parser | wc -l)\" -gt 0 ]; fi
-    echo \"RESULT mason=\$(ls \$HOME/.local/share/herdspace-nvim/mason/packages 2>/dev/null | tr '\\n' ' ')\"
-    if [ \"${FULL:-0}\" = 1 ]; then ls \$HOME/.local/share/herdspace-nvim/mason/packages | grep -q pyright; fi
+    # herdspace installs no Neovim: nothing of it is on the machine.
+    test ! -e \$HOME/.local/opt/neovim
+    test ! -e \$HOME/.local/bin/nvim
+    test ! -e \$HOME/.config/herdspace-nvim
+    test ! -e \$HOME/.local/share/herdspace-nvim
+    ! command -v nvim >/dev/null
+    echo RESULT no-neovim
     echo '== update with a live session'
     tests/test-live-update.sh ${flags}
     echo '== both on one machine'

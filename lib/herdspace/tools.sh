@@ -478,9 +478,14 @@ cmd_add() {
 }
 
 cmd_remove() {
-  [ "$#" -gt 0 ] || { printf '  Remove which tool? herdspace remove NAME. The tools that herdspace added: %s\n' "$(tools_mine | tr '\n' ' ')" >&2; return 2; }
+  [ "$#" -gt 0 ] || { printf '  Remove which tool? herdspace remove NAME (also: neovim, if an older herdspace installed it). The tools that herdspace added: %s\n' "$(tools_mine | tr '\n' ' ')" >&2; return 2; }
   local name rc=0
   for name in "$@"; do
+    # Neovim is not an optional tool. Older releases of herdspace installed it.
+    if [ "$name" = neovim ]; then
+      neovim_command || rc=1
+      continue
+    fi
     tool_known "$name" || { tools_unknown "$name"; rc=2; continue; }
     if tool_mine "$name"; then
       tool_uninstall "$name" && printf '  Removed %s.\n' "$name" || rc=1

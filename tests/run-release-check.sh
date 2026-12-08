@@ -66,7 +66,7 @@ CMD_HOPEN="$(readme_command "Only hopen")" || exit 1
 # slow download of the language tools. A container also has no login service.
 version_flag=""
 [ -z "$TAG" ] || version_flag=" --version ${TAG}"
-TEST_FLAGS=" --yes --skip-nvim-tools${version_flag}"
+TEST_FLAGS=" --yes${version_flag}"
 LINUX_FLAGS="${TEST_FLAGS} --skip-login-service"
 # The client role has no Neovim and no login service.
 CLIENT_FLAGS=" --yes${version_flag}"

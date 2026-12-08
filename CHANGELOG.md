@@ -6,13 +6,26 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Added
 
+- `hopen --edit [FILE[:LINE]]` opens a file in your editor at the line. With no file, it lists the files of the folder first. The palette action "Files: Edit a file in your editor" does the same. The editor is `HOPEN_EDITOR` (for herdspace only), then the editor that `herdspace editor COMMAND` saved, then `$VISUAL`, then `$EDITOR`, then `nano`, or `vi` when there is no `nano`. `nvim`, `vim`, `vi`, and `nano` get `+LINE`, `hx` and `micro` get `FILE:LINE`, and `code` gets `--goto FILE:LINE`.
+- `herdspace editor COMMAND` chooses the editor of herdspace only, with no change to `$EDITOR` of your shell. `herdspace editor` shows the editor and where it comes from, and `herdspace editor default` forgets the choice. The palette action "herdspace: Choose the editor that herdspace opens for editing" lists the editors on the machine.
+- `herdspace remove neovim` removes the Neovim that an older herdspace installed. See Removed.
 - `Enter` on a file in the project tree shows the file in one reused viewer pane, as the preview tab of VS Code does, instead of a new pane for each file. The first `Enter` opens the viewer, and each later `Enter` replaces its file, with no new process: the next file shows in about 2 ms. `p` in the tree, or `p` in the viewer, keeps a file in its own pane, and the next `Enter` opens a new viewer. After you close the viewer, the next `Enter` opens a new one. `hopen --view FILE --preview` starts a viewer that the tree can reuse. A Neovim in the tab, a Markdown file, and `o` keep their rules.
 
 ### Changed
 
-- The setup guide says that Neovim on Debian 12 uses its basic syntax colors, because the Tree-sitter program that builds its parsers needs a newer glibc than Debian 12 has. The code viewer of herdspace does not use Tree-sitter, so it has the same colors on each system.
+- Each way to read a file opens the viewer: quick open, the palette, the project tree, `hopen --find`, `hopen --grep`, and the links of the Markdown reader (a file of code opens in the viewer, a Markdown file in the reader). `Ctrl+E` in quick open, `e` in the viewer, the folder list, and the reader, and the palette action "Files: Edit a file in your editor" open your editor. A Neovim or Vim that already runs in the focused pane still gets the file.
+- The `code` and `review` templates start the folder view of the viewer (`hopen --view .`) in place of Neovim. A template that you changed or added stays as it is.
+- `herdspace editor reader` and `herdspace editor normal` work only while the Neovim of an older herdspace is installed.
 - The viewer sees a change of its file sooner and keeps your place. It looks four times a second instead of once (one `stat` call, about 0.001 ms), also sees a file that was replaced by a rename, and waits until a burst of writes has stopped (at most one second) before it loads the file once. It keeps the scroll place and the chosen line when the file still has them, and the status line says which lines changed (`Changed on disk: lines 40-52`) while git gives the marks again. A deleted file keeps its last text on the screen, with a message.
 - The docs explain why a popup in one window blocks the popup keys in the other windows of the same Herdr session, and how to avoid it. Herdr 0.9.5 has one popup for a session, takes the keys of every window into it, and runs no key of the configuration while a popup is open, so a key that asks "close it and open here" cannot work. The [hopen guide](docs/hopen.md#one-popup-for-the-whole-session) states the limit, and the [sessions guide](docs/sessions.md#one-session-for-each-window) shows how to give each window its own session.
+
+### Deprecated
+
+- `HOPEN_CODE=editor` still opens each file of code in your editor, as in the releases before. The viewer is the default now, so the variable has no use, and it goes in a later release.
+
+### Removed
+
+- herdspace no longer installs Neovim, LazyVim, its plugins, the language tools of Mason, the parsers of Tree-sitter, or the herdspace Neovim configuration. The setup is shorter and faster, and the viewer reads each file. The update from an older release removes what that release installed, and says so first: the Neovim program, `~/.config/herdspace-nvim`, and its plugins, tools, parsers, and caches, each checked against the checksums that the setup recorded. A configuration file that you changed gets a backup first, and the summary names it. A Neovim of yours (Homebrew or `apt`, from before the setup) and your own `~/.config/nvim` stay. `--keep-neovim` (and `--keep-existing`) keeps the old Neovim, `herdspace remove neovim` removes it later, and `herdspace uninstall` still removes it. `--skip-nvim-tools` is accepted and ignored.
 
 ### Fixed
 
@@ -344,7 +357,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 - Quick open, like `Cmd+P` in VS Code: `Cmd+P` in Herdr (`Ctrl+B`, then `F` on Linux) lists the files of the project. The chosen file opens in the Neovim pane of the tab, or in a new split on the right, and gets the focus. See [Quick open](docs/hopen.md#quick-open).
 - Neovim shows Markdown headings with an icon in place of `###`, and checkboxes as boxes. It shows images in a Markdown file and image files, with the Kitty graphics protocol, in Ghostty and in Herdr 0.9.2 and later. Without ImageMagick, it shows PNG files only.
-- The palette action "Files: Read a Markdown file, rendered" opens a Markdown file of the folder read-only in the editor. See [Markdown](docs/files.md#markdown).
+- The palette action "Files: Read a Markdown file, rendered" opens a Markdown file of the folder read-only in the editor. See [Markdown](docs/files.md#read-a-markdown-file).
 
 ### Changed
 

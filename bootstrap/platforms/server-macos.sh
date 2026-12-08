@@ -4,7 +4,7 @@
 # Sets up Herdr and its tools on a macOS server. Run it as the account that will
 # use Herdr. It does only the parts that are not done.
 #
-# Usage: ./bootstrap.sh server [options] [--skip-nvim-tools] [--skip-login-service]
+# Usage: ./bootstrap.sh server [options] [--keep-neovim] [--skip-login-service]
 #
 # With no option, the script asks about each file that you changed.
 #   --check          Report what is done, missing, or different. Change nothing.
@@ -17,9 +17,10 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export REPO_ROOT
-SKIP_NVIM_TOOLS=0
+KEEP_NEOVIM=0
+export KEEP_NEOVIM
 SKIP_LOGIN_SERVICE=0
-FORMULAS="herdr neovim lazygit git-delta eza zoxide fzf bat fd ripgrep node"
+FORMULAS="herdr lazygit git-delta eza zoxide fzf bat fd ripgrep node"
 
 # shellcheck source=bootstrap/lib/common.sh
 source "${REPO_ROOT}/bootstrap/lib/common.sh"
@@ -37,7 +38,9 @@ source "${REPO_ROOT}/tools/versions.env"
 for arg in "$@"; do
   apply_mode_flag "$arg" && continue
   case "$arg" in
-    --skip-nvim-tools) SKIP_NVIM_TOOLS=1 ;;
+    --keep-neovim) KEEP_NEOVIM=1 ;;
+    # The Neovim language tools are gone. A saved setup of an older release can still pass this option.
+    --skip-nvim-tools) ;;
     --skip-login-service) SKIP_LOGIN_SERVICE=1 ;;
     -h | --help) print_usage "$0"; exit 0 ;;
     *) die "Unknown option: ${arg}" ;;

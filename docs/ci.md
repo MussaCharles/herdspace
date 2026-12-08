@@ -22,7 +22,7 @@ Each trigger finds a different kind of problem:
 
 - A pull request finds a change that breaks a test, before the merge.
 - A release finds a problem in the published files: the archives, the checksums, the `latest` links, and the install from `curl`. A pull request cannot test these files, because they do not exist yet.
-- The weekly run finds a change outside the repository, with no change in the code. For example, Ubuntu, Debian, Homebrew, or the runner image can change. The weekly run also installs the Neovim language tools (`FULL=1`).
+- The weekly run finds a change outside the repository, with no change in the code. For example, Ubuntu, Debian, Homebrew, or the runner image can change.
 
 `tools/release.sh` publishes with the GitHub account of the person. For that reason, the release starts the release check. An event from the `GITHUB_TOKEN` of a workflow does not start a new workflow.
 
@@ -38,16 +38,16 @@ The workflow "Pinned tools" runs `tools/check-pins.sh --issue`. The script runs 
 
 The git pins of Oh My Zsh, Powerlevel10k, and the zsh plugins follow a branch that changes almost each day. The report lists a newer commit for information. When the pinned commit is more than 30 days old, the pin counts as old and opens an issue, so that a release brings the update. `SHELL_PIN_MAX_AGE_DAYS` changes the limit. To see the report on your own machine, run `tools/check-pins.sh`.
 
-The report compares only with releases and commits that are at least 7 days old. It also compares each Neovim plugin of `config/nvim/lazy-lock.json` with its branch on GitHub. `tools/nvim-plugins.tsv` gives the repository of each plugin. A plugin with a locked commit that is less than 7 days old opens the issue. A plugin with a newer commit is listed for information.
+The report compares only with releases and commits that are at least 7 days old. 
 
 ## The jobs of CI
 
 | Job | Runner | Tests |
 |-----|--------|-------|
-| Fast checks | `ubuntu-24.04` | `shellcheck`, `tests/test-skills.sh`, the Python unit tests in `tests/python/`, `tests/test-install.sh`, `tests/test-verify-release.sh`, `tests/test-nvim-plugins.sh`, `tests/test-running-sessions.sh`, `tests/test-links.sh`, `tests/test-ci-changes.sh`, `tests/test-ui.sh` |
+| Fast checks | `ubuntu-24.04` | `shellcheck`, `tests/test-skills.sh`, the Python unit tests in `tests/python/`, `tests/test-install.sh`, `tests/test-verify-release.sh`, `tests/test-remove-neovim.sh`, `tests/test-running-sessions.sh`, `tests/test-links.sh`, `tests/test-ci-changes.sh`, `tests/test-ui.sh` |
 | Linux server | `ubuntu-24.04` and `ubuntu-24.04-arm`, each with the image `ubuntu:24.04` and `debian:12`: four jobs | `tests/run-linux.sh` for the image, and `tests/run-prereqs.sh` in the Ubuntu job of each runner. Each job keeps its logs in `tests/.work/` as the artifact `linux-server-logs-<runner>-<number>` for 14 days, also after a failure or a hang |
 | Linux login service and client keys | `ubuntu-24.04` | `tests/run-systemd.sh`, `tests/run-client-linux.sh` |
-| macOS server | `macos-26` | A real `bootstrap.sh server --yes` on the runner, then `bootstrap.sh server --check`, then `tests/run-macos.sh`, and `tests/test-nvim-plugins.sh` with the real Neovim of the runner |
+| macOS server | `macos-26` | A real `bootstrap.sh server --yes` on the runner, then `bootstrap.sh server --check`, then `tests/run-macos.sh`, then `tests/test-remove-neovim.sh` and `tests/test-uninstall.sh` with the bash of macOS |
 
 The Linux tests start their own containers on the runner, as on a machine of a contributor. The jobs run at the same time. A pull request that changes code gets its result in about 6 minutes. The longest jobs are the client keys and the macOS server. A pull request that changes only docs gets its result in less than a minute.
 

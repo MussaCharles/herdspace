@@ -200,7 +200,6 @@ def open_target(place, path, root, line, home, query="", read=True, preview=Fals
     editor at the line, unless READ is False. With PREVIEW, a new viewer is the
     preview viewer that the project tree reuses (previews.py)."""
     line = digits(line)
-    plus = f"+{line} " if line else ""
     if read and editor.is_markdown(path):
         command = editor.reader_command(path, line, query)
         if not place.where and pane_runs(place.pane, "shell"):
@@ -215,7 +214,7 @@ def open_target(place, path, root, line, home, query="", read=True, preview=Fals
             return
         if pane_runs(place.pane, "shell"):
             run_in(place.pane, editor.viewer_command(path, line, query, preview) if view
-                   else f"{editor.editor_command(home)} {plus}{shlex.quote(path)}")
+                   else editor.edit_command(home, path, line))
             return
         pane = editor_pane(place.tab)
         if pane:
@@ -224,7 +223,7 @@ def open_target(place, path, root, line, home, query="", read=True, preview=Fals
     if view:
         run_at(place, "right", os.path.basename(path), root, "exec " + editor.viewer_command(path, line, query, preview))
         return
-    run_at(place, "right", os.path.basename(path), root, f"exec env {editor.editor_command(home)} {plus}{shlex.quote(path)}")
+    run_at(place, "right", os.path.basename(path), root, "exec " + editor.edit_command(home, path, line))
 
 
 def run_at(place, default, label, folder, command=""):

@@ -2,7 +2,7 @@
 
 Scope: find the herdspace command or key for each VS Code action that you use.
 
-herdspace brings these actions into one terminal, next to your agents, so that you follow them with no second app. Herdr holds the terminals, `hopen` opens your projects, and Neovim shows the code. Most VS Code actions have a match. This table lists them. On Linux, use `Ctrl+Shift` in place of `Cmd+Shift`.
+herdspace brings these actions into one terminal, next to your agents, so that you follow them with no second app. Herdr holds the terminals, `hopen` opens your projects, and the viewer of `hopen` shows the code. Your own editor changes it. Most VS Code actions have a match. This table lists them. On Linux, use `Ctrl+Shift` in place of `Cmd+Shift`.
 
 ## Projects and files
 
@@ -11,9 +11,9 @@ herdspace brings these actions into one terminal, next to your agents, so that y
 | A multi-root workspace file | A `herdspace.toml` list, opened with `hopen my-projects`. `hopen` also reads your `.code-workspace` file. See the [hopen guide](hopen.md). |
 | Open a folder (`code .`) | `hopen .` |
 | Recent workspaces | `hopen` with no name shows a menu of your lists. `z` and `zi` jump to the folders that you used. |
-| Quick Open (`Cmd+P`) | `Cmd+P` in Herdr, or `Alt+Space`, then `F` on Linux. The file opens in the Neovim pane of the tab, or in a new split on the right, with the focus on it. In the shell, `ff`. In Neovim, `Ctrl+P`. |
-| Search in files (`Cmd+Shift+F`) | `fif TEXT` in the shell, or `Ctrl+Shift+F` or `/` in Neovim |
-| The Explorer | The file tree of Neovim. `Cmd+E` focuses it. |
+| Quick Open (`Cmd+P`) | `Cmd+P` in Herdr, or `Alt+Space`, then `F` on Linux. The file opens in the viewer, in the focused shell or in a new split on the right, with the focus on it. `Ctrl+E` opens it in your editor. In the shell, `ff`. |
+| Search in files (`Cmd+Shift+F`) | `fif TEXT` in the shell, or the palette action "Files: Search in the files". In the viewer, `/` searches the file. |
+| The Explorer | The project tree, `Cmd+B`. See [The project tree](files.md#the-project-tree). |
 | The command palette (`Cmd+Shift+P`) | `Cmd+Shift+P` in Herdr opens the palette of `hopen`. See [The command palette](hopen.md#the-command-palette). |
 
 ## Run and test
@@ -32,42 +32,24 @@ herdspace brings these actions into one terminal, next to your agents, so that y
 | In VS Code | In herdspace |
 |------------|--------------|
 | Source Control | lazygit. `Cmd+Shift+G` opens it over the pane. |
-| Review the changes of an agent | The `review` template: lazygit and Neovim side by side. Run `hopen --apply review` in a new tab. |
+| Review the changes of an agent | The `review` template: lazygit and the folder view side by side. Run `hopen --apply review` in a new tab. |
 | A branch for each task | A git worktree for each agent. See [One worktree for each agent](git.md#one-worktree-for-each-agent). |
 | Notifications | The sidebar of Herdr marks each agent that waits for you, and each agent that is done. |
 
-## Neovim for VS Code users
+## Edit with VS Code
 
-Neovim has modes. You start in Normal mode, where keys move and run commands. Press `i` to type text, and `Esc` to return to Normal mode. The [Files and the editor page](files.md#neovim) has the keys that herdspace adds, such as `Ctrl+P` and the file tree.
+The viewer only reads. To change a file, press `e` in the viewer, or `Ctrl+E` in quick open, and herdspace opens your editor. To make that editor VS Code, run this command on the server:
 
-| In VS Code | In Neovim (Normal mode) |
-|------------|-------------------------|
-| Type text | `i`, then type. `Esc` stops. |
-| Save | `:w`, then `Enter` |
-| Close the file | `Ctrl+Q`, as `Cmd+W` in VS Code. With no other file, it closes Neovim. Or `:q`. `:q!` closes and drops the changes. |
-| Undo, redo | `u`, `Ctrl+R` |
-| Go to a line | `:42`, then `Enter` |
-| Go to the start or the end of the file | `gg`, `G` |
-| Find in the file | `g`, then `/`, the text, and `Enter`. `n` goes to the next result. |
-| Copy and paste a line | `yy`, then `p` |
-| Delete a line | `dd` |
-| Go to the definition | `gd`, or `Ctrl`-click |
-| Show the documentation of a name | `K` |
-| Rename a name | `Space`, `c`, `r` |
-| Show all the keys | `Space`, then wait |
-| Split the window | `:vsplit` or `:split` |
-| Move to the next window | `Ctrl+W`, then `W` |
+```bash
+herdspace editor "code --wait"
+```
 
-To learn more:
-
-- Run `:Tutor` in Neovim. It is a 30-minute lesson, inside Neovim.
-- The [Neovim user manual](https://neovim.io/doc/user/usr_toc.html) and the [quick reference](https://neovim.io/doc/user/quickref.html) are the official guides.
-- The [LazyVim keymaps](https://www.lazyvim.org/keymaps) list each key of the Neovim setup that herdspace installs.
+herdspace then opens `code --wait --goto FILE:LINE`. The choice is for herdspace only, and it does not change `$EDITOR` of your shell. See [Edit a file](files.md#edit-a-file) for the order that herdspace uses, and for other editors.
 
 ## Keys and settings
 
 | In VS Code | In herdspace |
 |------------|--------------|
 | Keyboard shortcuts | The [keyboard shortcuts guide](keyboard-shortcuts.md), and the [cheat sheet](cheat-sheet.md) |
-| Settings | The configuration of Herdr is `~/.config/herdr/config.toml`. The configuration of the herdspace Neovim is in `~/.config/herdspace-nvim`. |
+| Settings | The configuration of Herdr is `~/.config/herdr/config.toml`. The editor that herdspace opens is `herdspace editor`. |
 | Settings Sync | Run the setup on each machine. It writes the same configuration on each machine. |

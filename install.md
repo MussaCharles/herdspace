@@ -2,7 +2,7 @@
 
 These instructions are for a coding agent that installs herdspace for a person. Follow the steps in order. Do not clone the repository. Every command downloads a release.
 
-Herdr runs coding agents, and herdspace helps a person stay in the loop with them from one terminal. It sets up Herdr and its tools on a machine: a command palette, quick open and search, project templates, Neovim, and lazygit. It opens projects in Herdr. It has two parts: the setup script `bootstrap.sh`, and the project opener `hopen`, which the server setup installs. It uses two machines. The server machine runs Herdr, the projects, and the agents. The client machine is the machine that the person uses, and it connects to the server machine with SSH.
+Herdr runs coding agents, and herdspace helps a person stay in the loop with them from one terminal. It sets up Herdr and its tools on a machine: a command palette, quick open and search, project templates, and lazygit. It opens projects in Herdr. It has two parts: the setup script `bootstrap.sh`, and the project opener `hopen`, which the server setup installs. It uses two machines. The server machine runs Herdr, the projects, and the agents. The client machine is the machine that the person uses, and it connects to the server machine with SSH.
 
 All commands use the newest release, from this address:
 
@@ -80,7 +80,7 @@ Show the output to the person, and tell them what a run changes:
 - A line with `[todo]` is a part that the setup adds.
 - A line with `[diff]` is a file that is different from the herdspace version. Ask the person if the setup can replace these files. The setup keeps a backup of each file that it replaces.
 - On Linux, the setup makes zsh the login shell.
-- On a client or `both`, the setup changes some keys of Ghostty and macOS, so that Herdr and Neovim use the keys of a code editor. On a Mac, this includes four Mission Control shortcuts and the Option key. Ask the person which keys they want. The setup also asks about the keys at a terminal, before it changes any key. To keep every key, add `--keep-terminal-keys`. To keep the look of Ghostty, add `--keep-terminal-look`. To keep only the Mission Control shortcuts, add `--skip-mission-control`. The list of keys is at `https://github.com/MussaCharles/herdspace/blob/main/docs/keyboard-shortcuts.md`.
+- On a client or `both`, the setup changes some keys of Ghostty and macOS, so that Herdr and your editor use the keys of a code editor. On a Mac, this includes four Mission Control shortcuts and the Option key. Ask the person which keys they want. The setup also asks about the keys at a terminal, before it changes any key. To keep every key, add `--keep-terminal-keys`. To keep the look of Ghostty, add `--keep-terminal-look`. To keep only the Mission Control shortcuts, add `--skip-mission-control`. The list of keys is at `https://github.com/MussaCharles/herdspace/blob/main/docs/keyboard-shortcuts.md`.
 
 Wait until the person agrees.
 

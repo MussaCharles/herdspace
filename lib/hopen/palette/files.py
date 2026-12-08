@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import core, editor, panes, prefix, quickopen, search, ui
+from .. import core, panes, prefix, quickopen, search, ui
 from . import open_place, then_wait
 
 
@@ -16,15 +16,15 @@ def items(ctx):
     if not ctx.pane and fzf:
         ctx.add("find", "Files", "Find a file, and open it", "ff")
     if ctx.pane and fzf:
-        ctx.add("quick", "Files", "Quick open: a file in the editor or the viewer", f"Cmd+P, {prefix.now(ctx.home)} F")
+        ctx.add("quick", "Files", "Quick open: a file in the viewer, or in your editor with Ctrl+E", f"Cmd+P, {prefix.now(ctx.home)} F")
         ctx.add("quick-folder", "Files", "Quick open a folder: view it, or open a shell there",
                 f"Cmd+Shift+O, {prefix.now(ctx.home)} Shift+F")
     if shutil.which("rg"):
         ctx.add("grep", "Files", "Search in the files, and open a result", "fif TEXT")
         ctx.add("ignored", "Files", "Choose folders, and search them with the ignored files", "hopen --with-ignored")
-    if shutil.which("nvim") or os.environ.get("EDITOR"):
-        ctx.add("edit", "Files", "Open this folder in the editor", "nvim .")
-        ctx.add("read-md", "Files", "Read a Markdown file, rendered", "hopen --read FILE.md")
+    if fzf:
+        ctx.add("edit", "Files", "Edit a file in your editor", "hopen --edit")
+    ctx.add("read-md", "Files", "Read a Markdown file, rendered", "hopen --read FILE.md")
     ctx.add("view", "Files", "View a file of code, with its git changes", "hopen --view FILE")
     ctx.add("view-folder", "Files", "View the files of this folder, with their git changes", "hopen --view .")
 
@@ -89,7 +89,9 @@ def grep(ctx, action):
 
 
 def edit(ctx, action):
-    return open_place(ctx, "edit", "edit", ctx.dir, f"{editor.editor_command(ctx.home)} .")
+    """Choose a file of the folder, and edit it in your editor ($VISUAL, then
+    $EDITOR, then nano or vi). hopen --edit does the choosing."""
+    return open_place(ctx, "edit", "edit", ctx.dir, f"{shlex.quote(ctx.self_path)} --edit")
 
 
 def read_md(ctx, action):

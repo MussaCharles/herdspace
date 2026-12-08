@@ -10,7 +10,7 @@ Scope: the commands and keys for daily use of Herdr, with the tools around it. T
 |------|------|
 | Move between workspaces, tabs, and panes, and move in the lists | [Move around](navigation.md) |
 | Split, swap, resize, and zoom panes, and use templates | [Panes and layout](layout.md) |
-| Open, find, read, and view files, Neovim, Markdown, and code | [Files and the editor](files.md) |
+| Open, find, read, view, and edit files, Markdown, and code | [Files and the editor](files.md) |
 | lazygit and worktrees | [Git and worktrees](git.md) |
 | Start, leave, stop, and delete sessions | [Sessions](sessions.md) |
 | Agents in panes | [Agents](agents.md) |
@@ -112,7 +112,7 @@ These keys work only inside Herdr. In a plain Ghostty window, the `Cmd` keys and
 | Show or hide the terminal below the editor (`hopen --terminal`) | `Cmd+J` | `Ctrl+Shift+J`, or `Alt+Space`, then `T` |
 | Show, focus, or hide the project tree on the left, with the git status of each file (`hopen --tree`) | `Cmd+B` | `Ctrl+Shift+B`, or `Alt+Space`, then `E` |
 | Open the command palette (`hopen --palette`): every action, in groups | `Cmd+Shift+P` | `Ctrl+Shift+P` |
-| Quick open a file of the project: in the Neovim of the tab, or else in the code viewer (`hopen --quick-open`). `Ctrl+E` opens the editor. | `Cmd+P` | `Alt+Space`, then `F` |
+| Quick open a file of the project, in the code viewer (`hopen --quick-open`). `Ctrl+E` opens your editor. | `Cmd+P` | `Alt+Space`, then `F` |
 | View a file of code with its git changes (`hopen --view FILE`): the palette action "Files: View a file of code" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 | View the files of a folder with their git changes (`hopen --view FOLDER`): the palette action "Files: View the files of this folder" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
 | Quick open a folder: view it in the viewer, or open a shell there (`hopen --quick-folder`) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
@@ -143,7 +143,7 @@ To add lazydocker, btop, ncdu, or mermaid-cli, run `herdspace add NAME`, and to 
 | `Cmd+T`, `Cmd+W`, or `Cmd+K` does nothing | Herdr is not open. Run `herdr`, or use the [replacement keys](keyboard-shortcuts.md#replacement-keys-for-ghostty) of Ghostty. To give the keys back to Ghostty, run `herdspace keys normal` on the client. If Herdr is open, run the client setup command again. See [setup](setup.md#macos-client). |
 | `'xterm-ghostty': unknown terminal type` on a server | See [The terminal type on a server](ssh.md#the-terminal-type-on-a-server). |
 | The `Ctrl` arrow keys change the macOS space | Log out and log in. Then look in System Settings, Keyboard, Keyboard Shortcuts, Mission Control. |
-| `Ctrl+Shift+F` or `Cmd+E` does nothing in Neovim | If text is selected in Ghostty, `Cmd+E` searches for it in Ghostty. Click once to clear the selection. Otherwise, press `/` to search, or click the file tree. |
+| `Ctrl+Shift+F` or `Cmd+E` does nothing in your editor | If text is selected in Ghostty, `Cmd+E` searches for it in Ghostty. Click once to clear the selection. |
 | A new tab shows only a number | Start the Auto Title plugin. |
 | An agent shows the wrong state | Run `herdr agent explain <pane>`. |
 | `herdr` refuses to start | You are already in a Herdr pane. Herdr blocks a nested start. |
@@ -157,4 +157,3 @@ To add lazydocker, btop, ncdu, or mermaid-cli, run `herdspace add NAME`, and to 
 - [Herdr session state](https://herdr.dev/tui/docs/session-state/)
 - [Herdr CLI reference](https://herdr.dev/tui/docs/cli-reference/)
 - [lazygit keybindings](https://github.com/jesseduffield/lazygit/blob/master/docs/keybindings/Keybindings_en.md)
-- [LazyVim keymaps](https://www.lazyvim.org/keymaps)

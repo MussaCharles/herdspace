@@ -44,7 +44,6 @@ def settled_commit(repo, branch):
 
 TOOLS = [
     ("herdr", "herdrdev/herdr", {"x86_64": r"^herdr-linux-x86_64$", "aarch64": r"^herdr-linux-aarch64$"}),
-    ("neovim", "neovim/neovim", {"x86_64": r"^nvim-linux-x86_64\.tar\.gz$", "aarch64": r"^nvim-linux-arm64\.tar\.gz$"}),
     ("lazygit", "jesseduffield/lazygit", {"x86_64": r"_linux_x86_64\.tar\.gz$", "aarch64": r"_linux_arm64\.tar\.gz$"}),
     ("git-delta", "dandavison/delta", {"x86_64": r"x86_64-unknown-linux-gnu\.tar\.gz$", "aarch64": r"aarch64-unknown-linux-gnu\.tar\.gz$"}),
     ("eza", "eza-community/eza", {"x86_64": r"^eza_x86_64-unknown-linux-gnu\.tar\.gz$", "aarch64": r"^eza_aarch64-unknown-linux-gnu\.tar\.gz$"}),

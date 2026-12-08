@@ -27,7 +27,7 @@ docker build -q $(build_flags) --build-arg "BASE=${base}" -f tests/Dockerfile.li
 apt_cache_args "$base"
 log="tests/.work/rollback-${new}-${old}.log"
 docker run --rm --name "${tag_name}-$$" ${APT_CACHE[@]+"${APT_CACHE[@]}"} "$tag_name" \
-  tests/test-rollback.sh "$new" "$old" --skip-login-service --skip-nvim-tools >"$log" 2>&1
+  tests/test-rollback.sh "$new" "$old" --skip-login-service >"$log" 2>&1
 rc=$?
 log_summary "$log"
 echo "${new} to ${old} and back: exit ${rc}"

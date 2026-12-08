@@ -21,7 +21,9 @@
 #   -h, --help            Show this help.
 #
 # Options for a server:
-#   --skip-nvim-tools     Do not install the Neovim language tools.
+#   --keep-neovim         Keep the Neovim that an older herdspace installed.
+#                         The setup removes it by default: herdspace does not
+#                         need it any more. "herdspace remove neovim" does it later.
 #   --skip-login-service  Do not start Herdr at login.
 #
 # Options for a client:
@@ -239,7 +241,7 @@ j=0
 while [ "$j" -lt "${#PASS[@]}" ]; do
   arg="${PASS[$j]}"
   case "$arg" in
-    --skip-nvim-tools | --skip-login-service) PASS_SERVER+=("$arg") ;;
+    --keep-neovim | --skip-nvim-tools | --skip-login-service) PASS_SERVER+=("$arg") ;;
     --no-ghostty | --skip-mission-control | --keep-terminal-keys | --use-herdspace-keys | --keep-terminal-look | --use-herdspace-look) PASS_CLIENT+=("$arg") ;;
     *)
       [ "$arg" = "--check" ] && check=1

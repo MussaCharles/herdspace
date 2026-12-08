@@ -737,12 +737,10 @@ class Viewer(pager.Pager):
         viewer."""
         from . import editor
         line = self.current() if self.line else self.top + 1
-        command = editor.editor_command(self.home)
-        name = os.path.basename(command.split()[-1]) if command.split() else ""
-        at = f"+{line} " if name in ("nvim", "vim", "vi", "nano", "emacs", "micro") else ""
+        words = editor.edit_words(self.home, self.path, line)
         self.keep_place()
         self.leave()
-        core.exec_program(["sh", "-c", f'{command} {at}-- "$1"', "sh", self.path])
+        core.exec_program(words)
 
     def run(self):
         current = [self]  # A preview viewer hands the terminal to a new viewer for each file.

@@ -49,7 +49,7 @@ herdr session stop my-projects
 
 A stop ends the programs in the panes of the session. When you open the session again, the layout comes back, the shells start again, and an agent with an integration resumes its conversation.
 
-The script changes only what is different. It updates a file that you did not change, and it asks about a file that you changed. It keeps a backup of each replaced file. When you have your own `~/.config/nvim`, it asks once whether to keep it or to use the herdspace editor. See [Your Neovim files](setup.md#your-neovim-files).
+The script changes only what is different. It updates a file that you did not change, and it asks about a file that you changed. It keeps a backup of each replaced file. If an older herdspace installed Neovim, the update removes it, and keeps your own Neovim. See [Remove the Neovim of an older herdspace](setup.md#remove-the-neovim-of-an-older-herdspace).
 
 ## Go back to an older release
 
@@ -80,7 +80,6 @@ To see the installed version, run `herdspace --version`. The [release list](http
 | Linux release files and their checksums, and the Node.js for mermaid-cli on an older system | `tools/versions.tsv` | `tools/update-versions.sh` |
 | Shell plugins and Auto Title commits | `tools/versions.env` | `tools/update-versions.sh` |
 | macOS tools | Homebrew | `brew upgrade`, and then run the server setup again |
-| Neovim plugins | `config/nvim/lazy-lock.json` | `:Lazy update`, and then copy the file from `~/.config/herdspace-nvim/` |
 
 Update the versions:
 

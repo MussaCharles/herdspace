@@ -9,10 +9,10 @@ A template splits a new workspace into named panes, and it starts a program in e
 | Template | Panes |
 |----------|-------|
 | `plain` | One pane with a shell. This is the default. |
-| `code` | Neovim on the left, an agent pane on the top right, and lazygit on the bottom right |
+| `code` | The folder view of the viewer on the left, an agent pane on the top right, and lazygit on the bottom right |
 | `agent` | An agent pane on the left, and a shell on the right |
 | `grid` | Four panes: two agent panes, tests, and a shell |
-| `review` | lazygit on the left, and Neovim on the right |
+| `review` | lazygit on the left, and the folder view of the viewer on the right |
 
 An agent pane starts with a shell. The template does not start an agent, so that many projects do not start many paid agent sessions at once.
 
@@ -115,12 +115,12 @@ NAME  FROM  DIRECTION  SIZE  COMMAND
 | `SIZE` | The part of the `FROM` pane that stays with `FROM`, from `0.1` to `0.9` |
 | `COMMAND` | The program to start, or `-` for a plain shell |
 
-This example makes `~/.config/hopen/templates/tests.layout`, with an editor on top and a test runner below:
+This example makes `~/.config/hopen/templates/tests.layout`, with the folder view on top and a test runner below:
 
 ```text
-# tests: Neovim on top, and the tests below.
-editor  -       -     -    nvim .
-tests   editor  down  0.7  npm test -- --watch
+# tests: the folder view on top, and the tests below.
+files   -       -     -    hopen --view .
+tests   files   down  0.7  npm test -- --watch
 ```
 
 No install changes a template that you added. If you change a template that came with herdspace, the server setup asks before it replaces it, and `install.sh` writes the new version next to it as `<name>.layout.new`.

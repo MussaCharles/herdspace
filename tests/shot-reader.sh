@@ -33,7 +33,7 @@ shot $P-contents-wide
 WAIT=1 key less
 WAIT=2 key less
 WAIT=2 key slash
-TYPE_DELAY=60 WAIT=3 type_text 'neovim'
+TYPE_DELAY=60 WAIT=3 type_text 'viewer'
 shot $P-search
 WAIT=2 key q
 WAIT=1 type_text 'hopen --read tests/reader-images.md'

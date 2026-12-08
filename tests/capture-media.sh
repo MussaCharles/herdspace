@@ -7,7 +7,6 @@
 # The GIF plays SPEED times faster than the recording (default 3). The MP4 keeps
 # the real speed.
 # Review the files, and then copy the ones that you want to docs/media.
-FULL="${FULL:-1}"
 SPEED="${SPEED:-3}"
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
@@ -251,7 +250,7 @@ WAIT=3 key f
 say 'type: index'
 cli_user xdotool type --delay 160 'index'
 sleep 2
-WAIT=4 press Return 'Enter: open it in Neovim'
+WAIT=4 press Return 'Enter: open it in the viewer'
 WAIT=3 press ctrl+shift+k 'Ctrl+Shift+K: go to a project'
 WAIT=1.5 press slash '/: search'
 say 'type: api'

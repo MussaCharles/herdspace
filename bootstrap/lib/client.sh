@@ -2,7 +2,7 @@
 # Steps that are the same on a macOS client and on a Linux client.
 
 # The keys. KEYS is "herdspace" (the default) or "terminal". With "herdspace",
-# Ghostty lets the editor keys reach Herdr and Neovim, and on a Mac, Option
+# Ghostty lets the editor keys reach Herdr and the editors, and on a Mac, Option
 # sends Alt and the Ctrl arrow keys leave Mission Control. With "terminal",
 # Ghostty and macOS keep their own keys. The choice stays in KEYS_FILE, so
 # that a later run keeps it. docs/keyboard-shortcuts.md lists each key.
@@ -37,7 +37,7 @@ keys_tradeoff() {
     printf '  Option sends Alt, so it does not type characters such as é.\n'
     printf '  The Ctrl arrow keys leave Mission Control and move between Herdr tabs.\n'
   else
-    printf '  With the herdspace keys, Ctrl+Shift+T, W, F, E, and P reach Herdr and Neovim.\n'
+    printf '  With the herdspace keys, Ctrl+Shift+T, W, F, E, and P reach Herdr and the editors.\n'
     printf '  Outside Herdr, these keys do nothing. Ghostty gets the same keys with Alt,\n'
     printf '  for example Ctrl+Alt+Shift+T for a new tab.\n'
   fi

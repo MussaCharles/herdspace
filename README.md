@@ -2,7 +2,7 @@
 
 Stay in the loop with your coding agents: open, find, read, and review, from one terminal.
 
-![Open the command palette, quick open a file in Neovim, and go to another project](docs/media/workspace.gif)
+![Open the command palette, quick open a file in the viewer, and go to another project](docs/media/workspace.gif)
 
 [Herdr](https://herdr.dev) runs your agents, and it keeps them running after you disconnect. herdspace is your side. It sets up Herdr and the tools around it with one command, so that you follow the agents and steer them in the same terminal, with no second app.
 
@@ -30,8 +30,8 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
 
 - Open: `hopen` opens each project of a list as a Herdr workspace, with named panes for the agents, the tests, and a shell. A list is a `herdspace.toml` file or a VS Code workspace file.
 - Find: the command palette has every action in groups (`Cmd+Shift+P`). Quick open finds a file (`Cmd+P`), and the search finds text in the files.
-- Read: `hopen --read` shows a Markdown file as it looks, with its images, a table of contents, and search. It is fast, because the terminal gets each image only once. Neovim has a file tree and a reader mode with no warnings.
-- Review: lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and Neovim side by side.
+- Read: `hopen --read` shows a Markdown file as it looks, with its images, a table of contents, and search. It is fast, because the terminal gets each image only once. `hopen --view` does the same for a file of code, with syntax colors and the git changes.
+- Review: lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and the folder view side by side.
 - Watch the machine: the Docker and System groups of the palette show the containers, the disks, the memory, the CPU, and the ports, with colors for the state. Green is good, yellow is a warning, and red is a problem. Safe cleanups free the space of Docker, and keep the volumes and the containers.
 - Add tools: `herdspace add` adds lazydocker, btop, ncdu, and mermaid-cli. The palette opens the first three in a popup, and the reader draws Mermaid diagrams with mermaid-cli.
 
@@ -49,7 +49,7 @@ The server machine runs Herdr, your projects, and your agents. The client machin
 curl -fsSL https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh | bash -s -- server
 ```
 
-It installs Herdr, `hopen`, Neovim and its tools, and the shell.
+It installs Herdr, `hopen`, lazygit and its tools, and the shell. It installs no editor: the viewer reads, and your own editor edits.
 
 The setup asks before it changes a file of yours. To answer every question with its default and see no prompt, add `--yes`. Each file that it replaces gets a backup first, and the summary lists every answer:
 
@@ -151,7 +151,8 @@ Each command runs in a shell on the server. In Herdr, the palette and the keys a
 | `herdspace update` | Update herdspace to the latest release. See [Update](#update). |
 | `herdspace --version` | Show the installed and the latest version. |
 | `herdspace add` | On a server: list the optional tools (lazydocker, btop, ncdu, and mermaid-cli), or add one with `herdspace add NAME`. See [Optional tools](docs/setup.md#optional-tools). |
-| `herdspace editor normal` | On a server: Neovim shows the warnings and the spell marks, as LazyVim does. `herdspace editor reader` hides them again. |
+| `herdspace editor [COMMAND\|default]` | On a server: show or choose the editor that herdspace opens for editing. The default is `$VISUAL`, then `$EDITOR`, then `nano` or `vi`. |
+| `herdspace remove neovim` | On a server: remove the Neovim that an older herdspace installed. The update does it by itself. |
 | `herdspace keys normal` | On a client: give `Cmd+T`, `Cmd+W`, and `Cmd+K` back to Ghostty. `herdspace keys herdr` sends them to Herdr again. |
 | `herdspace uninstall --check` | List what an uninstall changes, and change nothing. See [Uninstall](#uninstall). |
 
@@ -181,7 +182,7 @@ An update changes only the files of herdspace. Your own files stay yours:
 |-----------|---------------------|
 | `~/.zshrc` | Adds a marked block that loads the herdspace shell, after a question. See [Your ~/.zshrc](docs/setup.md#your-zshrc). |
 | Ghostty file | Adds marked blocks at the top. Your own lines below them win. See [Your Ghostty file](docs/keyboard-shortcuts.md#your-ghostty-file). |
-| `~/.config/nvim` | Nothing. The herdspace Neovim has its own folder. See [Your Neovim files](docs/setup.md#your-neovim-files). |
+| `~/.config/nvim` | Nothing. herdspace installs no Neovim, and it never changes your own. See [Remove the Neovim of an older herdspace](docs/setup.md#remove-the-neovim-of-an-older-herdspace). |
 | `export` lines in `~/.bashrc` | On Linux, offers to move them to `~/.zshenv`, so that zsh and the agents have them. See [Exports from your bash files](docs/setup.md#exports-from-your-bash-files). |
 
 If you changed a file of herdspace, the setup asks before it replaces it, and it makes a backup first.

@@ -60,7 +60,7 @@ def items(ctx):
     if kind in ("client", "both"):
         ctx.add("hs-keys", "herdspace", "Show or change the Ghostty keys", "herdspace keys")
     if kind in ("server", "both"):
-        ctx.add("hs-editor", "herdspace", "Show or change the editor mode: reader or normal", "herdspace editor")
+        ctx.add("hs-editor", "herdspace", "Choose the editor that herdspace opens for editing", "herdspace editor")
         ctx.add("hs-prefix", "herdspace", "Change the Herdr prefix key", f"now {prefix.now(ctx.home)}")
         ctx.add("hs-mode", "herdspace", "Change the light or dark mode", f"now {mode.current(ctx.home)}")
         ctx.add("hs-theme", "herdspace", "Change the Herdr theme", f"now {look.theme(ctx.home)}")
@@ -102,8 +102,16 @@ def keys(ctx, action):
 
 
 def editor_mode(ctx, action):
+    """Choose the editor of herdspace only: it never changes $EDITOR of the shell."""
     core.run(["herdspace", "editor"])
-    pick = choose("Editor", "reader\treader: no warnings and no spell marks\nnormal\tnormal: the defaults of LazyVim")
+    rows = ["default\tYour $VISUAL, then your $EDITOR, then nano or vi"]
+    for name in ("nvim", "vim", "nano", "micro", "hx", "code"):
+        if shutil.which(name):
+            rows.append(f"{name}\t{name}")
+    rows.append("other\tAnother command, for example code --wait")
+    pick = choose("Editor", "\n".join(rows))
+    if pick == "other":
+        pick = ui.ask_text("The editor command").strip()
     if not pick:
         raise SystemExit(0)
     return then_wait("herdspace", "editor", pick)
@@ -113,7 +121,7 @@ def editor_mode(ctx, action):
 PREFIXES = [
     ("alt+space", "Option+Space on a Mac. One hand. The herdspace default."),
     ("ctrl+a", "as many tmux users. The shell loses Ctrl+A for the line start."),
-    ("ctrl+s", "one hand. Neovim and the shell lose Ctrl+S."),
+    ("ctrl+s", "one hand. Editors and the shell lose Ctrl+S."),
     ("ctrl+b", "the default of Herdr and tmux. The keys are far apart."),
 ]
 

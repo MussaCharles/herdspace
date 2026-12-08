@@ -4,7 +4,7 @@
 # with SSH, presses real keys, and saves screenshots in tests/.work/shots.
 #
 # Usage: tests/run-client-linux.sh
-# Set FULL=1 for the Neovim language tools. Set CLIENT_BASE to test another image.
+# Set CLIENT_BASE to test another image.
 # shellcheck source=tests/lib-pair.sh
 source "$(dirname "$0")/lib-pair.sh"
 
@@ -64,10 +64,10 @@ panes_after="$(panes)"
 if [ -n "$panes_after" ] && [ "$panes_after" = "$((panes_before + 1))" ]; then pass 'herdspace prefix changes the key of the attached client'; else fail "herdspace prefix changes the key of the attached client: ${panes_before} ${panes_after}"; fi
 WAIT=0.3 key ctrl+s; key x
 srv_user herdspace prefix default >/dev/null 2>&1
-WAIT=16 type_text 'clear; nvim .'
-key j; key j; WAIT=4 key j
-shot neovim
-key colon; WAIT=3 type_text 'qa!'
+WAIT=6 type_text 'clear; hopen --view .'
+key j; key j; WAIT=2 key j
+shot viewer
+WAIT=2 key q
 WAIT=5 key ctrl+shift+g
 shot lazygit
 case "$(srv_user bash -c 'pgrep -c lazygit')" in 0|'') fail 'Ctrl+Shift+G opens lazygit' ;; *) pass 'Ctrl+Shift+G opens lazygit' ;; esac

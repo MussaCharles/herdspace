@@ -201,7 +201,7 @@ un_mission_control() {
 }
 
 # un_generated removes what herdspace makes by itself: the plugins and the data
-# of its Neovim, and two files that Neovim writes. The folder with the Neovim
+# of the Neovim of older releases, and two files that Neovim writes. The folder with the Neovim
 # files stays if it holds a file of yours.
 un_generated() {
   local nvim="${HOME}/.config/herdspace-nvim" d f other=0
@@ -221,6 +221,18 @@ un_generated() {
     [ "$UN_CHECK" -eq 1 ] || rm -rf "$d"
     un_say remove "$(un_home "$d")/ (the data of the herdspace Neovim)"
   done
+  # The Neovim that an older setup unpacked, and the link to it. On macOS, the
+  # Homebrew formula goes with the packages that the setup added.
+  if [ "$(nv_program)" = tree ]; then
+    if [ "$UN_CHECK" -eq 0 ]; then
+      rm -rf "${HOME}/.local/opt/neovim" "${STATE}/installed/neovim"
+      if [ -L "${HOME}/.local/bin/nvim" ] && [ "$(readlink "${HOME}/.local/bin/nvim")" = "${HOME}/.local/opt/neovim/bin/nvim" ]; then
+        rm -f "${HOME}/.local/bin/nvim"
+      fi
+      rmdir "${HOME}/.local/opt" 2>/dev/null || true
+    fi
+    un_say remove "$(un_home "${HOME}/.local/opt/neovim")/ (the Neovim that an older setup unpacked)"
+  fi
 }
 
 # un_prune removes each empty folder that held a removed file, up to your home
@@ -245,7 +257,7 @@ un_state() {
   local conf="${HOME}/.config/herdspace" self="${HOME}/.local/bin/herdspace" file
   if [ -d "$conf" ]; then
     if [ "$UN_CHECK" -eq 0 ]; then
-      rm -f "$conf/keys" "$conf/look" "$conf/editor" "$conf/prefix" "$conf/mode" "$conf/theme" "$conf/theme-light" "$conf/accent"
+      rm -f "$conf/keys" "$conf/look" "$conf/editor" "$conf/editor-command" "$conf/prefix" "$conf/mode" "$conf/theme" "$conf/theme-light" "$conf/accent"
       if rmdir "$conf" 2>/dev/null; then
         un_say remove "$(un_home "$conf")/"
       else
@@ -479,12 +491,12 @@ un_packages() {
 un_stays() {
   printf '\n  What stays:\n'
   printf '    Your projects, your Herdr sessions, and each file of yours. A running Herdr server keeps running.\n'
-  printf '    Herdr, and the tools of the setup (zsh, Neovim, lazygit, eza, zoxide, fzf, bat, fd, delta).\n'
+  printf '    Herdr, and the tools of the setup (zsh, lazygit, eza, zoxide, fzf, bat, fd, delta).\n'
   if [ "$(uname -s)" = "Darwin" ]; then
     printf '      Remove a package by hand: brew uninstall <name>. For Ghostty: brew uninstall --cask ghostty\n'
   else
     printf '      Remove a package by hand: sudo apt-get remove <name>. For a tool in ~/.local/bin: rm ~/.local/bin/<name>\n'
-    printf '      Remove the Neovim of the setup: rm -r ~/.local/opt/neovim. Turn off the linger of the login service: loginctl disable-linger\n'
+    printf '      Turn off the linger of the login service: loginctl disable-linger\n'
   fi
   if [ "$UN_SHELL_DONE" -eq 0 ] && ! un_before_dir >/dev/null; then
     printf '    Your login shell. To go back to bash: chsh -s /bin/bash\n'
