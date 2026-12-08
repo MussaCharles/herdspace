@@ -31,6 +31,8 @@ GLIDE = 0.5  # In each frame, a wheel scroll moves this share of the rows that a
 WHEEL = 3  # The rows of one step of the wheel.
 MATCH = "\033[7m"
 NO_MATCH = "\033[27m"
+NOW = "\033[7;1;4m"  # The match that n and N went to: reverse, bold, and underlined.
+NO_NOW = "\033[27;22;24m"
 # The terminal modes of the pager: the other screen, no cursor, and the mouse
 # with clicks, drags, and the wheel (SGR 1006).
 ENTER = "\033[?1049h\033[?25l\033[?1000h\033[?1002h\033[?1006h\033[2J"
@@ -48,32 +50,33 @@ def terminal_size(fd):
     return rows or 24, cols or 80, cell
 
 
-def mark(line, spans):
-    """LINE with the plain-text SPANS (start, end) in reverse video."""
+def mark(line, spans, current=None):
+    """LINE with the plain-text SPANS (start, end) in reverse video. The span
+    CURRENT, one of SPANS, is also bold and underlined."""
     if not spans:
         return line
-    starts = {s for s, _ in spans}
+    starts = {s: (NOW if (s, e) == current else MATCH) for s, e in spans}
     ends = {e for _, e in spans}
-    out, i, j, inside = [], 0, 0, False
+    out, i, j, inside = [], 0, 0, ""
     while j < len(line):
         code = cells.CODES.match(line, j)
         if code:
             out.append(code.group(0))
             if inside:
-                out.append(MATCH)
+                out.append(inside)
             j = code.end()
             continue
         if i in ends and inside:
-            out.append(NO_MATCH)
-            inside = False
+            out.append(NO_NOW if inside == NOW else NO_MATCH)
+            inside = ""
         if i in starts:
-            out.append(MATCH)
-            inside = True
+            out.append(starts[i])
+            inside = starts[i]
         out.append(line[j])
         i += 1
         j += 1
     if inside:
-        out.append(NO_MATCH)
+        out.append(NO_NOW if inside == NOW else NO_MATCH)
     return "".join(out)
 
 
@@ -105,7 +108,7 @@ def keys_of(data):
     text = data.decode("utf-8", "replace")
     keys, i = [], 0
     names = {"A": "up", "B": "down", "C": "right", "D": "left", "H": "home", "F": "end"}
-    tilde = {"1": "home", "4": "end", "5": "pgup", "6": "pgdn", "7": "home", "8": "end"}
+    tilde = {"1": "home", "4": "end", "5": "pgup", "6": "pgdn", "7": "home", "8": "end", "11": "f1"}
     while i < len(text):
         char = text[i]
         if char != "\033":
@@ -124,7 +127,7 @@ def keys_of(data):
             i = min(stops) if stops else len(text)
             continue
         if text.startswith("\033O", i) and i + 2 < len(text):
-            keys.append(names.get(text[i + 2], ""))
+            keys.append({"P": "f1"}.get(text[i + 2]) or names.get(text[i + 2], ""))
             i += 3
             continue
         csi = CSI.match(text, i)
@@ -314,10 +317,16 @@ class Pager:
             return False
         return True
 
-    def ask(self, prompt):
-        """Read a line of text on the status line. None on Esc."""
-        text = ""
+    def ask(self, prompt, change=None):
+        """Read a line of text on the status line. None on Esc. CHANGE(text),
+        when given, runs after each change of the text, and then the screen is
+        drawn again, so that a search can show its matches while you type."""
+        text, shown = "", None
         while True:
+            if change and text != shown:
+                shown = text
+                change(text)
+                self.draw()
             self.write(f"\033[{self.rows};1H\033[2K" + cells.bg(ui.UI_ROW) + ui.sgr(ui.UI_FG) + prompt + text
                        + " " * max(0, self.cols - len(prompt) - cells.width_of(text)) + cells.RESET
                        + f"\033[{self.rows};{len(prompt) + cells.width_of(text) + 1}H\033[?25h")
