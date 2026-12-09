@@ -205,6 +205,13 @@ class SchemeTest(unittest.TestCase):
 
 
 class SettingTest(Base):
+    def setUp(self):
+        super().setUp()
+        # XDG_CONFIG_HOME, when set (as in CI), wins over the home folder: keep the files in the test home.
+        patch = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": os.path.join(self.home, ".config")})
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def test_the_defaults_and_the_saved_choice(self):
         self.assertEqual(syntaxstyle.setting(self.home, "style", {}), "herdspace")
         self.assertEqual(syntaxstyle.setting(self.home, "background", {}), "auto")
