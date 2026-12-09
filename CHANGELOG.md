@@ -4,6 +4,12 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The images of the docs show the current look: the code viewer (git changes, symbols, outline, folds, blame, and the two syntax styles), the project tree with file icons, the Open picker, the workspace icons, the palette, quick open, the search, the Markdown reader, and the videos.
+- `docs/files.md` explains why herdspace has a read-only viewer and not an editor.
+- A screenshot script stops at once when the Ghostty window is lost, and does not wait out the rest of the run.
+
 ## [0.34.0] - 2026-12-09
 
 ### Added

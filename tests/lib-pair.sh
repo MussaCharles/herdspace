@@ -103,11 +103,15 @@ shot() {
     win="$(cli_user xdotool search --onlyvisible --class ghostty 2>/dev/null | tail -n 1)"
     [ -n "$win" ] || win="$(cli_user xdotool search --class ghostty 2>/dev/null | tail -n 1)"
   fi
-  # With no window id, import waits for a mouse click, so stop here.
+  # With no window id, import waits for a mouse click. Every later key and
+  # shot would also wait its fixed time and fail, so a lost window cost a whole
+  # run (6 minutes for tests/shot-viewer.sh). Stop at once, as open_ghostty does.
   if [ -z "$win" ]; then
     fail "screenshot $1: no Ghostty window"
-    cli_user tail -n 5 /tmp/ghostty.log
-    return 1
+    cli_user grep -v 'SGR attribute' /tmp/ghostty.log | tail -n 8
+    echo "  The window of Ghostty was lost. This happens now and then: run the script again."
+    echo "RESULT exit=1"
+    exit 1
   fi
   if ! cli_user import -window "$win" "/tmp/$1.png" ||
     ! docker cp "$cli:/tmp/$1.png" "tests/.work/shots/$1.png" >/dev/null; then
