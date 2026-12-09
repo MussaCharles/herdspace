@@ -224,14 +224,36 @@ chmod 755 "$tmp/slow/"*
 H="$tmp/seven"
 mkdir -p "$H/cwd"
 LOOP='start_run_mark; mkdir -p "$HOME/w"; : >"$HOME/ready"; while :; do rm -f "$HOME/w/init.lua"; write_file "${REPO_ROOT}/config/lazygit/config.yml" "$HOME/w/init.lua" 644; done'
-for _ in $(seq 1 40); do
+# Each wait has a limit. The loop of the setup never ends by itself, so a
+# setup that is not ready, or a Ctrl-C that does not end it, would hang the
+# test for ever. A job of CI once hung here for 13 minutes (issue 524).
+ctrl_c_ok=1
+for round in $(seq 1 40); do
   rm -f "$H/ready"
   (cd "$H/cwd" && PATH="$tmp/slow:$PATH" exec perl -e 'setpgrp(0, 0); $SIG{INT} = "DEFAULT"; exec @ARGV' "$tmp/seed.sh" "$H" "$LOOP" </dev/null >/dev/null 2>&1) &
   pid=$!
-  for _ in $(seq 1 100); do [ -f "$H/ready" ] && break; sleep 0.05; done
-  sleep "0.$((RANDOM % 20 + 5))"
-  kill -INT -- "-$pid" 2>/dev/null
+  # A busy machine needs more than 5 seconds to reach the ready mark: wait up to 60.
+  for _ in $(seq 1 1200); do [ -f "$H/ready" ] && break; sleep 0.05; done
+  if [ ! -f "$H/ready" ]; then
+    fail "round ${round}: the setup was not ready after 60 seconds"
+    ctrl_c_ok=0
+  else
+    sleep "0.$((RANDOM % 20 + 5))"
+    kill -INT -- "-$pid" 2>/dev/null
+    # The Ctrl-C must end the setup within 20 seconds.
+    for _ in $(seq 1 400); do kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done
+    if kill -0 "$pid" 2>/dev/null; then
+      fail "round ${round}: a Ctrl-C did not end the setup within 20 seconds"
+      ps -o pid,ppid,pgid,stat,etime,args -g "$pid" 2>/dev/null | head -n 8
+      ctrl_c_ok=0
+    fi
+  fi
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -KILL -- "-$pid" 2>/dev/null
+    kill -KILL "$pid" 2>/dev/null
+  fi
   wait "$pid" 2>/dev/null
+  [ "$ctrl_c_ok" = 1 ] || break
 done
 [ -z "$(ls -A "$H/cwd")" ] && pass 'a Ctrl-C while the setup writes a file leaves no file in the current folder' || fail "a Ctrl-C leaves files in the current folder: $(ls -A "$H/cwd" | head -n 3)"
 
