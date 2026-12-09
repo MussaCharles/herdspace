@@ -31,6 +31,8 @@ If `hopen --version` fails, herdspace is not installed. `hopen` needs Python 3.1
 | Show or hide the path at the top of the viewer, the folder view, and the reader (`src › app › user.py`, with the git state of the file) | `hopen --breadcrumbs on` or `off` |
 | Select text in the viewer, and copy it | Drag with the left button (a double click: a word, a triple click: a line). Shift+drag is the selection of the terminal. |
 | Change how many lines the viewer and the folder view scroll past the end of the file (default 3) | `hopen --scroll-past 5`, `hopen --scroll-past 0` for none |
+| Choose how the viewer shows the git changes (backgrounds and deleted lines, backgrounds only, or the strip only) | `hopen --diff full`, `colors`, or `strip`, or `D` in the viewer |
+| Copy, select with the mouse, see the git changes, and switch to the source in the Markdown reader | `yy`, `yp`, `yl`, `ys`, `v`, a drag, and `m` in `hopen --read FILE.md`. `m` in `hopen --view FILE.md` shows it rendered. |
 | Give one project of a list its own icon in the Herdr sidebar | `icon = "🌐"` in the `[[project]]` of `herdspace.toml`, or `"hopen.icon": { "website": "🌐" }` in the settings of a `.code-workspace` file. `none` shows the name only. |
 | See which programs listen on a TCP port, and their projects | `hopen --ports` |
 | Read a Markdown file, rendered, with its images and, with mermaid-cli, its Mermaid diagrams. Quick open and the search open a Markdown file in this reader too. | `hopen --read FILE` (`--line N`, `--search TEXT`) |

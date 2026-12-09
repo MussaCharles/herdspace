@@ -5,7 +5,7 @@
 #
 # The test needs Homebrew with the tools installed.
 # Usage: tests/run-macos.sh [server|client|prereqs|keys|both|partial|upgrade]...   Default: server client prereqs keys both
-# upgrade installs each older release (UPGRADE_TAGS, default "0.31.0 0.30.1"), changes one file
+# upgrade installs each older release (UPGRADE_TAGS, default "0.32.0 0.31.0 0.30.1"), changes one file
 # of its Neovim configuration, and updates to this folder: the update must remove the
 # Neovim of herdspace, and keep a Homebrew Neovim that was there before the first setup.
 # It downloads the old releases, and their Neovim plugins, so it is not in the default list.
@@ -263,23 +263,32 @@ mac_upgrade() {
   : >"$CALLS"
   curl -fsSL "https://github.com/MussaCharles/herdspace/releases/download/${tag}/bootstrap.sh" -o "${TEST_HOME}/old-${tag}.sh" || { echo "FAIL upgrade ${tag}: the release downloads"; status=1; return 0; }
   run bash "${TEST_HOME}/old-${tag}.sh" server --skip-login-service --skip-nvim-tools </dev/null >"${TEST_HOME}/old-${tag}.log" 2>&1 || { echo "FAIL upgrade ${tag}: the old setup runs"; tail -n 15 "${TEST_HOME}/old-${tag}.log"; status=1; return 0; }
+  # A release from 0.32.0 installs no Neovim, so the checks of its removal only run for an older one.
+  local had=0
+  [ -d "${home}/.config/herdspace-nvim" ] && had=1
   # An old release stops its server and leaves the plugin program (issue 519), which this release cannot change.
   kill_sandbox_procs
   [ -f "$opts" ] && echo '-- A line of the person.' >>"$opts"
   : >"$CALLS"
   out="$(run "$ROOT/bootstrap.sh" server --skip-login-service </dev/null 2>&1)" || { echo "FAIL upgrade ${tag}: the update runs: ${out: -600}"; status=1; }
   check_no_orphans "upgrade ${tag} (person ${person})"
-  case "$out" in *'no longer needs Neovim'*) echo "PASS upgrade ${tag} (person ${person}): the update says that herdspace no longer needs Neovim" ;; *) echo "FAIL upgrade ${tag}: the update says that herdspace no longer needs Neovim"; status=1 ;; esac
+  if [ "$had" = 1 ]; then
+    case "$out" in *'no longer needs Neovim'*) echo "PASS upgrade ${tag} (person ${person}): the update says that herdspace no longer needs Neovim" ;; *) echo "FAIL upgrade ${tag}: the update says that herdspace no longer needs Neovim"; status=1 ;; esac
+  fi
   for gone in "${home}/.config/herdspace-nvim/init.lua" "${home}/.local/share/herdspace-nvim" "${home}/.local/state/herdspace-nvim" "${home}/.cache/herdspace-nvim"; do
     [ ! -e "$gone" ] && echo "PASS upgrade ${tag}: ${gone#"$home"/} is gone" || { echo "FAIL upgrade ${tag}: ${gone#"$home"/} is left"; status=1; }
   done
   [ -z "$(find "${home}/.config/herdspace-nvim" -type f ! -name '*.bak-*' 2>/dev/null)" ] && echo "PASS upgrade ${tag}: no file of the herdspace Neovim configuration is left" || { echo "FAIL upgrade ${tag}: configuration files are left"; status=1; }
-  ls "${opts}".bak-* >/dev/null 2>&1 && case "$out" in *'options.lua.bak-'*) echo "PASS upgrade ${tag}: the changed file has a backup, and the summary names it" ;; *) echo "FAIL upgrade ${tag}: the summary names no backup"; status=1 ;; esac || { echo "FAIL upgrade ${tag}: the changed file has no backup"; status=1; }
+  if [ "$had" = 1 ]; then
+    ls "${opts}".bak-* >/dev/null 2>&1 && case "$out" in *'options.lua.bak-'*) echo "PASS upgrade ${tag}: the changed file has a backup, and the summary names it" ;; *) echo "FAIL upgrade ${tag}: the summary names no backup"; status=1 ;; esac || { echo "FAIL upgrade ${tag}: the changed file has no backup"; status=1; }
+  fi
   grep -q 'vim.o.number' "${home}/.config/nvim/init.lua" && echo "PASS upgrade ${tag}: the own configuration stays" || { echo "FAIL upgrade ${tag}: the own configuration stays"; status=1; }
-  if [ "$person" = yes ]; then
-    grep -q 'brew uninstall' "$CALLS" && { echo "FAIL upgrade ${tag}: the Homebrew Neovim of the person stays"; status=1; } || echo "PASS upgrade ${tag}: the Homebrew Neovim of the person stays"
-  else
-    grep -q 'brew uninstall --formula neovim' "$CALLS" && echo "PASS upgrade ${tag}: the Homebrew Neovim that the setup added goes" || { echo "FAIL upgrade ${tag}: the Homebrew Neovim that the setup added goes"; status=1; }
+  if [ "$had" = 1 ]; then
+    if [ "$person" = yes ]; then
+      grep -q 'brew uninstall' "$CALLS" && { echo "FAIL upgrade ${tag}: the Homebrew Neovim of the person stays"; status=1; } || echo "PASS upgrade ${tag}: the Homebrew Neovim of the person stays"
+    else
+      grep -q 'brew uninstall --formula neovim' "$CALLS" && echo "PASS upgrade ${tag}: the Homebrew Neovim that the setup added goes" || { echo "FAIL upgrade ${tag}: the Homebrew Neovim that the setup added goes"; status=1; }
+    fi
   fi
   : >"$CALLS"
   out="$(run "$ROOT/bootstrap.sh" server --skip-login-service </dev/null 2>&1)" || { echo "FAIL upgrade ${tag}: a second update runs"; status=1; }
@@ -301,7 +310,7 @@ for target in "$@"; do
   case "$target" in
     partial) partial_runs ;;
     upgrade)
-      for tag in ${UPGRADE_TAGS:-0.31.0 0.30.1}; do
+      for tag in ${UPGRADE_TAGS:-0.32.0 0.31.0 0.30.1}; do
         mac_upgrade "$tag" no
         mac_upgrade "$tag" yes
       done

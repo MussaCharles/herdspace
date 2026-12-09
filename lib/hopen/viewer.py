@@ -19,13 +19,16 @@ It is built to start at once, also for a large file:
 
 When the output is not a terminal, the viewer prints the file, as cat does.
 """
+import itertools
 import os
 import re
 import signal
 import sys
 import time
 
-from . import cells, clipboard, core, crumbs, finder, mode, pager, previews, scrollpast, syntax, ui
+from . import cells, core, crumbs, diffview, finder, mode, pager, previews, scrollpast, syntax, ui
+from .gitmarks import GIT_TIME, GLYPHS, HUNK, MARK_STYLES, git_marks, git_staged, parse_diff  # noqa: F401  (viewer.X)
+from .interact import EDGE, MULTI, Interact  # noqa: F401  (MULTI: used as viewer.MULTI)
 
 TAB = 4  # The viewer shows a tab as spaces to the next multiple of TAB.
 CAP = 5000  # The viewer colors only the first CAP characters of a line.
@@ -38,21 +41,17 @@ CACHE = 8192  # The viewer keeps the colors of at most this many lines.
 CHECK = 0.25  # The viewer looks for a change of the file or of git after this many idle seconds.
 SETTLE = 0.1  # After a change, it looks again after this long, and loads the file when it did not change again...
 LONGEST = 1.0  # ...but never later than this after the first change, so that a long write still shows.
-GIT_TIME = 10  # git stops after this many seconds.
-MULTI = 0.5  # Clicks at one place within this many seconds make a double or a triple click.
-EDGE = 0.05  # While a drag stays past the top or the bottom, the text scrolls one line each this many seconds.
 REPLACEMENT = "�"
-GLYPHS = {"add": "▎", "chg": "▎", "del": "▁"}
-MARK_STYLES = {"add": "mark_add", "chg": "mark_change", "del": "mark_delete"}
 CHANGES = {"head": "since the last commit", "unstaged": "not staged yet"}
 BAT_THEMES = {"dark": "Dracula", "light": "OneHalfLight", "auto": "ansi"}
 FG_RESET = "\033[39m"
-HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
 SGR = re.compile(r"\033\[([0-9;]*)m")
-HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   "
-        "c: other changes   / ?: search   n N: next match   : or Ctrl+G: go to a line   Backspace: back   click: a line, or a folder of the path   "
-        "yp yl yy: copy path, path:line, line   v: select lines   drag: copy text (Shift+drag: terminal)   p: own pane   "
+HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   D: diff colors   "
+        "c: other changes   / ?: search   n N: next match   : go to a line   Backspace: back   click: line or path folder   "
+        "yp yl yy: copy path, path:line, line   v: select lines   drag: copy (Shift: terminal)   p: own pane   "
         "e: edit at the line   r: load again   F1 g?: this help   q: quit")
+MARKDOWN = (".md", ".markdown", ".mdx")
+MARKDOWN_HELP = "   m: the rendered Markdown"
 USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"
 
 
@@ -111,73 +110,6 @@ def split_target(target):
 
 # git ------------------------------------------------------------------------
 
-def parse_diff(out):
-    """{line: "add" | "chg" | "del"} from the output of git diff -U0. "del" is
-    on the line above the removed lines, or on line 1 for a removal at the
-    top."""
-    marks = {}
-    for m in HUNK.finditer(out):
-        old_n = int(m.group(2)) if m.group(2) is not None else 1
-        start = int(m.group(3))
-        new_n = int(m.group(4)) if m.group(4) is not None else 1
-        if new_n == 0:
-            marks.setdefault(max(start, 1), "del")
-        else:
-            kind = "add" if old_n == 0 else "chg"
-            for n in range(start, start + new_n):
-                marks[n] = kind
-    return marks
-
-
-def git_marks(path, changes="head"):
-    """(marks, git_dir) of the file PATH. MARKS is a dict as parse_diff
-    returns it, "untracked" for a new file that git does not know, or None
-    outside a repository. CHANGES is "head" (the changes since the last
-    commit) or "unstaged" (the changes that are not staged yet). GIT_DIR is
-    the absolute path of the .git folder, or ""."""
-    import subprocess  # Only in the thread of git, after the first frame.
-    folder, name = os.path.split(os.path.abspath(path))
-    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C", GIT_TERMINAL_PROMPT="0")
-
-    def git(*args):
-        try:
-            return subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, errors="replace",
-                                  env=env, stdin=subprocess.DEVNULL, timeout=GIT_TIME)
-        except (OSError, subprocess.SubprocessError):
-            return None
-
-    top = git("rev-parse", "--absolute-git-dir")
-    if not top or top.returncode != 0:
-        return None, ""
-    git_dir = top.stdout.strip()
-    new = git("ls-files", "--others", "--exclude-standard", "-z", "--", name)
-    if new and new.returncode == 0 and new.stdout:
-        return "untracked", git_dir
-    args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-U0"]
-    if changes == "head":
-        head = git("rev-parse", "--verify", "-q", "HEAD")
-        # A repository with no commit yet: the changes since the index.
-        args += ["HEAD"] if head and head.returncode == 0 else ["--cached"]
-    out = git(*args, "--", name)
-    if not out or out.returncode != 0:
-        return {}, git_dir
-    return parse_diff(out.stdout), git_dir
-
-
-def git_staged(path):
-    """True when the file PATH has staged changes. One more git command, in
-    the thread of git, after the first frame."""
-    import subprocess
-    folder, name = os.path.split(os.path.abspath(path))
-    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C", GIT_TERMINAL_PROMPT="0")
-    try:
-        done = subprocess.run(["git", "-C", folder, "diff", "--cached", "--quiet", "--no-ext-diff", "--", name],
-                              capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=GIT_TIME)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return done.returncode == 1
-
-
 def bat_spans(path, theme, lines):
     """The spans of each line, colored by bat, for a file with no table of
     syntax.py. A span holds the SGR code of bat as its style. A line whose
@@ -223,7 +155,7 @@ def bat_spans(path, theme, lines):
 
 # The viewer -----------------------------------------------------------------
 
-class Viewer(pager.Pager):
+class Viewer(Interact, pager.Pager):
     WAKE_KEYS = ((b"r", "resize"), (b"g", "git"), (b"b", "bat"), (b"o", "open"))
 
     def __init__(self, path, home, fd_in=0, fd_out=1, line=0, query="", look="dark", preview=False, pipe=None):
@@ -247,6 +179,9 @@ class Viewer(pager.Pager):
         self.line = 0  # The chosen line: a jump or a click chooses it, and e opens the editor there.
         self.back, self.forward = [], []
         self.marks, self.starts, self.in_repo = {}, [], False
+        self.diff = diffview.setting(home)  # full, colors, or strip (diffview.py).
+        self.dels, self.pairs, self.dels_on = {}, {}, False  # The deleted lines before a line, and the old text of a changed one.
+        self.intra, self.bgs = {}, None  # The changed characters of the lines seen, and the background colors.
         self.git_dir, self.git_seen = "", None
         self.git_busy = self.git_again = False
         self.git_result = None
@@ -360,6 +295,7 @@ class Viewer(pager.Pager):
         out = [gutter, number_code, f"{k + 1:>{self.number_width}}", cells.RESET, " "]
         text = self.lines[k]
         first, end = self.window(text)
+        back = self.line_back(kind)
         body, pos = [], first
         for start, stop, style in self.spans(k):
             if stop <= first:
@@ -374,6 +310,8 @@ class Viewer(pager.Pager):
         if pos < end:
             body.append(text[pos:end])
         line = "".join(body)
+        if back:
+            line = self.paint_back(line, back, k, text, first, end)
         if self.query and self.finder.count:
             spans = [(max(s, first) - first, min(e, end) - first) for s, e in self.finder.on_line(k)
                      if e > first and s < end]
@@ -385,8 +323,9 @@ class Viewer(pager.Pager):
         if self.sel or self.select:
             span = self.sel_span(k, len(text))
             if span and min(span[1], end) > max(span[0], first):
-                line = pager.mark(line, [(max(span[0], first) - first, min(span[1], end) - first)], None,
-                                  *self.select_codes)
+                on, off = self.select_codes
+                line = pager.mark(line, [(max(span[0], first) - first, min(span[1], end) - first)], None, on,
+                                  back if back and off == "\033[49m" else off)
         out.append(line)
         if end < len(text):
             out.append(cells.RESET + codes["number"] + "›")
@@ -396,6 +335,95 @@ class Viewer(pager.Pager):
             self.rows_cache.clear()
         self.rows_cache[k] = found
         return found
+
+    def line_back(self, kind):
+        """The background code of a line with the mark KIND, or "" when the
+        changes show as the strip only."""
+        if self.diff == "strip" or not self.bgs or kind not in ("add", "chg"):
+            return ""
+        return self.bgs["add"]
+
+    def pad_back(self, line, back, text, first, end):
+        """LINE (the text from FIRST to END) with the background BACK to the
+        right edge of the text. A line that the window cuts needs no padding."""
+        if end < len(text):
+            return back + line
+        used = end - first if text.isascii() else cells.width_of(text[first:end])
+        return back + line + " " * max(0, self.text_width - used)
+
+    def paint_back(self, line, back, k, text, first, end):
+        """The line K with its background, and the stronger background on the
+        characters that changed from the old line that pairs with it."""
+        old = self.pairs.get(k) if self.diff != "strip" else None
+        if old is not None:
+            found = self.intra.get(k)
+            if found is None:
+                found = self.intra[k] = diffview.change_range(old, text)[1]
+            a, b = max(found[0], first), min(found[1], end)
+            if b > a:
+                line = pager.mark(line, [(a - first, b - first)], None, self.bgs["add_strong"], back)
+        return self.pad_back(line, back, text, first, end)
+
+    def del_row(self, at, i):
+        """The row of the deleted line I of the block before the line AT: the
+        mark - in the gutter, no number, and the old text on a red background,
+        with a stronger red on the characters that changed."""
+        old, partner = self.dels[at][i]
+        codes = self.codes
+        out = [codes[MARK_STYLES["del"]] + "-" + cells.RESET, " " * self.number_width, " "]
+        first, end = self.window(old)
+        line = old[first:end]
+        back = self.bgs["del"] if self.bgs else ""
+        if back:
+            if partner is not None and partner < len(self.lines):
+                found = diffview.change_range(old, self.lines[partner])[0]
+                a, b = max(found[0], first), min(found[1], end)
+                if b > a:
+                    line = pager.mark(line, [(a - first, b - first)], None, self.bgs["del_strong"], back)
+            line = self.pad_back(line, back, old, first, end)
+        out.append(line)
+        if end < len(old):
+            out.append(cells.RESET + codes["number"] + "›")
+        out.append(cells.RESET)
+        return "".join(out)
+
+    def screen_rows(self):
+        """The rows of the screen, from the top: ("line", K) for a line of the
+        file, and ("del", AT, I) for a deleted line of git. Deleted lines show
+        before the line AT, and the ones after the last line show at the end."""
+        total, y, k, dels = len(self.lines), 0, self.top, self.dels if self.dels_on else {}
+        while y < self.height:
+            for i in range(len(dels.get(k, ()))):
+                if y >= self.height:
+                    return
+                yield ("del", k, i)
+                y += 1
+            if k >= total or y >= self.height:
+                return
+            yield ("line", k)
+            y += 1
+            k += 1
+
+    def shown(self):
+        """The number of lines of the file that the screen holds from the top."""
+        if not self.dels_on:
+            return self.height
+        return sum(1 for row in self.screen_rows() if row[0] == "line")
+
+    def bottom(self):
+        """The largest top. The deleted lines take rows too, so the last line
+        sits PAST rows above the bottom, as the pager says, counting them."""
+        if not self.dels_on:
+            return super().bottom()
+        total, dels = len(self.lines), self.dels
+        if total + sum(len(block) for block in dels.values()) <= self.height:
+            return 0
+        budget = self.height - min(self.past, self.height - 1)
+        rows, k = len(dels.get(total, ())), total
+        while k > 0 and rows + 1 + len(dels.get(k - 1, ())) <= budget:
+            k -= 1
+            rows += 1 + len(dels.get(k, ()))
+        return k
 
     def file_icon(self, look):
         """(glyph, color code) of the icon in front of the file name in the
@@ -424,32 +452,33 @@ class Viewer(pager.Pager):
             state.append(("reloaded", codes["head"]))
         return "\033[1;1H\033[2K" + self.crumbs.build(self.cols, self.icon, tuple(state))
 
-    def selection_codes(self, look):
-        """(on, off): the codes that show selected text, with the selection
-        color of the theme. The auto mode has none: it uses reverse video."""
-        color = mode.palette(look).get("row")
-        return (cells.bg(color), "\033[49m") if color else (pager.MATCH, pager.NO_MATCH)
-
     def draw(self):
         out = ["\033[?2026h"]
         total = len(self.lines)
         head = self.head
         if head:
             out.append(self.header())
-        for y in range(self.height):
-            k = self.top + y
-            out.append(f"\033[{y + 1 + head};1H\033[2K")
-            if k < total:
-                out.append(self.row(k))
+        if self.dels_on:
+            for y in range(self.height):
+                out.append(f"\033[{y + 1 + head};1H\033[2K")
+            for y, item in enumerate(self.screen_rows()):
+                out.append(f"\033[{y + 1 + head};1H")
+                out.append(self.row(item[1]) if item[0] == "line" else self.del_row(item[1], item[2]))
+        else:
+            for y in range(self.height):
+                k = self.top + y
+                out.append(f"\033[{y + 1 + head};1H\033[2K")
+                if k < total:
+                    out.append(self.row(k))
         out.append(self.status())
         out.append("\033[?2026l")
         self.write("".join(out))
 
     def status(self):
         total = len(self.lines)
-        shown = min(total, self.top + self.height)
+        shown = min(total, self.top + self.shown())
         share = 100 if self.top >= self.bottom() else int(100 * shown / max(1, total))
-        here = self.line if self.top < self.line <= self.top + self.height else self.top + 1
+        here = self.line if self.top < self.line <= self.top + self.shown() else self.top + 1
         left = f" {self.name} "
         middle = f" {here}/{total}  {share}% " + (f" {self.lang} " if self.lang else "")
         if self.message:
@@ -483,83 +512,6 @@ class Viewer(pager.Pager):
         right = f"{info}   {keys}" if info else keys
         return self.status_bar(left, middle, right)
 
-    # Copy --------------------------------------------------------------------
-
-    def shown_path(self, relative):
-        """The path of the file for a copy: absolute, or relative to the folder
-        where the viewer runs (the project, when the tree opened it). A file
-        outside that folder keeps its absolute path."""
-        path = os.path.abspath(self.path)
-        if relative:
-            here = os.path.relpath(os.path.realpath(path), os.path.realpath(os.getcwd()))
-            if not here.startswith(".."):
-                return here
-        return path
-
-    def copy(self, text, what):
-        """Copy TEXT to the clipboard (clipboard.py), and say WHAT was copied."""
-        how = clipboard.copy(text, self.write)
-        if how:
-            self.message = f"Copied {what}" + ("" if how == "terminal" else f" ({how})")
-        else:
-            self.message = f"Cannot copy {what}: it is too long for the terminal, and no clipboard command was found."
-
-    def lines_range(self):
-        """(first, last) of the selected lines, from 1, or the chosen line."""
-        line = self.current()
-        a, b = (self.select, self.line) if self.select else (line, line)
-        return min(a, b), max(a, b)
-
-    def yank_key(self, key):
-        """The key after y: what to copy."""
-        first, last = self.lines_range()
-        at = str(first) if first == last else f"{first}-{last}"
-        if key in ("p", "P"):
-            path = self.shown_path(key == "P")
-            self.copy(path, f"the path {path}")
-        elif key in ("l", "L"):
-            ref = f"{self.shown_path(key == 'L')}:{at}"
-            self.copy(ref, ref)
-        elif key == "y":
-            self.copy("\n".join(self.lines[first - 1:last]), f"line {at}" if first == last else f"lines {at}")
-            self.select = 0
-            self.rows_cache = {}
-        elif key != "esc":
-            self.message = "Copy: p path, P relative path, l path:line, L relative path:line, y the text of the line"
-
-    def select_key(self, key):
-        """A key while v has selected lines: j and k, the page keys, and the
-        wheel move the end of the selection. y copies, v and Esc end it."""
-        if key in ("v", "esc"):
-            self.select = 0
-        elif key in ("j", "down", "k", "up", " ", "pgdn", "b", "pgup", "d", "u", "g", "G", "home", "end"):
-            step = {"j": 1, "down": 1, "k": -1, "up": -1, " ": self.height - 2, "pgdn": self.height - 2,
-                    "b": 2 - self.height, "pgup": 2 - self.height, "d": self.height // 2, "u": -(self.height // 2)}
-            if key in ("g", "home"):
-                end = 1
-            elif key in ("G", "end"):
-                end = len(self.lines)
-            else:
-                end = self.line + step[key]
-            self.choose(max(1, min(end, len(self.lines))))
-            if self.line <= self.top:
-                self.top = self.line - 1
-            elif self.line > self.top + self.height:
-                self.top = self.line - self.height
-            self.top = max(0, min(self.top, self.bottom()))
-        elif key == "y":
-            self.yank_key("y")
-            return
-        elif key in ("l", "L"):
-            self.yank_key(key)
-            self.select = 0
-        else:
-            return
-        self.rows_cache = {}
-        if self.select:
-            first, last = self.lines_range()
-            self.message = f"Selected {last - first + 1} lines.   y: copy the text   l: copy path:lines   Esc: stop"
-
     # Moves -------------------------------------------------------------------
 
     def jump(self, line):
@@ -578,7 +530,7 @@ class Viewer(pager.Pager):
     def current(self):
         """The chosen line when it is on the screen, else the line MARGIN rows
         below the top."""
-        if self.line and self.top < self.line <= self.top + self.height:
+        if self.line and self.top < self.line <= self.top + self.shown():
             return self.line
         return self.top + 1 + MARGIN
 
@@ -604,7 +556,7 @@ class Viewer(pager.Pager):
         the line MARGIN rows below the top). Also says if a search starts
         after the place (a match there was seen already)."""
         f = self.finder
-        if self.hit and self.top <= self.hit[0] < self.top + self.height:
+        if self.hit and self.top <= self.hit[0] < self.top + self.shown():
             return f.offset(*self.hit), True
         return f.offset(min(self.current(), len(self.lines)) - 1), False
 
@@ -718,7 +670,7 @@ class Viewer(pager.Pager):
         self.jump(max(1, min(line, len(self.lines))))
 
     def move_left(self, cells_count):
-        widest = max((len(self.lines[k]) for k in range(self.top, min(self.top + self.height, len(self.lines)))),
+        widest = max((len(self.lines[k]) for k in range(self.top, min(self.top + self.shown(), len(self.lines)))),
                      default=0)
         new = max(0, min(self.left + cells_count, max(0, widest - self.text_width + HSTEP)))
         if new != self.left:
@@ -762,10 +714,7 @@ class Viewer(pager.Pager):
             self.message = "Copy: p path   P relative path   l path:line   L relative path:line   y the text of the line"
             return True
         if key == "v":
-            self.choose(self.current())
-            self.select = self.line
-            self.message = "Select lines with j and k. y copies the text, Esc stops."
-            self.rows_cache = {}
+            self.start_select()
             return True
         undo, self.g_undo = self.g_undo, None
         if key == "?" and undo:
@@ -773,7 +722,7 @@ class Viewer(pager.Pager):
             # top already, so put the place back.
             self.top = undo[0]
             del self.back[undo[1]:]
-            self.message = HELP
+            self.message = self.help_text()
             return True
         if key == "g":
             self.g_undo = (self.top, len(self.back))
@@ -799,6 +748,16 @@ class Viewer(pager.Pager):
             self.save_settings()
             self.message = f"The marks show the changes {CHANGES[self.changes]}."
             self.start_git()
+        elif key == "m":
+            return self.show_rendered()
+        elif key == "D":
+            self.diff = diffview.after(self.diff)
+            try:
+                diffview.save(self.home, self.diff)
+            except OSError:
+                pass
+            self.message = f"Git changes: {self.diff} ({diffview.LABELS[self.diff]})."
+            self.apply_diff_mode()
         elif key in (":", "\x07"):
             self.go_to_line(self.ask("Go to line: "))
         elif key == "/":
@@ -825,7 +784,7 @@ class Viewer(pager.Pager):
         elif key == "p":
             self.pin()
         elif key == "f1":
-            self.message = HELP
+            self.message = self.help_text()
         return True
 
     def mouse(self, key):
@@ -849,31 +808,12 @@ class Viewer(pager.Pager):
         a column past the end of the line gives the length of the line."""
         text = self.lines[k]
         first, _ = self.window(text)
-        cell = col - (self.number_width + 3)
-        if cell <= 0:
-            return first
-        if text.isascii():
-            return min(first + cell, len(text))
-        pos, used = first, 0
-        while pos < len(text):
-            size = cells.char_width(text[pos])
-            if used + size > cell:
-                break
-            used += size
-            pos += 1
-        return pos
+        return self.cell_index(text, first, col - (self.number_width + 3))
 
-    def set_sel(self, sel):
-        """Change the selection of the mouse, and forget the rows that show
-        the old or the new one."""
-        old, self.sel = self.sel, sel
-        if old and sel:
-            lines = [old[1][0], sel[1][0], sel[0][0]]
-        else:
-            lines = [point[0] for point in (old or sel or ())]
-        if not lines:
-            return
-        low, high = min(lines), max(lines)
+    def text_at(self, k):
+        return self.lines[k]
+
+    def forget_rows(self, low, high):
         if high - low < len(self.rows_cache):
             for k in range(low, high + 1):
                 self.rows_cache.pop(k, None)
@@ -881,39 +821,22 @@ class Viewer(pager.Pager):
             for k in [k for k in self.rows_cache if low <= k <= high]:
                 del self.rows_cache[k]
 
-    def sel_range(self):
-        """(first, last) of the mouse selection, each (line, character) from
-        0, the last character included, or None."""
-        if not self.sel:
-            return None
-        a, b = self.sel
-        return (a, b) if a <= b else (b, a)
+    def forget_all_rows(self):
+        self.rows_cache = {}
 
-    def sel_span(self, k, size):
-        """The (start, end) characters of line K, which has SIZE characters,
-        that a selection shows: the lines of v, or the text of the mouse."""
-        if self.select and min(self.select, self.line) <= k + 1 <= max(self.select, self.line):
-            return (0, size) if size else None
-        found = self.sel_range()
-        if not found or not found[0][0] <= k <= found[1][0]:
-            return None
-        start = found[0][1] if k == found[0][0] else 0
-        end = min(size, found[1][1] + 1) if k == found[1][0] else size
-        return (start, end) if end > start else None
+    def blocked(self, row):
+        return self.on_deleted(row)
 
-    def sel_text(self):
-        """(text, what) of the mouse selection: the text of the file, with no
-        line numbers or marks, and a short name for the message."""
-        (l1, c1), (l2, c2) = self.sel_range()
-        lines = self.lines
-        if l1 == l2:
-            text = lines[l1][c1:c2 + 1]
-        else:
-            text = "\n".join([lines[l1][c1:]] + lines[l1 + 1:l2] + [lines[l2][:c2 + 1]])
-        count = l2 - l1 + 1
-        if count > 1:
-            return text, f"{count} lines"
-        return text, "1 character" if len(text) == 1 else f"{len(text)} characters"
+    def press_message(self, k):
+        return f"Line {k + 1}.   e: edit at this line"
+
+    def on_deleted(self, row):
+        """True when the screen row ROW shows a deleted line of git."""
+        y = row - 1 - self.head
+        if not self.dels_on or not 0 <= y < self.height:
+            return False
+        item = next(itertools.islice(self.screen_rows(), y, None), None)
+        return item is not None and item[0] == "del"
 
     def point(self, row, col, clamp):
         """(line, character, edge) at the screen position: EDGE is -1 above
@@ -924,75 +847,21 @@ class Viewer(pager.Pager):
         edge = -1 if y < 0 else 1 if y >= self.height else 0
         if edge and not clamp:
             return None
-        shown = min(self.top + self.height, len(self.lines)) - 1
-        k = self.top if edge < 0 else shown if edge > 0 else self.top + y
+        shown = min(self.top + self.shown(), len(self.lines)) - 1
+        if not self.dels_on:
+            k = self.top if edge < 0 else shown if edge > 0 else self.top + y
+        elif edge:
+            k = self.top if edge < 0 else shown
+        else:
+            item = next(itertools.islice(self.screen_rows(), y, None), None)
+            if item is not None and item[0] == "del":
+                # A deleted line is no text of the file: the point is the end of the line above.
+                k = min(item[1], len(self.lines)) - 1
+                return (k, len(self.lines[k]), 0) if k >= 0 else (0, 0, 0)
+            k = item[1] if item else shown + 1
         if k > shown:
             return (shown, len(self.lines[shown]), 1) if clamp else None
         return k, self.char_at(k, col), edge
-
-    def press(self, row, col):
-        """The left button went down. A click in the header opens a folder, a
-        click in the text chooses a line and starts a drag. A second click at
-        the same place selects a word, and a third one a line."""
-        if self.head and row == 1:
-            self.click_header(col)
-            return
-        found = self.point(row, col, False)
-        self.set_sel(None)
-        self.dragging = False
-        if not found:
-            return
-        k, ci, _ = found
-        self.choose(k + 1)
-        if self.select:
-            self.rows_cache = {}
-        self.message = f"Line {k + 1}.   e: edit at this line"
-        self.dragging, self.press_at = True, (k, ci)
-        when, last, count = time.monotonic(), self.last_click, 1
-        if last and last[1:3] == (k, ci) and when - last[0] < MULTI:
-            count = last[3] % 3 + 1
-        self.last_click = (when, k, ci, count)
-        text = self.lines[k]
-        if count == 2 and text:
-            low = min(ci, len(text) - 1)
-            high = low
-            same = self.word_class(text[low])
-            while low > 0 and self.word_class(text[low - 1]) == same:
-                low -= 1
-            while high + 1 < len(text) and self.word_class(text[high + 1]) == same:
-                high += 1
-            self.set_sel(((k, low), (k, high)))
-        elif count == 3 and text:
-            self.set_sel(((k, 0), (k, len(text) - 1)))
-
-    @staticmethod
-    def word_class(char):
-        """0 for a space, 1 for a letter, a digit, or _, 2 for another sign."""
-        return 0 if char.isspace() else 1 if char.isalnum() or char == "_" else 2
-
-    def drag(self, row, col):
-        """The pointer moved with the left button down: the selection goes from
-        the place of the click to here. Past the top or the bottom, the text
-        scrolls."""
-        if not self.dragging:
-            return
-        k, ci, edge = self.point(row, col, True)
-        self.edge = edge
-        if edge:
-            self.scroll(edge)
-            k, ci, _ = self.point(row, col, True)
-        if self.sel is None and (k, ci) == self.press_at:
-            return
-        self.set_sel((self.press_at, (k, ci)))
-
-    def release(self):
-        """The left button went up: the drag is over, and the selected text goes
-        to the clipboard."""
-        was = self.dragging
-        self.dragging, self.edge = False, 0
-        if was and self.sel:
-            text, what = self.sel_text()
-            self.copy(text, what)
 
     # git and bat -------------------------------------------------------------
 
@@ -1026,9 +895,76 @@ class Viewer(pager.Pager):
         if marks == "untracked":
             marks = {n: "add" for n in range(1, len(self.lines) + 1)}
         self.marks = marks or {}
+        self.build_dels(getattr(marks, "hunks", ()))
         self.starts = [n for n in sorted(self.marks) if self.marks.get(n - 1) != self.marks[n]]
         self.git_seen = self.git_stamp()
         self.rows_cache = {}
+
+    def build_dels(self, hunks):
+        """Find the deleted lines of the hunks, and where they show: a removal
+        shows before the line that follows it, and the old lines of a changed
+        hunk show before the new ones, as VS Code does. Also the old text that
+        pairs with each changed line, for the changed characters."""
+        dels, pairs = {}, {}
+
+        def clean(text):
+            return cells.CONTROL.sub(REPLACEMENT, text.expandtabs(TAB) if "\t" in text else text)
+
+        for _, start, new_n, minus in hunks:
+            if not minus:
+                continue
+            at = start if new_n == 0 else start - 1  # The index of the line that the block shows before.
+            block = dels.setdefault(at, [])
+            for i, text in enumerate(minus):
+                partner = at + i if i < new_n else None
+                block.append((clean(text), partner))
+                if partner is not None:
+                    pairs[partner] = block[-1][0]
+        self.dels, self.pairs, self.intra = dels, pairs, {}
+        self.dels_on = self.diff == "full" and bool(dels)
+        if self.diff != "strip" and self.bgs is None:
+            self.bgs = self.diff_codes(self.look)
+        self.top = max(0, min(self.top, self.bottom()))
+
+    def help_text(self):
+        """The help of the status line: a Markdown file also has m."""
+        return HELP + MARKDOWN_HELP if self.path.lower().endswith(MARKDOWN) else HELP
+
+    def show_rendered(self):
+        """m: show a Markdown file rendered, in the reader, at the same place.
+        q or m there come back here, at the line where the person stopped. In a
+        file that is not Markdown, m does nothing. Returns False to quit."""
+        if self.from_reader:
+            return False  # The reader started this viewer: go back to it.
+        if not self.path.lower().endswith(MARKDOWN):
+            self.message = "m shows a Markdown file rendered: this file is not Markdown."
+            return True
+        from . import reader
+        view = reader.Reader(self.path, self.home, "auto", self.fd_in, self.fd_out)
+        view.from_viewer = True
+        view.look = self.look or view.look
+        view.saved = getattr(self, "saved", None)
+        self.nest(view, self.current())
+        self.reload()
+        if view.exit_source:
+            self.top = max(0, min(view.exit_source - 1, self.bottom()))
+        self.rows_cache = {}
+        return True
+
+    def apply_diff_mode(self):
+        """Show the changes in the mode self.diff: draw all rows again."""
+        self.bgs = self.diff_codes(self.look) if self.diff != "strip" else None
+        self.dels_on = self.diff == "full" and bool(self.dels)
+        self.top = max(0, min(self.top, self.bottom()))
+        self.target = None
+        self.rows_cache = {}
+
+    def diff_codes(self, look):
+        """The background codes of the changes in LOOK: add, add_strong, del,
+        del_strong."""
+        p = mode.palette(look)
+        found = diffview.colors(p, diffview.text_colors(p, mode.syntax_colors(look)))
+        return {name: cells.bg(color) for name, color in found.items()}
 
     def git_stamp(self):
         """The times of the index and HEAD of git: a commit or git add changes
@@ -1052,6 +988,7 @@ class Viewer(pager.Pager):
         self.codes = {style: ui.sgr(color) for style, color in mode.tree_colors(look).items()}
         self.icon = self.file_icon(look)
         self.select_codes = self.selection_codes(look)
+        self.bgs = self.diff_codes(look) if self.diff != "strip" and self.marks else None
         if self.crumbs:
             self.crumbs.forget()
         self.rows_cache = {}
@@ -1104,13 +1041,7 @@ class Viewer(pager.Pager):
         message says which lines changed, and git gives the marks again."""
         if self.dragging and self.edge:
             # The pointer rests past the top or the bottom: the text goes on scrolling.
-            before = self.top
-            self.scroll(self.edge)
-            if self.top != before and self.sel:
-                shown = min(self.top + self.height, len(self.lines)) - 1
-                k = self.top if self.edge < 0 else shown
-                self.set_sel((self.sel[0], (k, len(self.lines[k]) if self.edge > 0 else 0)))
-            return self.top != before
+            return self.scroll_edge()
         now = time.monotonic()
         if not self.settling and now - self.checked < CHECK:
             return False
@@ -1269,13 +1200,7 @@ class Viewer(pager.Pager):
     settling = 0.0  # When a change was first seen, while the viewer waits for the file to stay the same.
     settling_stamp = None
     gone = False
-    yank = False  # y was pressed: the next key says what to copy.
-    select = 0  # The line where v started a selection, or 0.
-    sel = None  # The selection of the mouse: ((line, character), (line, character)), from 0, or None.
-    press_at = (0, 0)  # The place of the last press of the left button.
-    dragging = False  # The left button is down, and the pointer selects.
-    edge = 0  # While a drag stays above (-1) or below (1) the text, the text scrolls.
-    last_click = None  # (time, line, character, count) of the last press, for the double and the triple click.
+    from_reader = False  # The reader started this viewer: m and q go back to it.
     from_list = False  # True when the folder list shows the file: Backspace at the first place goes back to it.
 
 

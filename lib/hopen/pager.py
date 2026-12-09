@@ -238,13 +238,18 @@ class Pager:
             self.message = f"Cannot read {os.path.basename(path)}: {error.strerror}."
             return
         view.saved = getattr(self, "saved", None)
+        self.nest(view)
+        self.layout()
+
+    def nest(self, view, *args):
+        """Run VIEW (another Pager) in this terminal until it returns. A resize
+        goes to VIEW while it runs."""
         previous = signal.signal(signal.SIGWINCH, lambda *_: view.wake(b"r"))
         try:
-            view.run_inside()
+            view.run_inside(*args)
         finally:
             signal.signal(signal.SIGWINCH, previous)
             view.close()
-        self.layout()
 
     # Settings ----------------------------------------------------------------
 
@@ -283,6 +288,12 @@ class Pager:
     def total(self):
         """The number of lines."""
         raise NotImplementedError
+
+    def shown(self):
+        """The number of lines of text that the screen holds from the top. A
+        subclass that draws more rows than lines (the deleted lines of git)
+        gives fewer."""
+        return self.height
 
     def bottom(self):
         """The largest top. PAST empty rows show under the last line, but a
@@ -330,7 +341,7 @@ class Pager:
     def move_key(self, key):
         """Act on a key that moves the text: j k, space b, d u, g G, and the
         arrows. Returns False for another key."""
-        page = max(1, self.height - 2)
+        page = max(1, self.shown() - 2)
         if key in ("j", "down", "\r", "\n", "\x0e", "\x05"):
             self.scroll(1)
         elif key in ("k", "up", "\x10", "\x19"):
