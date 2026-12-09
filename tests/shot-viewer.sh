@@ -59,6 +59,9 @@ shot viewer-select
 cli_user xdotool mousemove --window "$win" 575 331 click --repeat 2 --delay 120 1; sleep 1.5
 shot viewer-select-word
 key Escape
+WAIT=2 key shift+g
+shot viewer-end
+WAIT=2 key g
 WAIT=2 key bracketright
 WAIT=2 key bracketright
 shot viewer-next-change
