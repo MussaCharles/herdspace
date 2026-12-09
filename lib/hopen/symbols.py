@@ -115,12 +115,25 @@ def compiled(language):
     return found
 
 
+def match_definition(text, language):
+    """(start, end) of the name of a function or a method that the line TEXT
+    defines in LANGUAGE, by the patterns of DEFS, or None."""
+    regex, kinds = compiled(language)
+    m = regex.match(text)
+    if not m:
+        return None
+    for i, kind in enumerate(kinds):
+        if m.group("k%d" % i) is not None and kind in ("function", "method"):
+            return m.span("n%d" % i)
+    return None
+
+
 def masked(text, state, lexer):
     """TEXT with the comments and the strings replaced by spaces, for a line
     that starts in STATE."""
     chars = list(text)
     for start, end, style in lexer.line(text, state)[0]:
-        if style in ("com", "str"):
+        if style in syntax.HIDDEN:
             chars[start:end] = " " * (end - start)
     return "".join(chars)
 

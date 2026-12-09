@@ -27,7 +27,7 @@ colors of the earlier releases.
 import os
 import re
 
-from . import prefix, themes, ui
+from . import prefix, syntaxstyle, themes, ui
 
 # The built-in light themes of Herdr 0.9.5, as LIGHT_THEMES in
 # lib/herdspace/herdrconf.sh.
@@ -87,9 +87,47 @@ SYNTAX = {
 }
 
 
+# The syntax style and the painted background (syntaxstyle.py), read by look()
+# and by configure(). The default is the herdspace style on the terminal.
+STYLE = "herdspace"
+PAINT = False
+
+
+def configure(home, env=None):
+    """Read the syntax style and the background settings. Returns True when
+    one of them changed."""
+    global STYLE, PAINT
+    style = syntaxstyle.setting(home, "style", env)
+    paint = syntaxstyle.painted(style, syntaxstyle.setting(home, "background", env))
+    changed = (style, paint) != (STYLE, PAINT)
+    STYLE, PAINT = style, paint
+    return changed
+
+
+_CANVAS = {}
+
+
+def canvas(look):
+    """(background code, text color code) that a screen paints over every
+    cell, or ("", "") when the background is the one of the terminal."""
+    if not PAINT:
+        return "", ""
+    key = (look, STYLE)
+    found = _CANVAS.get(key)
+    if found is None:
+        from . import cells
+        p = palette(look)
+        found = _CANVAS[key] = (cells.bg(p.get("bg", "")), ui.sgr(p.get("fg", "")) if p.get("bg") else "")
+    return found
+
+
 def palette(look):
     """The palette of LOOK: a mode, or the name of a theme of Herdr. An unknown
-    name gets the palette of its kind, light for a light theme, else dark."""
+    name gets the palette of its kind, light for a light theme, else dark. In
+    the Neovim style, the palette of the color scheme of the look."""
+    if STYLE == "neovim":
+        from . import neovim
+        return neovim.palette(look)
     look = ALIASES.get(look, look)
     found = PALETTES.get(look) or themes.build(look)
     return found or PALETTES["light" if look in LIGHT_THEMES else "dark"]
@@ -109,6 +147,21 @@ def syntax_colors(look):
     p = palette(look)
     styles = {**SYNTAX, **p.get("syntax", {})}
     return {style: p[key] for style, key in styles.items()}
+
+
+def style_codes(look):
+    """The terminal code of each syntax style in LOOK (the colors of
+    tree_colors). In the Neovim style, the markers of a comment (TODO, FIXME,
+    NOTE, HACK) are badges: bold, on a background of their color."""
+    from . import syntax
+    codes = {style: ui.sgr(color) for style, color in tree_colors(look).items()}
+    scheme = palette(look).get("ui")
+    if scheme:
+        from . import cells
+        ink = ui.sgr(scheme["bg"])
+        for style in syntax.BADGES:
+            codes[style] = cells.BOLD + cells.bg(scheme[style]) + ink
+    return codes
 
 
 # The palette color of each git status in the project tree (hopen
@@ -208,6 +261,7 @@ def look(home, appearance="", env=None):
     on a dark terminal and its light_name theme on a light one, and
     APPEARANCE ("dark" or "light") says which. With no APPEARANCE yet, the
     look is "auto", the palette that reads well on both."""
+    configure(home, env)
     chosen = setting(home, env)
     if chosen != FOLLOW:
         return chosen
@@ -267,7 +321,9 @@ class Watch:
 
     def stamps(self):
         out = []
-        for path in (prefix.config_path(self.home), config_file(self.home, FILE)):
+        for path in (prefix.config_path(self.home), config_file(self.home, FILE),
+                     config_file(self.home, syntaxstyle.FILES["style"]),
+                     config_file(self.home, syntaxstyle.FILES["background"])):
             try:
                 out.append(os.stat(path).st_mtime_ns)
             except OSError:
@@ -281,9 +337,11 @@ class Watch:
             write(ASK_BACKGROUND)
 
     def changed(self):
-        """The new look, or None when it did not change."""
+        """The new look, or None when it did not change. A new syntax style or
+        background also counts: the look is the same name, drawn anew."""
+        before = (STYLE, PAINT)
         found = look(self.home, self.appearance)
-        if found != self.now:
+        if found != self.now or (STYLE, PAINT) != before:
             self.now = found
             return found
         return None
@@ -312,6 +370,11 @@ class Watch:
 
 def apply_ui(look):
     """Use the colors of LOOK in the menus and the status lines."""
+    if STYLE == "neovim":
+        from . import neovim
+        neovim.apply_ui(look)
+        return
+    ui.UI_STATUS = None
     p = palette(look)
     ui.UI_BG, ui.UI_ROW, ui.UI_FG, ui.UI_DIM = p["bg"], p["row"], p["fg"], p["dim"]
     ui.UI_ACCENT, ui.UI_POINTER, ui.UI_MATCH, ui.UI_MARK = p["accent"], p["pointer"], p["match"], p["mark"]

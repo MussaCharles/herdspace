@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import crumbs, diffview, icons, look, mode, panes, prefix, scrollpast, templates, terminal, treepane, ui
+from .. import crumbs, diffview, icons, look, mode, panes, prefix, scrollpast, syntaxstyle, templates, terminal, treepane, ui
 from . import then_wait
 
 # The text size belongs to the terminal on the computer of the person, not to
@@ -62,6 +62,10 @@ def items(ctx):
             f"hopen --scroll-past, now {scrollpast.lines(ctx.home)}")
     ctx.add("diff-colors", "Layout", "Choose how the viewer shows the git changes: with the deleted lines, as colors, or as a strip",
             f"hopen --diff, D in the viewer, now {diffview.setting(ctx.home)}")
+    ctx.add("syntax-style", "Layout", "Choose the syntax colors of the viewer: the herdspace style or the Neovim style",
+            f"hopen --syntax-style, now {syntaxstyle.setting(ctx.home, 'style')}")
+    ctx.add("viewer-background", "Layout", "Choose whether the viewer paints its background: auto, on, or off",
+            f"hopen --background, now {syntaxstyle.setting(ctx.home, 'background')}")
     ctx.add("view-theme", "Layout", "Choose the colors of the viewer, the folder view, the tree, and the reader",
             f"now {mode.setting(ctx.home)}")
 
@@ -172,6 +176,33 @@ def view_theme(ctx, action):
     return then_wait(ctx.self_path, "--theme", pick)
 
 
+def syntax_style(ctx, action):
+    """Choose the syntax style of the viewer (herdspace or neovim), with a
+    sample of each, and show the result."""
+    now = syntaxstyle.setting(ctx.home, "style")
+    print(f"  The syntax style: {now}. Choose a new one. Esc keeps it.", flush=True)
+    colors = ui.has_fzf() and ui.ui_color()
+    try:
+        pick = ui.choose("Syntax style", look.style_rows(now, mode.look(ctx.home), colors), ansi=True)
+    except ui.NoItem:
+        pick = ""
+    if not pick or pick == now:
+        return 0
+    return then_wait(ctx.self_path, "--syntax-style", pick)
+
+
+def viewer_background(ctx, action):
+    """Choose auto, on, or off for the painted background of the viewer."""
+    rows = "\n".join(f"{value}\t{value:<5} {label}" for value, label in syntaxstyle.BACKGROUND_LABELS.items())
+    try:
+        pick = ui.choose("Background of the viewer", rows)
+    except ui.NoItem:
+        pick = ""
+    if not pick:
+        return 0
+    return then_wait(ctx.self_path, "--background", pick)
+
+
 ACTIONS = {
     "apply:": lambda ctx, action: then_wait(ctx.self_path, "--apply", action[len("apply:"):]),
     "split-right": lambda ctx, action: panes.split_run(ctx.place, "right", ctx.dir),
@@ -186,4 +217,6 @@ ACTIONS = {
     "scroll-past": scroll_past,
     "diff-colors": diff_colors,
     "view-theme": view_theme,
+    "syntax-style": syntax_style,
+    "viewer-background": viewer_background,
 }

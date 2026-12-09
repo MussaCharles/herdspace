@@ -56,7 +56,8 @@ class Interact:
         """(on, off): the codes that show selected text, with the selection
         color of the theme. The auto mode has none: it uses reverse video."""
         from . import mode, pager
-        color = mode.palette(look).get("row")
+        found = mode.palette(look)
+        color = found["ui"]["visual"] if found.get("ui") else found.get("row")
         return (cells.bg(color), "\033[49m") if color else (pager.MATCH, pager.NO_MATCH)
 
     def forget_rows(self, low, high):

@@ -15,6 +15,19 @@ CODES = re.compile(r"\033\[[0-9;:]*m|\033\]8;[^\033\x07]*(?:\033\\|\x07)")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
+def paint(text, code, fore=""):
+    """TEXT with the background CODE (from bg) after each reset, in place of
+    each "default background", and before each erase of a line or the screen:
+    the cells that an erase clears and the cells after a reset keep the
+    background of the screen. FORE (from ui.sgr) is the text color of the
+    screen: it also comes after a reset, and in place of each "default text
+    color", so that plain text does not take the color of the terminal."""
+    both = code + fore
+    return (both + text.replace("\033[22;39;49m", "\033[22m" + both).replace("\033[0m", "\033[0m" + both)
+            .replace("\033[49m", code).replace("\033[39m", fore or "\033[39m")
+            .replace("\033[2K", code + "\033[2K").replace("\033[2J", code + "\033[2J"))
+
+
 def bg(color):
     """The terminal code for the background color COLOR. An empty COLOR adds
     no background: the auto mode keeps the background of the pane."""

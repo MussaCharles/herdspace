@@ -107,3 +107,42 @@ def color_rows(now, colors):
 def menu_colors():
     """The samples need fzf with color. The numbered menu shows plain text."""
     return ui.has_fzf() and ui.ui_color()
+
+
+SAMPLE = 'def load(self, path="a\\n", n=MAX):  # TODO: cache'
+
+
+def style_sample(style, look):
+    """A line of code in the syntax style STYLE (herdspace or neovim), in the
+    colors of the look LOOK, on the background that the style paints."""
+    from . import cells, mode, syntax
+    before = mode.STYLE
+    mode.STYLE = style
+    try:
+        codes = mode.style_codes(look)
+        background = mode.palette(look).get("bg", "") if style == "neovim" else ""
+    finally:
+        mode.STYLE = before
+    spans = syntax.lexer("python").line(SAMPLE, None, style == "neovim")[0]
+    out, pos = [], 0
+    for start, end, kind in spans:
+        out.append(SAMPLE[pos:start])
+        out.append(codes.get(kind, "") + SAMPLE[start:end] + "\033[22;39m")
+        pos = end
+    out.append(SAMPLE[pos:])
+    back = cells.bg(background)
+    return back + " " + "".join(out).replace("\033[22;39m", "\033[22;39m" + back) + " " + cells.RESET
+
+
+def style_rows(now, look, colors):
+    """The rows of the menu for the syntax style: each style with a sample of
+    its colors. NOW is the saved choice."""
+    from . import syntaxstyle
+    rows = []
+    for name in syntaxstyle.STYLES:
+        mark = "  (now)" if name == now else ""
+        text = f"{name:<10} {syntaxstyle.LABELS[name]}{mark}"
+        rows.append(f"{name}\t{text}")
+        if colors:
+            rows.append(f"{name}\t   {style_sample(name, look)}")
+    return "\n".join(rows)

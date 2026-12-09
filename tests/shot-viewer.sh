@@ -8,9 +8,11 @@
 # D in the viewer shows the three modes of the git changes (viewer-diff-colors, viewer-diff-strip).
 # It also drags the mouse in the viewer, and takes the screenshots viewer-select and viewer-select-word.
 # gs, go, and zM in the viewer give viewer-symbols, viewer-outline, and viewer-folds.
+# The syntax styles give viewer-style-* (the viewer, in both styles, a dark and a light theme), and the folder list, the tree, and the reader in the Neovim style.
 # Usage: tests/shot-viewer.sh           All the screenshots.
 #        SHOTS=folder tests/shot-viewer.sh   Only the folder list.
 #        SHOTS=symbols tests/shot-viewer.sh  Only the symbols, the outline, and the folds.
+#        SHOTS=style tests/shot-viewer.sh    Only the two syntax styles, in a dark and a light theme.
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
 source "$(dirname "$0")/lib-pair.sh"
@@ -118,7 +120,34 @@ WAIT=2 key shift+m
 shot viewer-folds
 WAIT=2 key q
 fi
-if [ "${SHOTS:-all}" != symbols ]; then
+if [ "${SHOTS:-all}" = all ] || [ "${SHOTS:-all}" = style ]; then
+for theme in tokyo-night tokyo-night-day; do
+  WAIT=4 type_text "clear; cd ~/sample && hopen --theme $theme >/dev/null && hopen --syntax-style herdspace >/dev/null && hopen --view app.py:248"
+  shot viewer-style-herdspace-$theme
+  WAIT=2 key q
+  WAIT=4 type_text "clear; hopen --syntax-style neovim >/dev/null && hopen --view app.py:248"
+  shot viewer-style-neovim-$theme
+  WAIT=1 key slash
+  TYPE_DELAY=60 WAIT=3 type_text 'glide'
+  shot viewer-style-neovim-search-$theme
+  WAIT=2 key Escape
+  WAIT=2 key z
+  WAIT=2 key shift+m
+  shot viewer-style-neovim-folds-$theme
+  WAIT=2 key q
+done
+WAIT=4 type_text "clear; hopen --theme tokyo-night >/dev/null && hopen --view ."
+shot folder-style-neovim
+WAIT=2 key q
+WAIT=4 type_text "clear; hopen --read docs/files.md"
+shot reader-style-neovim
+WAIT=2 key q
+WAIT=4 type_text "clear; hopen --tree-here ."
+shot tree-style-neovim
+WAIT=2 key q
+WAIT=4 type_text "clear; hopen --syntax-style herdspace >/dev/null; hopen --theme herdr >/dev/null"
+fi
+if [ "${SHOTS:-all}" != symbols ] && [ "${SHOTS:-all}" != style ]; then
 WAIT=4 type_text 'clear; cd ~/sample && hopen --view .'
 shot folder-list
 WAIT=1 key j

@@ -51,13 +51,13 @@ def terminal_size(fd):
     return rows or 24, cols or 80, cell
 
 
-def mark(line, spans, current=None, on=MATCH, off=NO_MATCH):
+def mark(line, spans, current=None, on=MATCH, off=NO_MATCH, now=NOW, no_now=NO_NOW):
     """LINE with the plain-text SPANS (start, end) in reverse video, or in the
     codes ON and OFF. The span CURRENT, one of SPANS, is also bold and
-    underlined."""
+    underlined, or in the codes NOW and NO_NOW."""
     if not spans:
         return line
-    starts = {s: (NOW if (s, e) == current else on) for s, e in spans}
+    starts = {s: (now if (s, e) == current else on) for s, e in spans}
     ends = {e for _, e in spans}
     out, i, j, inside = [], 0, 0, ""
     while j < len(line):
@@ -69,7 +69,7 @@ def mark(line, spans, current=None, on=MATCH, off=NO_MATCH):
             j = code.end()
             continue
         if i in ends and inside:
-            out.append(NO_NOW if inside == NOW else off)
+            out.append(no_now if inside == now else off)
             inside = ""
         if i in starts:
             out.append(starts[i])
@@ -78,7 +78,7 @@ def mark(line, spans, current=None, on=MATCH, off=NO_MATCH):
         i += 1
         j += 1
     if inside:
-        out.append(NO_NOW if inside == NOW else off)
+        out.append(no_now if inside == now else off)
     return "".join(out)
 
 
@@ -199,7 +199,28 @@ class Pager:
 
     # Output ----------------------------------------------------------------
 
+    @property
+    def canvas(self):
+        """(background code, text color code) that this screen paints over
+        every cell (the Neovim style, or the setting of the background), or
+        ("", "") for the colors of the terminal."""
+        if not self.look:
+            return "", ""
+        from . import mode
+        return mode.canvas(self.look)
+
     def write(self, text):
+        """Write TEXT to the terminal. With a painted background, each reset,
+        each erase, and each end of a background color goes back to the
+        background of the screen, so that no cell keeps the color of the
+        terminal."""
+        code, fore = self.canvas
+        if code:
+            text = cells.paint(text, code, fore)
+        self.send(text)
+
+    def send(self, text):
+        """Write TEXT to the terminal as it is."""
         data = text.encode("utf-8", "replace")
         while data:
             try:
@@ -217,8 +238,8 @@ class Pager:
         the right end, cut to fit."""
         right = cells.cut(right, max(0, self.cols - cells.width_of(left) - len(middle) - 2))
         gap = max(0, self.cols - cells.width_of(left + middle + right) - 1)
-        return (f"\033[{self.rows};1H\033[2K" + cells.bg(ui.UI_ROW) + cells.BOLD + ui.sgr(ui.UI_ACCENT) + left
-                + cells.RESET + cells.bg(ui.UI_ROW) + ui.sgr(ui.UI_DIM) + middle + " " * gap
+        return (f"\033[{self.rows};1H\033[2K" + cells.bg(ui.status_bg()) + cells.BOLD + ui.sgr(ui.UI_ACCENT) + left
+                + cells.RESET + cells.bg(ui.status_bg()) + ui.sgr(ui.UI_DIM) + middle + " " * gap
                 + ui.sgr(ui.UI_FG) + right + " " + cells.RESET)
 
     def click_header(self, col):
@@ -376,7 +397,7 @@ class Pager:
                 shown = text
                 change(text)
                 self.draw()
-            self.write(f"\033[{self.rows};1H\033[2K" + cells.bg(ui.UI_ROW) + ui.sgr(ui.UI_FG) + prompt + text
+            self.write(f"\033[{self.rows};1H\033[2K" + cells.bg(ui.status_bg()) + ui.sgr(ui.UI_FG) + prompt + text
                        + " " * max(0, self.cols - len(prompt) - cells.width_of(text)) + cells.RESET
                        + f"\033[{self.rows};{len(prompt) + cells.width_of(text) + 1}H\033[?25h")
             key = self.next_key(None)
@@ -441,7 +462,7 @@ class Pager:
         self.write(ENTER)
 
     def leave(self):
-        self.write(LEAVE)
+        self.send(cells.RESET + LEAVE)  # The colors of the terminal come back.
         termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self.saved)
 
     def close(self):

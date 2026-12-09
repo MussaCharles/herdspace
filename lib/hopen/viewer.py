@@ -46,6 +46,7 @@ REPLACEMENT = "�"
 CHANGES = {"head": "since the last commit", "unstaged": "not staged yet"}
 BAT_THEMES = {"dark": "Dracula", "light": "OneHalfLight", "auto": "ansi"}
 FG_RESET = "\033[39m"
+BADGE_RESET = "\033[22;39;49m"  # After a marker of a comment, which has a background.
 SGR = re.compile(r"\033\[([0-9;]*)m")
 HELP = (("j k", "line down, up"), ("space b", "page down, up"), ("d u", "half page down, up"),
         ("g G", "top, end"), ("h l 0", "left, right, start of the line"), ("] [", "next, previous change"),
@@ -56,7 +57,7 @@ HELP = (("j k", "line down, up"), ("space b", "page down, up"), ("d u", "half pa
         ("zM zR", "close, open all folds"), ("yp yl yy", "copy the path, path:line, the line"),
         ("v", "select lines"), ("drag", "copy (Shift: terminal)"), ("click", "a line, or a folder of the path"),
         ("Backspace", "back"), ("p", "keep in its own pane"), ("e", "edit at the line"), ("r", "load again"),
-        ("q", "quit"), ("F1 g?", "this help"))
+        ("palette", "syntax style (herdspace, neovim) and background"), ("q", "quit"), ("F1 g?", "this help"))
 MARKDOWN = (".md", ".markdown", ".mdx")
 MARKDOWN_HELP = (("m", "the rendered Markdown"),)
 USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"
@@ -175,10 +176,9 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         self.key = os.path.abspath(path)
         self.name = cells.CONTROL.sub("", os.path.basename(path))
         self.look = look
-        self.codes = {style: ui.sgr(color) for style, color in mode.tree_colors(look).items()}
+        self.restyle(look)
         self.crumbs = crumbs.for_path(path, home)  # The header with the path, or None when it is off.
         self.icon = self.file_icon(look)
-        self.select_codes = self.selection_codes(look)
         self.staged = self.untracked = self.reloaded = False
         self.changes = self.settings.get("changes") if self.settings.get("changes") in CHANGES else "head"
         self.start_line, self.start_query = line, query
@@ -260,7 +260,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             found = self.bat[k] if k < len(self.bat) else []
         elif self.lexer:
             state = self.state_at(k) if self.lexer.has_state else None
-            found = self.lexer.line(self.lines[k][:CAP], state)[0]
+            found = self.lexer.line(self.lines[k][:CAP], state, self.rich)[0]
         else:
             found = []
         if len(self.spans_cache) >= CACHE:
@@ -279,6 +279,22 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         self.top = max(0, min(self.top, self.bottom()))
         self.target = None
         self.rows_cache = {}
+
+    def restyle(self, look):
+        """The codes of the colors of LOOK, in the style of the viewer: the
+        syntax colors, the selection, and, in the Neovim style, the groups of
+        its color scheme (self.scheme) and the finer kinds of the tokenizer."""
+        palette = mode.palette(look)
+        self.scheme = scheme = palette.get("ui")
+        self.rich = mode.STYLE == "neovim"
+        codes = mode.style_codes(look)
+        self.select_codes = self.selection_codes(look)
+        self.search_codes = (pager.MATCH, pager.NO_MATCH, pager.NOW, pager.NO_NOW)
+        if scheme:
+            self.search_codes = (cells.bg(scheme["search"]) + ui.sgr(scheme["search_fg"]), FG_RESET + "\033[49m",
+                                 cells.bg(scheme["incsearch"]) + ui.sgr(scheme["incsearch_fg"]) + cells.BOLD,
+                                 FG_RESET + "\033[22;49m")
+        self.codes = codes
 
     def window(self, text):
         """(first, end) characters of TEXT in the cells left to left +
@@ -303,15 +319,42 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         if cached is not None:
             return cached
         codes = self.codes
+        scheme = self.scheme
         kind = self.marks.get(k + 1)
         gutter = codes[MARK_STYLES[kind]] + GLYPHS[kind] + cells.RESET if kind else " "
-        number_code = (codes["head"] + cells.BOLD) if k + 1 == self.line else codes["number"]
+        current = k + 1 == self.line
+        number_code = ((codes.get("curnr") or codes["head"]) + cells.BOLD) if current else codes["number"]
         if self.select and min(self.select, self.line) <= k + 1 <= max(self.select, self.line):
             number_code = codes["head"] + cells.BOLD + "\033[7m"  # The lines that v selected.
-        out = [gutter, number_code, f"{k + 1:>{self.number_width}}", cells.RESET, " "]
         text = self.lines[k]
         first, end = self.window(text)
         back = self.line_back(kind)
+        folded = False
+        number_back = ""
+        if scheme:
+            # CursorLine under the chosen line, Folded under a closed fold.
+            # The changes of git keep their own background.
+            if k in self.closed:
+                folded = True
+                back = back or cells.bg(scheme["folded"])
+            elif current:
+                number_back = cells.bg(scheme["cursorline"])
+                back = back or number_back
+        out = [gutter, number_back, number_code, f"{k + 1:>{self.number_width}}", cells.RESET]
+        out += [number_back, " ", cells.RESET] if number_back else [" "]
+        if folded and end >= len(text):
+            label = self.fold_label(k, text, first, end)
+            line = ui.sgr(scheme["folded_fg"]) + text[first:end] + label
+            used = (end - first if text.isascii() else cells.width_of(text[first:end])) + cells.width_of(label)
+            line = back + line + " " * max(0, self.text_width - used)
+            if self.sel or self.select:
+                line = self.mark_selection(line, k, text, first, end, back)
+            out.append(line + cells.RESET)
+            found = "".join(out)
+            if len(self.rows_cache) >= CACHE:
+                self.rows_cache.clear()
+            self.rows_cache[k] = found
+            return found
         body, pos = [], first
         for start, stop, style in self.spans(k):
             if stop <= first:
@@ -321,7 +364,10 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             start, stop = max(start, first), min(stop, end)
             if start > pos:
                 body.append(text[pos:start])
-            body.append((codes.get(style) or style) + text[start:stop] + FG_RESET)
+            code = codes.get(style)
+            if code is None:
+                code = style  # bat gives the code itself.
+            body.append(code + text[start:stop] + (BADGE_RESET if style in syntax.BADGES else FG_RESET))
             pos = stop
         if pos < end:
             body.append(text[pos:end])
@@ -335,16 +381,15 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             if self.hit and self.hit[0] == k:
                 size = len(self.finder.needle)
                 now = (max(self.hit[1], first) - first, min(self.hit[1] + size, end) - first)
-            line = pager.mark(line, spans, now)
+            on, off, now_on, now_off = self.search_codes
+            if scheme and back:
+                off, now_off = FG_RESET + back, FG_RESET + "\033[22m" + back
+            line = pager.mark(line, spans, now, on, off, now_on, now_off)
         if self.sel or self.select:
-            span = self.sel_span(k, len(text))
-            if span and min(span[1], end) > max(span[0], first):
-                on, off = self.select_codes
-                line = pager.mark(line, [(max(span[0], first) - first, min(span[1], end) - first)], None, on,
-                                  back if back and off == "\033[49m" else off)
+            line = self.mark_selection(line, k, text, first, end, back)
         out.append(line)
         if end < len(text):
-            out.append(cells.RESET + codes["number"] + "›")
+            out.append(cells.RESET + codes["number"] + "\u203a")
         elif k in self.closed:
             out.append(cells.RESET + self.fold_tail(k, text, first, end))
         out.append(cells.RESET)
@@ -354,12 +399,21 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         self.rows_cache[k] = found
         return found
 
+    def mark_selection(self, line, k, text, first, end, back):
+        """LINE with the selected part of line K (the mouse or v) shown."""
+        span = self.sel_span(k, len(text))
+        if span and min(span[1], end) > max(span[0], first):
+            on, off = self.select_codes
+            return pager.mark(line, [(max(span[0], first) - first, min(span[1], end) - first)], None, on,
+                              back if back and off == "\033[49m" else off)
+        return line
+
     def line_back(self, kind):
         """The background code of a line with the mark KIND, or "" when the
         changes show as the strip only."""
         if self.diff == "strip" or not self.bgs or kind not in ("add", "chg"):
             return ""
-        return self.bgs["add"]
+        return self.bgs["chg"] if kind == "chg" and "chg" in self.bgs else self.bgs["add"]
 
     def pad_back(self, line, back, text, first, end):
         """LINE (the text from FIRST to END) with the background BACK to the
@@ -543,6 +597,12 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             self.refold()
 
     def fold_tail(self, k, text, first, end):
+        """The text after the first line of a closed fold, in color: how many
+        lines it hides. Nothing when the line is cut."""
+        label = self.fold_label(k, text, first, end)
+        return self.codes["number"] + label if label else ""
+
+    def fold_label(self, k, text, first, end):
         """The text after the first line of a closed fold: how many lines it
         hides. Nothing when the line is cut."""
         last = self.scan.folds.get(k) if self.scan else None
@@ -554,7 +614,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         room = self.text_width - used
         if room < 5:
             return ""
-        return self.codes["number"] + cells.cut(label, room)
+        return cells.cut(label, room)
 
     def fold_command(self, key):
         """The key after z: za toggle, zc close, zo open, zM close all, zR open
@@ -833,7 +893,11 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             state.append(("staged", codes["t_add"]))
         if self.reloaded:
             state.append(("reloaded", codes["head"]))
-        return "\033[1;1H\033[2K" + self.crumbs.build(self.cols, self.icon, tuple(state))
+        line = self.crumbs.build(self.cols, self.icon, tuple(state))
+        if self.scheme:  # The header is a bar, as the StatusLine of Neovim.
+            back = cells.bg(ui.status_bg())
+            return "\033[1;1H" + back + "\033[2K" + back + line.replace(cells.RESET, cells.RESET + back) + cells.RESET
+        return "\033[1;1H\033[2K" + line
 
     def draw(self):
         out = ["\033[?2026h"]
@@ -1409,7 +1473,12 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         """The background codes of the changes in LOOK: add, add_strong, del,
         del_strong."""
         p = mode.palette(look)
-        found = diffview.colors(p, diffview.text_colors(p, mode.syntax_colors(look)))
+        scheme = p.get("ui")
+        if scheme:  # DiffAdd, DiffChange, DiffDelete, and DiffText.
+            found = {"add": scheme["add"], "chg": scheme["change"], "del": scheme["delete"],
+                     "add_strong": scheme["text"], "del_strong": scheme["text"]}
+        else:
+            found = diffview.colors(p, diffview.text_colors(p, mode.syntax_colors(look)))
         return {name: cells.bg(color) for name, color in found.items()}
 
     def git_stamp(self):
@@ -1431,10 +1500,10 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         before = mode.kind(self.look)
         super().apply_look(look)
         mode.apply_ui(look)
-        self.codes = {style: ui.sgr(color) for style, color in mode.tree_colors(look).items()}
+        self.restyle(look)
         self.icon = self.file_icon(look)
-        self.select_codes = self.selection_codes(look)
         self.bgs = self.diff_codes(look) if self.diff != "strip" and self.marks else None
+        self.spans_cache = {}
         if self.crumbs:
             self.crumbs.forget()
         self.rows_cache = {}
