@@ -288,8 +288,6 @@ herdspace changes only the tools that it added. If you installed a tool yourself
 
 The palette needs ncdu 2.5 or newer for its fast scan with more threads. Some systems have an older ncdu, for example ncdu 1.18 on Debian 12. In that case, the setup asks about it too, and `herdspace add ncdu` adds a new ncdu to `~/.local/bin`, for you only. The old ncdu stays, and `~/.local/bin` comes first in the PATH. With an older ncdu, the palette still opens it, with no thread option.
 
-The code viewer of herdspace (`hopen --view`) does not use Tree-sitter, so its colors are the same on each system.
-
 ## Rules that the setup follows
 
 - A script does only the parts that are not done. [Run a script again](#run-a-script-again) lists the options.
@@ -716,7 +714,7 @@ To start Herdr in a terminal on this machine, open Ghostty and run `herdr`. You 
 
 ## Effects to know about
 
-- The client setup changes some keys of Ghostty and macOS, so that Herdr and Neovim use the keys of a code editor. The [keyboard shortcuts guide](keyboard-shortcuts.md) lists each key, and it explains `--keep-terminal-keys`, which keeps your keys.
+- The client setup changes some keys of Ghostty and macOS, so that Herdr uses the keys of a code editor. The [keyboard shortcuts guide](keyboard-shortcuts.md) lists each key, and it explains `--keep-terminal-keys`, which keeps your keys.
 - Ghostty cannot limit a key to one program. The keys that Herdr uses do nothing in a Ghostty window that has no Herdr. Ghostty gets [replacement keys](keyboard-shortcuts.md#replacement-keys-for-ghostty).
 - The setup never replaces your Ghostty file. It writes marked blocks at its top. See [Your Ghostty file](keyboard-shortcuts.md#your-ghostty-file).
 - On a Mac, the Option key sends Alt in Ghostty, so it does not type special characters there.

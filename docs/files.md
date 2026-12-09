@@ -4,6 +4,17 @@
 
 Scope: quick open, find and search in the files, the editor that you choose, Markdown, and the code viewer.
 
+herdspace reads files in its own programs, and your editor edits them. The reading features are:
+
+- [The Markdown reader](#read-a-markdown-file): rendered text, images, diagrams, a table of contents, and search. `m` shows the source.
+- [The code viewer](#view-a-file-of-code): syntax colors, line numbers, search, copy keys, mouse selection, and the [key table](#the-keys-of-the-viewer) with the inline git blame (`gb`).
+- [Symbols, the outline, and folds](#symbols-the-outline-and-folds) of the viewer.
+- [Git changes as colors](#git-changes-as-colors), in the gutter and as backgrounds.
+- [The folder view](#view-a-folder) and [the project tree](#the-project-tree), with [file icons](#file-icons).
+- [The path at the top](#the-path-at-the-top) and [scroll past the end](#scroll-past-the-end).
+- [The syntax style](#the-neovim-style): the herdspace colors, or a look like Neovim with LazyVim. It is a choice of colors only, and herdspace installs no Neovim.
+- [The editor that you choose](#edit-a-file), for changes.
+
 ## Quick open, find, and search
 
 | Action | Mac | Linux |
@@ -118,13 +129,13 @@ When the output is a pipe or a file, `hopen --read FILE` prints the rendered tex
 
 `hopen --view FILE` shows a file of code in the terminal, with syntax colors, line numbers, and the git changes of the file. It is a viewer: it never changes the file, and it opens at once, also for a file of many thousand lines. To check what an agent changed, it is faster than an editor. `hopen --view FILE:120` or `--line 120` opens the file at line 120, and `--search TEXT` marks each match of TEXT.
 
-The search works as in Neovim: `/` searches forward and `?` searches back, and it ignores case unless the text has a capital letter (smart case). While you type, the viewer already goes to the first match and marks all matches; `Esc` goes back to where you were, and `Enter` keeps the place (`Backspace` goes back to it). The current match is bold and underlined, the other matches are in reverse colors, and the status line shows `[3/17] /text`: the number of the current match, and the number of all matches. A search that reaches an end of the file goes on at the other end, and says so. A match far to the right moves the text sideways. The viewer searches one joined copy of the text, so in a file of 100,000 lines the first search takes about 10 ms, each letter that you type after that takes 1 to 4 ms, and `n` takes no measurable time. Because `?` is the search back, the viewer shows its keys with `F1` or `g?` (the help key of nvim-tree and oil in Neovim). The project tree shows its keys with `?`, `F1`, and `g?`.
+Search: `/` searches forward and `?` searches back, and it ignores case unless the text has a capital letter (smart case). While you type, the viewer already goes to the first match and marks all matches; `Esc` goes back to where you were, and `Enter` keeps the place (`Backspace` goes back to it). The current match is bold and underlined, the other matches are in reverse colors, and the status line shows `[3/17] /text`: the number of the current match, and the number of all matches. A search that reaches an end of the file goes on at the other end, and says so. A match far to the right moves the text sideways. The viewer searches one joined copy of the text, so in a file of 100,000 lines the first search takes about 10 ms, each letter that you type after that takes 1 to 4 ms, and `n` takes no measurable time. Because `?` is the search back, the viewer shows its keys with `F1` or `g?`. The project tree shows its keys with `?`, `F1`, and `g?`.
 
 The marks on the left show the changes of the file: a green bar for added lines, a cyan bar for changed lines, and a red line where lines were removed. `]` and `[` go to the next and the previous change. By default the marks show the changes since the last commit. `c` shows only the changes that are not staged yet, and `c` again goes back. A file that git does not know yet shows all its lines as added. The viewer looks at the file four times a second, with one `stat` call each time, which costs about a thousandth of a millisecond. When the file changes, for example while an agent writes it, the viewer waits until the file has stayed the same for a tenth of a second (at most one second after the first change, so that a long write still shows), and then shows the new text and the new marks. It keeps the place where you were and the chosen line, as far as the file still has them, and the status line says which lines changed, for example `Changed on disk: lines 40-52`. A program that writes a new file and renames it over the old one is seen too. If the file is deleted, the viewer keeps its last text and says so. It also reads the marks again after `git add` or a commit.
 
 The colors follow [`herdspace mode`](look.md#choose-the-light-or-dark-mode). The viewer knows Python, JavaScript and TypeScript, Go, Rust, Swift, C and C++, Objective-C, Java, Kotlin, C#, PHP, Ruby, Lua, shell scripts, JSON, YAML, TOML, INI files, HTML and XML, CSS, SQL, Dockerfiles, Makefiles, Markdown, and diffs. It finds the language from the name of the file, or from the first line of a script, for example `#!/usr/bin/env python3`. For another language, the viewer uses the colors of `bat` when `bat` is installed. The colors come from a small tokenizer, not from a full grammar, so some rare cases have the wrong color, for example the inside of an f-string.
 
-Quick open and the search of the palette open a file of code in the viewer: in the focused shell at its prompt, or else in a split on the right. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` open it on a side or in a new tab, and `Ctrl+E` opens your [editor](#edit-a-file). The palette action "Files: View a file of code, with its git changes" lists the files of the folder, and asks where the viewer opens: in the popup, in a new pane on a side, or in a new tab. To keep Neovim for all files of code, set `export HOPEN_CODE=editor` in your shell.
+Quick open and the search of the palette open a file of code in the viewer: in the focused shell at its prompt, or else in a split on the right. `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, and `Ctrl+T` open it on a side or in a new tab, and `Ctrl+E` opens your [editor](#edit-a-file). The palette action "Files: View a file of code, with its git changes" lists the files of the folder, and asks where the viewer opens: in the popup, in a new pane on a side, or in a new tab. To keep your editor for all files of code, set `export HOPEN_CODE=editor` in your shell.
 
 The copy keys put text on the clipboard with the terminal escape OSC 52, so that they work over SSH too (the terminal must allow it: Ghostty and iTerm2 do, and Herdr passes it on). On the computer that you sit at, not over SSH, the viewer also runs `pbcopy` (Mac), `wl-copy` (Wayland), `xclip`, or `xsel`, for a terminal that blocks OSC 52, and for text longer than 100,000 bytes, which the escape does not carry. Over SSH, only the escape runs, because a clipboard command would fill the clipboard of the server. The message on the status line says what was copied, and by which way. The text of the lines is as the viewer shows it: tabs are spaces, and a control character is a replacement character.
 
@@ -143,6 +154,8 @@ The same scan gives the folds: the body of a symbol, and each block of a deeper 
 The outline pane needs a window of 70 columns or more. It takes a quarter of the width (22 to 40 cells). The choice (shown or hidden) is kept in `~/.cache/herdspace/viewer/settings.json`. The icons of the kinds are Nerd Font glyphs when the [file icons](#file-icons) are on, and a letter for each kind when they are off.
 
 The viewer keeps the place where you stopped in each file, and the choice of `c`, in `~/.cache/herdspace/viewer/settings.json`.
+
+#### The keys of the viewer
 
 | Action | Keys |
 |--------|------|
@@ -258,7 +271,7 @@ git runs in the background, so the first frame never waits for it: the backgroun
 
 ### The Neovim style
 
-`hopen --syntax-style neovim` gives the viewer, the folder list, the project tree, and the Markdown reader the look of Neovim with LazyVim, for people who are used to it. The palette action "Layout: Choose the syntax colors of the viewer: the herdspace style or the Neovim style" shows a sample of each style. `HOPEN_SYNTAX_STYLE` in the environment wins over the saved choice, which lives in `~/.config/hopen/syntax-style`. The default is `herdspace`, the colors of the theme on the background of the terminal, as before.
+`hopen --syntax-style neovim` gives the viewer, the folder list, the project tree, and the Markdown reader the look of Neovim with LazyVim, for people who are used to it. It is a set of colors that herdspace draws itself. It needs no Neovim, and herdspace installs none. The palette action "Layout: Choose the syntax colors of the viewer: the herdspace style or the Neovim style" shows a sample of each style. `HOPEN_SYNTAX_STYLE` in the environment wins over the saved choice, which lives in `~/.config/hopen/syntax-style`. The default is `herdspace`, the colors of the theme on the background of the terminal, as before.
 
 The Neovim style changes four things:
 
