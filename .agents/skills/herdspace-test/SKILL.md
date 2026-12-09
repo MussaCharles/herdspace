@@ -65,8 +65,10 @@ Run a test that takes more than two minutes in the background, with its output i
 A unit test can take another code path on Linux than on macOS. For example, `ports.py` reads `/proc` on Linux and runs `lsof` on macOS. On a Mac, run the unit tests in a Linux container too, before you push:
 
 ```bash
-docker run --rm -v "$PWD:/src:ro" -w /src python:3.12-slim python3 -B -m unittest discover -s tests/python
+docker run --rm -v "$PWD:/src:ro" -w /src ubuntu:24.04 bash -c "apt-get update -qq >/dev/null && apt-get install -y -qq python3 git >/dev/null 2>&1 && python3 -B -m unittest discover -s tests/python"
 ```
+
+Use `ubuntu:24.04` with `git`, not `python:3.12-slim`. The slim image has no `git` and no `/usr/bin/python3`, so 5 tests fail there, also on `main`. In a git worktree, copy the files first (`git archive HEAD | tar -x -C DIR`), because the `.git` file of a worktree points outside the container.
 
 A test can also check a process by its command line, as the client test does for the palette. Such a check breaks when a command starts another program in its place, for example `bin/hopen`, which runs Python. Match a part of the command line that each form has.
 

@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-09
+
 ### Added
 
 - The Markdown reader has the features of the code viewer, from one shared module: the copy keys (`yy`, `yp`, `yl`, and `ys` for the Markdown source), `v` to select lines, the mouse selection that copies when the drag ends, the strip of the git changes, and the scroll past the end of the file. A copy from the rendered view has no escape codes, image lines, or box drawing. `m` switches between the rendered reader and the source in the code viewer at the same place, and the palette action "Files: View the source of a Markdown file" opens the source.
@@ -14,7 +16,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 - The path of the file at the top of the code viewer, the folder view, and the Markdown reader, as the breadcrumbs of VS Code: `src › app › models › user.py`, with the folders dim, the file name bright, and its file icon. The path starts at the root of the git repository, or at the folder of the pane when there is no repository. When it does not fit, the folders in the middle shrink to `…` first. The viewer also shows the state of the file at the right end (`changed`, `new`, `staged`, and `reloaded` after a change on disk), with the colors of the project tree. A click on a folder of the path shows that folder in the folder view. The row costs about 0.1 ms in the first frame and starts no git command. `hopen --breadcrumbs off` (or the palette action "Layout: Show or hide the path at the top of the viewer, the folder view, and the reader") gives the line back. See docs/files.md.
 
-- The code viewer and the folder view scroll 3 lines past the end of the file, so that the last line does not sit on the status line. The rows under it are empty. `hopen --scroll-past N` (0 to 20, `0` turns it off), `HOPEN_SCROLL_PAST`, and the palette action "Layout: Choose how many lines the viewer scrolls past the end of the file" change the number. A file that is shorter than the screen does not scroll.
+- The code viewer, the folder view, and the Markdown reader scroll 3 lines past the end of the file, so that the last line does not sit on the status line. The rows under it are empty. `hopen --scroll-past N` (0 to 20, `0` turns it off), `HOPEN_SCROLL_PAST`, and the palette action "Layout: Choose how many lines the viewer scrolls past the end of the file" change the number. A file that is shorter than the screen does not scroll.
 
 ## [0.32.0] - 2026-12-09
 
@@ -665,7 +667,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.32.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.33.0...HEAD
+[0.33.0]: https://github.com/MussaCharles/herdspace/compare/0.32.0...0.33.0
 [0.32.0]: https://github.com/MussaCharles/herdspace/compare/0.31.0...0.32.0
 [0.31.0]: https://github.com/MussaCharles/herdspace/compare/0.30.1...0.31.0
 [0.30.1]: https://github.com/MussaCharles/herdspace/compare/0.30.0...0.30.1
