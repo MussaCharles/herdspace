@@ -29,6 +29,7 @@ If `hopen --version` fails, herdspace is not installed. `hopen` needs Python 3.1
 | Use another theme for the viewer, the folder list, the tree, and the reader than the theme of Herdr | `hopen --theme NAME` (`hopen --theme herdr` follows Herdr again) |
 | Show or hide the file icons of the tree, the folder list, and quick open, and the icons before the names of the workspaces (a list, a workspace file, one folder) | `hopen --icons on`, `off`, or `auto` |
 | Show or hide the path at the top of the viewer, the folder view, and the reader (`src › app › user.py`, with the git state of the file) | `hopen --breadcrumbs on` or `off` |
+| Select text in the viewer, and copy it | Drag with the left button (a double click: a word, a triple click: a line). Shift+drag is the selection of the terminal. |
 | Change how many lines the viewer and the folder view scroll past the end of the file (default 3) | `hopen --scroll-past 5`, `hopen --scroll-past 0` for none |
 | Give one project of a list its own icon in the Herdr sidebar | `icon = "🌐"` in the `[[project]]` of `herdspace.toml`, or `"hopen.icon": { "website": "🌐" }` in the settings of a `.code-workspace` file. `none` shows the name only. |
 | See which programs listen on a TCP port, and their projects | `hopen --ports` |
