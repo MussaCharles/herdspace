@@ -4,6 +4,11 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- `F1` shows the keys of the folder view, the Markdown reader, the project tree, and the Open picker in a box, as it does in the code viewer (`?` still works in each of them, and the footers say `F1: keys`). The box in the viewer lists `yP`, `yL`, `Esc`, and `Alt+Right`, and a long key name no longer overlaps its text. The palette action "Help: Show the keys" lists quick open and the project tree.
+- The keyboard shortcuts page lists every key by program (Herdr, viewer, folder view, reader, tree, Open picker, quick open), the keys that mean two things, and the Linux replacement keys `Ctrl+Alt+Shift+O` and `Ctrl+Alt+Shift+J`. The cheat sheet, "From VS Code", and "From tmux" follow the current features.
+
 ## [0.34.0] - 2026-12-09
 
 ### Added

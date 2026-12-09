@@ -14,6 +14,8 @@ Scope: the commands and keys for daily use of Herdr, with the tools around it. T
 | lazygit and worktrees | [Git and worktrees](git.md) |
 | Start, leave, stop, and delete sessions | [Sessions](sessions.md) |
 | Agents in panes | [Agents](agents.md) |
+| Every key of herdspace, by program (Herdr, viewer, folder view, reader, tree, Open picker, quick open) | [Keyboard shortcuts](keyboard-shortcuts.md#where-a-key-works) |
+| Find the key of a VS Code or tmux habit | [From VS Code](vscode.md), [From tmux](tmux.md) |
 
 ## Daily commands
 
@@ -111,13 +113,38 @@ These keys work only inside Herdr. In a plain Ghostty window, the `Cmd` keys and
 | Open lazygit over the pane | `Cmd+Shift+G` | `Ctrl+Shift+G` |
 | Show or hide the terminal below the editor (`hopen --terminal`) | `Cmd+J` | `Ctrl+Shift+J`, or `Alt+Space`, then `T` |
 | Show, focus, or hide the project tree on the left, with the git status of each file (`hopen --tree`) | `Cmd+B` | `Ctrl+Shift+B`, or `Alt+Space`, then `E` |
-| Open the command palette (`hopen --palette`): every action, in groups | `Cmd+Shift+P` | `Ctrl+Shift+P` |
+| Open the command palette (`hopen --palette`): every action, in groups | `Cmd+Shift+P` | `Ctrl+Shift+P`, or `Alt+Space`, then `A` |
 | Open a file, a folder, or a workspace, with the recent ones first (`hopen --open`) | `Cmd+O` | `Alt+Space`, then `Shift+O` |
 | Quick open a file of the project, in the code viewer (`hopen --quick-open`). `Ctrl+E` opens your editor. | `Cmd+P` | `Alt+Space`, then `F` |
-| View a file of code with its git changes (`hopen --view FILE`): the palette action "Files: View a file of code" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
-| View the files of a folder with their git changes (`hopen --view FOLDER`): the palette action "Files: View the files of this folder" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
-| Quick open a folder: view it in the viewer, or open a shell there (`hopen --quick-folder`) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
-| Search the files that `.gitignore` names, in the folders that you choose: the palette action "Files: Choose folders" | `Cmd+Shift+P` | `Ctrl+Shift+P` |
+| Quick open a folder: view it in the viewer, or open a shell there (`hopen --quick-folder`) | `Cmd+Shift+O` | `Ctrl+Shift+O`, or `Alt+Space`, then `Shift+F` |
+| Show every active key of Herdr | `Alt+Space`, then `?` | The same |
+
+These actions have no direct key. Open the palette, and type the name:
+
+| Task | Palette action, or command |
+|------|----------------------------|
+| View a file of code, with its git changes | "Files: View a file of code, with its git changes", or `hopen --view FILE` |
+| View the files of a folder, with their git changes | "Files: View the files of this folder, with their git changes", or `hopen --view FOLDER` |
+| Read a Markdown file, rendered | "Files: Read a Markdown file, rendered", or `hopen --read FILE.md` |
+| Search the files that `.gitignore` names, in the folders that you choose | "Files: Choose folders, and search them with the ignored files" |
+| Go to a symbol, show the outline, close or open all folds, show the blame | The "Files" actions of the viewer (the pane before the palette must show the viewer) |
+| Edit a file in your editor | "Files: Edit a file in your editor", or `hopen --edit` |
+
+## Inside the viewer, the reader, and the tree
+
+Each program of `hopen` has its own keys, and `F1` shows them in a box. These keys are the most useful. The [keyboard shortcuts page](keyboard-shortcuts.md#where-a-key-works) lists every key, and the keys that mean two things.
+
+| Task | Keys |
+|------|------|
+| Show the keys of the program | `F1` (in the viewer also `g?`, in the others also `?`) |
+| Move, page, top, end | `j` `k`, `Space` `b`, `g` `G` (the tree: `Space` `PageUp`) |
+| Search, next, previous | `/`, `n`, `N` (the viewer searches backward with `?`) |
+| Go to a line, a symbol, or a heading | `:` (viewer), `gs` (viewer and reader) |
+| Next, previous change of git | `]`, `[` (the viewer) |
+| Copy the path, `path:line`, the line | `yp`, `yl`, `yy` |
+| Edit the file | `e` |
+| Go back | `Backspace` or `Alt+Left` |
+| Quit | `q` |
 
 ## Configuration
 

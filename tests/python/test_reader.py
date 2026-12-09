@@ -1,6 +1,7 @@
 """hopen --read: the Markdown renderer, the images, and the keys of the reader."""
 import base64
 import os
+import re
 import shutil
 import struct
 import tempfile
@@ -231,6 +232,15 @@ class ReaderTest(unittest.TestCase):
         self.addCleanup(size.stop)
         r.layout()
         return r
+
+    def test_the_help_box(self):
+        for key in ("f1", "?"):
+            r = self.reader("# A\n\ntext\n")
+            r.handle(key)
+            self.assertTrue(r.helping)
+            self.assertIn("this help", re.sub(r"\033\[[0-9;?]*[A-Za-z]", "", r.help_over()))
+            r.handle("j")
+            self.assertFalse(r.helping)
 
     def again(self, r):
         """A new reader of the same file, with the same home."""

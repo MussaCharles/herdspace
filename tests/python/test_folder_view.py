@@ -86,6 +86,15 @@ class ListTest(Base):
         out = helpers.launch("--view", self.work, home=self.home)
         self.assertEqual((out.returncode, out.stdout), (0, "sub/\na.txt\n"), out.stderr)
 
+    def test_the_help_box(self):
+        for key in ("f1", "?"):
+            v = screen(folder.FolderView(self.work, self.home))
+            v.handle(key)
+            self.assertTrue(v.helping)
+            self.assertIn("this help", PLAIN.sub("", v.help_over()))
+            v.handle("j")
+            self.assertFalse(v.helping)
+
     def test_an_empty_folder(self):
         v = screen(folder.FolderView(self.work, self.home))
         v.draw()

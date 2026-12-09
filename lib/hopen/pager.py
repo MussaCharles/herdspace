@@ -182,6 +182,8 @@ class Pager:
     head = 0  # The rows of the header at the top (crumbs.py): 0 or 1. The text starts below them.
     crumbs = None  # The header of the path, or None.
     past = 0  # Empty rows that can show under the last line (scrollpast.py).
+    helping = False  # True while the box of the keys shows. Any key closes it.
+    HELP = ()  # The keys of the help box: a tuple of (keys, what they do).
 
     def __init__(self, state_dir, fd_in=0, fd_out=1, pipe=None):
         self.state_dir = state_dir
@@ -232,6 +234,18 @@ class Pager:
                     select.select([], [self.fd_out], [], 1)
                     continue
                 raise
+
+    def help_keys(self):
+        """The keys that the help box lists."""
+        return self.HELP
+
+    def help_over(self):
+        """The help box at the end of a frame, or "" when it is closed."""
+        if not self.helping:
+            return ""
+        from . import outline
+        return outline.help_box(self.help_keys(), self.cols, self.rows, self.head,
+                                cells.BOLD + ui.sgr(ui.UI_ACCENT), ui.sgr(ui.UI_FG))
 
     def status_bar(self, left, middle, right):
         """The status line: LEFT in the accent color, MIDDLE dim, and RIGHT at
