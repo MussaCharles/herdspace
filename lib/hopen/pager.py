@@ -51,12 +51,13 @@ def terminal_size(fd):
     return rows or 24, cols or 80, cell
 
 
-def mark(line, spans, current=None):
-    """LINE with the plain-text SPANS (start, end) in reverse video. The span
-    CURRENT, one of SPANS, is also bold and underlined."""
+def mark(line, spans, current=None, on=MATCH, off=NO_MATCH):
+    """LINE with the plain-text SPANS (start, end) in reverse video, or in the
+    codes ON and OFF. The span CURRENT, one of SPANS, is also bold and
+    underlined."""
     if not spans:
         return line
-    starts = {s: (NOW if (s, e) == current else MATCH) for s, e in spans}
+    starts = {s: (NOW if (s, e) == current else on) for s, e in spans}
     ends = {e for _, e in spans}
     out, i, j, inside = [], 0, 0, ""
     while j < len(line):
@@ -68,7 +69,7 @@ def mark(line, spans, current=None):
             j = code.end()
             continue
         if i in ends and inside:
-            out.append(NO_NOW if inside == NOW else NO_MATCH)
+            out.append(NO_NOW if inside == NOW else off)
             inside = ""
         if i in starts:
             out.append(starts[i])
@@ -77,7 +78,7 @@ def mark(line, spans, current=None):
         i += 1
         j += 1
     if inside:
-        out.append(NO_NOW if inside == NOW else NO_MATCH)
+        out.append(NO_NOW if inside == NOW else off)
     return "".join(out)
 
 
