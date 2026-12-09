@@ -20,12 +20,12 @@ import sys
 import time
 import urllib.parse
 
-from . import core, crumbs, editor, icons, images, markdown, mode, paint, pager, panes, scrollpast, ui
+from . import core, crumbs, editor, icons, images, markdown, mode, outline, paint, pager, panes, scrollpast, ui
 from .gitmarks import GLYPHS, MARK_STYLES, git_marks
 from .interact import EDGE, Interact
 from .pager import MATCH, NO_MATCH, find, keys_of, mark, terminal_size  # noqa: F401  (used as reader.X)
 
-HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   "
+HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   gs: go to a heading   "
         "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   "
         "+ -: image size   o: open a link   yp yl yy ys: copy path, path:line, text, source   v: select lines   drag: copy (Shift: terminal)   m: the source   Alt+Left Alt+Right or Backspace: back, forward   click a folder of the path at the top: show it   e: edit   q: quit")
 HINTS = "asdfghjklqwertyuiopzxcvbnm"  # The labels of the links on the screen, after o.
@@ -101,7 +101,7 @@ def slug(title):
     return re.sub(r"[^\w\- ]", "", title).replace(" ", "-")
 
 
-class Reader(Interact, pager.Pager):
+class Reader(Interact, outline.Navigate, pager.Pager):
     WAKE_KEYS = ((b"r", "resize"), (b"d", "diagram"), (b"i", "image"), (b"g", "git"))
 
     def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1, line="", query=""):
@@ -512,6 +512,7 @@ class Reader(Interact, pager.Pager):
         for label, (k, start, _) in self.hints.items():
             out.append(f"\033[{k - self.top + 1 + head};{self.left + 1 + start}H\033[7m" + markdown.BOLD + label + markdown.RESET)
         out.append(self.status())
+        out.append(self.picker_over())
         out.append("\033[?2026l")
         self.write("".join(out))
 
@@ -611,6 +612,24 @@ class Reader(Interact, pager.Pager):
 
     # Moves ---------------------------------------------------------------------
 
+    g_undo = None  # The top before g, so that gs can put it back.
+
+    def symbol_entries(self):
+        """The headings of the page as symbols (outline.py)."""
+        found, parents = [], []
+        for level, title, line in self.page.headings:
+            while parents and parents[-1][0] >= level:
+                parents.pop()
+            found.append((line - 1, title.strip(), "heading", len(parents), parents[-1][1] if parents else ""))
+            parents.append((level, title.strip()))
+        return found
+
+    def no_symbols(self):
+        return "The file has no headings."
+
+    def go_symbol(self, line):
+        self.go_line(line + 1)
+
     def next_heading(self, step):
         heads = [line for _, _, line in self.page.headings]
         if step > 0:
@@ -631,6 +650,9 @@ class Reader(Interact, pager.Pager):
             self.hints = {}
             if hint:
                 self.follow(hint[2])
+            return True
+        if self.picker:
+            self.picker_key(key)
             return True
         if key in ("back", "forward", "\x7f", "\x08"):
             self.go_history("forward" if key == "forward" else "back")  # Backspace goes back.
@@ -699,6 +721,13 @@ class Reader(Interact, pager.Pager):
             return True
         if key in ("q", "Q", "\x03"):
             return False
+        undo, self.g_undo = self.g_undo, None
+        if undo is not None and key == "s":
+            self.top = undo  # g went to the top already: gs goes to a heading.
+            self.open_symbols()
+            return True
+        if key == "g":
+            self.g_undo = self.top
         if self.move_key(key):
             pass
         elif key == "y":

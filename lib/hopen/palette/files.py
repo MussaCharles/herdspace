@@ -10,6 +10,29 @@ from .. import core, panes, prefix, quickopen, search, ui
 from . import open_place, then_wait
 
 
+# The keys that a palette action sends to the viewer of the pane before the palette.
+VIEWER_KEYS = {
+    "view-symbols": ("gs", "Go to a symbol in the viewer (or a heading in the reader)"),
+    "view-outline": ("go", "Show or hide the outline of the viewer"),
+    "view-fold-all": ("zM", "Close all folds in the viewer"),
+    "view-unfold-all": ("zR", "Open all folds in the viewer"),
+}
+
+
+def viewer_keys(ctx, action):
+    """Press the keys of ACTION in the viewer of the pane that was in front of
+    the palette. Only a pane that runs the viewer or the reader gets them: a
+    shell would type them."""
+    keys = VIEWER_KEYS[action][0]
+    if not ctx.pane or not panes.pane_runs(ctx.pane, "viewer"):
+        def say():
+            print("  The pane before the palette does not show a file in the viewer.")
+            print(f"  Open a file with hopen --view FILE, then choose this action again (it presses {keys}).")
+        return then_wait(say)
+    core.run(["herdr", "pane", "send-text", ctx.pane, keys], stdout=subprocess.DEVNULL)
+    return 0
+
+
 def items(ctx):
     # In Herdr, quick open replaces the find action.
     fzf = bool(shutil.which("fzf"))
@@ -29,6 +52,9 @@ def items(ctx):
             "hopen --view FILE.md")
     ctx.add("view", "Files", "View a file of code, with its git changes", "hopen --view FILE")
     ctx.add("view-folder", "Files", "View the files of this folder, with their git changes", "hopen --view .")
+    if ctx.pane:
+        for action, (keys, label) in VIEWER_KEYS.items():
+            ctx.add(action, "Files", label, f"{keys} in the viewer")
 
 
 def stop(status):
@@ -164,4 +190,5 @@ ACTIONS = {
     "md-source": md_source,
     "view": view,
     "view-folder": view_folder,
+    **{action: viewer_keys for action in VIEWER_KEYS},
 }

@@ -28,6 +28,10 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 from hopen import folder, mode, opener, previews, reader, themes, tree, viewer  # noqa: E402
+try:
+    from hopen import outline, symbols  # noqa: E402
+except ImportError:  # An older release has no symbols.
+    outline = symbols = None
 
 ROWS, COLS = 50, 120
 
@@ -49,6 +53,7 @@ def sample_file(folder, lines=10000):
 def fresh(path, home):
     null = os.open(os.devnull, os.O_WRONLY)
     v = viewer.Viewer(path, home, fd_in=0, fd_out=null)
+    v.scan_due = False  # The scan of the symbols is measured on its own (symbols_section), not by chance in a later number.
     v.head = 1 if getattr(v, "crumbs", None) else 0  # The path at the top takes one row.
     v.rows, v.cols, v.height = ROWS, COLS, ROWS - 1 - v.head
     v.text_width = COLS - v.number_width - 2
@@ -120,6 +125,7 @@ def viewer_reload(path, home):
     out, and draw. The text of one line changes in the middle."""
     v = fresh(path, home)
     v.draw()
+    v.scan_due = False  # The scan of the first load ended long ago, in a viewer that has run for a while.
     with open(path, encoding="utf-8") as f:
         text = f.read()
     changed = text.replace("import", "import  ", 1) if "import" in text else text + "x"
@@ -609,12 +615,137 @@ def theme_start(home):
     return took, (time.perf_counter() - start) * 10
 
 
+def big_file(folder, lines=100000):
+    """A Python file of LINES lines, for the scan of the symbols."""
+    return sample_file(folder, lines)
+
+
+def symbol_scan(path, home):
+    """The time to find the symbols and the folds of a file of 100,000 lines."""
+    v = fresh(path, home)
+    start = time.perf_counter()
+    result = symbols.scan(v.lines, v.lang)
+    return (time.perf_counter() - start) * 1000, len(result.symbols), len(result.folds)
+
+
+def symbol_list(path, home):
+    """The picker for the symbols of a file of 100,000 lines (about 8,000
+    symbols): the list, one letter of the filter, and one frame of the picker."""
+    v = fresh(path, home)
+    v.scan_result = (v.lines, symbols.scan(v.lines, v.lang))
+    v.apply_scan()
+    entries = v.symbol_entries()[:5000]
+    start = time.perf_counter()
+    picker = outline.Picker(entries, 0, True)
+    made = (time.perf_counter() - start) * 1000
+    start = time.perf_counter()
+    picker.key("f")
+    typed = (time.perf_counter() - start) * 1000
+    codes = v.style_codes()
+    start = time.perf_counter()
+    picker.draw(COLS, ROWS, 1, codes)
+    return made, typed, (time.perf_counter() - start) * 1000, len(entries)
+
+
+def fold_frames(path, home):
+    """(first frame, mean scroll frame, worst scroll frame, za, zM) of the
+    viewer with the folds of a file of 100,000 lines closed, in ms."""
+    v = fresh(path, home)
+    v.scan_result = (v.lines, symbols.scan(v.lines, v.lang))
+    v.apply_scan()
+    v.scan_due = False
+    start = time.perf_counter()
+    v.handle("z")
+    v.handle("M")
+    close_all = (time.perf_counter() - start) * 1000
+    v.top = 0
+    start = time.perf_counter()
+    v.draw()
+    first = (time.perf_counter() - start) * 1000
+    times = []
+    for _ in range(0, 3000, 3):
+        start = time.perf_counter()
+        v.scroll(3)
+        v.draw()
+        times.append((time.perf_counter() - start) * 1000)
+    v.handle("z")
+    v.handle("R")
+    v.choose(2000)
+    start = time.perf_counter()
+    v.handle("z")
+    v.handle("a")
+    toggle = (time.perf_counter() - start) * 1000
+    return first, statistics.mean(times), max(times), toggle, close_all
+
+
+def scroll_during_scan(path, big, home):
+    """The scroll frame of the viewer while the scan of a file of 100,000
+    lines runs in its thread, as the viewer runs it: (mean, worst) in ms."""
+    import threading
+    v = fresh(path, home)
+    v.draw()
+    lines = viewer.read_lines(big)[0]
+    thread = threading.Thread(target=lambda: symbols.scan(lines, "python", step=lambda: time.sleep(0.0003)), daemon=True)
+    thread.start()
+    times = []
+    for top in range(0, v.bottom(), 3):
+        start = time.perf_counter()
+        v.top = top
+        v.draw()
+        times.append((time.perf_counter() - start) * 1000)
+    done = not thread.is_alive()
+    thread.join()
+    return statistics.mean(times), max(times), done
+
+
+def outline_frames(path, home):
+    """(first frame, mean scroll frame) with the outline pane open."""
+    v = fresh(path, home)
+    v.scan_result = (v.lines, symbols.scan(v.lines, v.lang))
+    v.apply_scan()
+    v.outline_on = True
+    v.cols = 160
+    v.side = v.pane_width()
+    v.text_width = v.cols - v.number_width - 2 - (v.side + 1)
+    start = time.perf_counter()
+    v.draw()
+    first = (time.perf_counter() - start) * 1000
+    times = []
+    for top in range(0, 3000, 3):
+        v.top = top
+        start = time.perf_counter()
+        v.draw()
+        times.append((time.perf_counter() - start) * 1000)
+    return first, statistics.mean(times)
+
+
+def symbols_section(work, home, path):
+    """The numbers of the symbols, the folds, and the outline, on a file of
+    100,000 lines. They run last, so that the garbage of the big file does not
+    change the other numbers."""
+    import gc
+    big = big_file(work, 100000)
+    gc.collect()
+    took, count, blocks = min(symbol_scan(big, home) for _ in range(3))
+    print(f"RESULT symbol_scan_100k_ms={took:.1f} symbols={count} folds={blocks} (in a thread, after the first frame)")
+    made, typed, drawn, shown = min(symbol_list(big, home) for _ in range(3))
+    print(f"RESULT symbol_list_ms={made:.2f} filter_key_ms={typed:.2f} picker_frame_ms={drawn:.2f} ({shown} symbols)")
+    first, mean, worst, toggle, close_all = min(fold_frames(big, home) for _ in range(3))
+    print(f"RESULT fold_first_frame_ms={first:.2f} fold_scroll_frame_ms mean={mean:.3f} max={worst:.3f} "
+          f"fold_toggle_ms={toggle:.2f} fold_close_all_ms={close_all:.2f} (100,000 lines, all folds closed)")
+    mean, worst, done = min(scroll_during_scan(path, big, home) for _ in range(3))
+    print(f"RESULT scroll_frame_during_scan_ms mean={mean:.3f} max={worst:.3f} (a 10,000 line file scrolls while the scan of 100,000 lines runs)")
+    first, mean = min(outline_frames(big, home) for _ in range(3))
+    print(f"RESULT outline_first_frame_ms={first:.2f} outline_scroll_frame_ms mean={mean:.3f}")
+
+
 def best(fn, *args, runs=5):
     return min(fn(*args) for _ in range(runs))
 
 
 def main():
     work = tempfile.mkdtemp()
+    only_viewer = os.environ.get("BENCH_ONLY") == "viewer"
     try:
         home = os.path.join(work, "home")
         os.makedirs(home)
@@ -642,6 +773,10 @@ def main():
             git_ms, apply_ms, frame, mean, worst = min((changed_file(many, home) for _ in range(5)), key=lambda r: r[2])
             print(f"RESULT changed_git_ms={git_ms:.1f} (git diff, in the background) changed_apply_marks_ms={apply_ms:.2f} "
                   f"changed_frame_ms={frame:.3f} changed_scroll_frame_ms mean={mean:.3f} max={worst:.3f}")
+        if only_viewer:
+            if symbols is not None:
+                symbols_section(work, home, path)
+            return
         md = sample_markdown(work)
         print(f"RESULT markdown={len(open(md, encoding='utf-8').read().splitlines())} source lines")
         print(f"RESULT reader_first_frame_ms={best(reader_first_frame, md, home):.2f} (read, render, and draw a large Markdown file with images and tables)")
@@ -696,6 +831,8 @@ def main():
         print(f"RESULT tree_git_ms={best(tree_git, repo, runs=3):.1f} (in the background, after the first frame)")
         process_start(repo, home, [hopen, "--tree-here", repo])
         print(f"RESULT tree_process_start_ms={best(process_start, repo, home, [hopen, '--tree-here', repo]):.1f}")
+        if symbols is not None:
+            symbols_section(work, home, path)
     finally:
         shutil.rmtree(work, True)
 

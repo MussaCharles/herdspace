@@ -132,6 +132,16 @@ You can also select text with the mouse. Press the left button on a cell, drag t
 
 Herdr passes the mouse to the program in a pane when the program asks for it, and the viewer asks for it. See [what Herdr 0.9.5 passes on](#the-mouse-in-herdr). A drag redraws the selected rows from a cache and takes about 0.16 ms for each event in a file of 10,000 lines.
 
+#### Symbols, the outline, and folds
+
+The viewer finds the symbols of a file with no language server, from a few patterns for each language in the table `DEFS` of `lib/hopen/syntax.py`: `def` and `class` in Python, `func` and `type` in Go, `fn`, `struct`, `enum`, `trait`, and `impl` in Rust, `function`, `class`, and a constant with an arrow function in JavaScript and TypeScript, `class`, `struct`, `enum`, `protocol`, `func`, and `extension` in Swift, and also C and C++, Java, Kotlin, C#, PHP, Ruby, Lua, shell, SQL, and Makefiles. In Markdown, the headings are the symbols. In YAML and JSON, the keys of the top two levels are, and in TOML and INI the tables. The tokenizer knows the comments and the strings, so a `def` in a comment or in a string does not count. The indentation (Python, YAML, Ruby, Lua, and shell scripts), the braces (the C family, Go, Rust, Swift, JavaScript, and JSON), or the headings (Markdown and TOML) give the body of each symbol, so a method shows under its class in the list and in the outline.
+
+The scan runs once in a thread after the first frame, and again after the file changes on disk, so the first frame and the scroll never wait for it. In a file of 100,000 lines, it takes about 0.13 seconds. Before it ends, `gs` says that it is still looking.
+
+The same scan gives the folds: the body of a symbol, and each block of a deeper indentation or of braces. `zc` closes the innermost fold that holds your place, and the place moves to its first line. A closed fold shows as its first line, with the number of the hidden lines after it (`⋯ 12 lines`), and it counts as one line when you scroll. `zo` opens the closed fold that hides your place, `za` toggles, `zM` closes all folds, and `zR` opens all of them. A search match, `:`, `gs`, and `]` or `[` to a change open the closed folds that hide their line. A copy (`yy`, `v`, or the mouse) copies the text of the file, with the folded lines. The deleted lines of git in a closed fold are hidden with it, and the fold stays closed when the file loads again.
+
+The outline pane needs a window of 70 columns or more. It takes a quarter of the width (22 to 40 cells). The choice (shown or hidden) is kept in `~/.cache/herdspace/viewer/settings.json`. The icons of the kinds are Nerd Font glyphs when the [file icons](#file-icons) are on, and a letter for each kind when they are off.
+
 The viewer keeps the place where you stopped in each file, and the choice of `c`, in `~/.cache/herdspace/viewer/settings.json`.
 
 | Action | Keys |
@@ -143,6 +153,11 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 | Go to the next, or the previous change | `]`, `[` |
 | Show the changes since the last commit, or only the changes that are not staged | `c` |
 | Go to a line | `:` or `Ctrl+G`, then the number and `Enter`. `$` is the last line, and `+20` and `-20` go 20 lines down and up from the chosen line. |
+| Go to a symbol (a function, a class, a heading) | `gs`, then type to filter the list, `Up` and `Down` to move, and `Enter` to go. The palette action "Files: Go to a symbol in the viewer" does the same. In the Markdown reader, `gs` lists the headings. |
+| Go to the next, or the previous symbol of the top level | `]]`, `[[` (a single `]` or `[` is still the next change) |
+| Show or hide the outline, a pane of the symbols at the right | `go`. It marks the symbol of your place. `Tab` moves the focus to the outline and back, `j` and `k` choose, `Enter` goes, `Esc` gives the focus back, and a click goes to a symbol. The palette action "Files: Show or hide the outline of the viewer" does the same. |
+| Close, open, or toggle the fold under your place | `zc`, `zo`, `za` |
+| Close, or open, all folds | `zM`, `zR`. The palette actions "Files: Close all folds in the viewer" and "Files: Open all folds in the viewer" do the same. |
 | Search forward, or backward | `/` or `?`, then the text and `Enter`. The matches show while you type, and `Esc` puts everything back. An empty answer repeats the last search. |
 | Go to the next, or the previous match | `n`, `N` (`n` goes on in the direction of the last search). `Esc` clears the search. |
 | Go back, or forward again, after a jump | `Backspace` or `Alt+Left`, `Alt+Right`, or the back and forward buttons of a mouse |

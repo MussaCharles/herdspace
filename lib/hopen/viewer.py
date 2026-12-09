@@ -19,6 +19,7 @@ It is built to start at once, also for a large file:
 
 When the output is not a terminal, the viewer prints the file, as cat does.
 """
+import bisect
 import itertools
 import os
 import re
@@ -26,7 +27,7 @@ import signal
 import sys
 import time
 
-from . import cells, core, crumbs, diffview, finder, mode, pager, previews, scrollpast, syntax, ui
+from . import cells, core, crumbs, diffview, finder, mode, outline, pager, previews, scrollpast, syntax, ui
 from .gitmarks import GIT_TIME, GLYPHS, HUNK, MARK_STYLES, git_marks, git_staged, parse_diff  # noqa: F401  (viewer.X)
 from .interact import EDGE, MULTI, Interact  # noqa: F401  (MULTI: used as viewer.MULTI)
 
@@ -46,12 +47,18 @@ CHANGES = {"head": "since the last commit", "unstaged": "not staged yet"}
 BAT_THEMES = {"dark": "Dracula", "light": "OneHalfLight", "auto": "ansi"}
 FG_RESET = "\033[39m"
 SGR = re.compile(r"\033\[([0-9;]*)m")
-HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   D: diff colors   "
-        "c: other changes   / ?: search   n N: next match   : go to a line   Backspace: back   click: line or path folder   "
-        "yp yl yy: copy path, path:line, line   v: select lines   drag: copy (Shift: terminal)   p: own pane   "
-        "e: edit at the line   r: load again   F1 g?: this help   q: quit")
+HELP = (("j k", "line down, up"), ("space b", "page down, up"), ("d u", "half page down, up"),
+        ("g G", "top, end"), ("h l 0", "left, right, start of the line"), ("] [", "next, previous change"),
+        ("D", "diff colors"), ("c", "other changes: since the last commit, or not staged"),
+        ("/ ?", "search forward, back"), ("n N", "next, previous match"), (":", "go to a line"),
+        ("gs", "go to a symbol"), ("go", "outline pane (Tab: focus it, Esc: back)"),
+        ("]] [[", "next, previous symbol of the top level"), ("za zc zo", "toggle, close, open the fold"),
+        ("zM zR", "close, open all folds"), ("yp yl yy", "copy the path, path:line, the line"),
+        ("v", "select lines"), ("drag", "copy (Shift: terminal)"), ("click", "a line, or a folder of the path"),
+        ("Backspace", "back"), ("p", "keep in its own pane"), ("e", "edit at the line"), ("r", "load again"),
+        ("q", "quit"), ("F1 g?", "this help"))
 MARKDOWN = (".md", ".markdown", ".mdx")
-MARKDOWN_HELP = "   m: the rendered Markdown"
+MARKDOWN_HELP = (("m", "the rendered Markdown"),)
 USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"
 
 
@@ -155,8 +162,8 @@ def bat_spans(path, theme, lines):
 
 # The viewer -----------------------------------------------------------------
 
-class Viewer(Interact, pager.Pager):
-    WAKE_KEYS = ((b"r", "resize"), (b"g", "git"), (b"b", "bat"), (b"o", "open"))
+class Viewer(Interact, outline.Navigate, pager.Pager):
+    WAKE_KEYS = ((b"r", "resize"), (b"g", "git"), (b"b", "bat"), (b"o", "open"), (b"s", "symbols"))
 
     def __init__(self, path, home, fd_in=0, fd_out=1, line=0, query="", look="dark", preview=False, pipe=None):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "viewer"), fd_in, fd_out, pipe)
@@ -187,6 +194,12 @@ class Viewer(Interact, pager.Pager):
         self.git_result = None
         self.bat, self.bat_busy = None, False
         self.checked = 0.0
+        self.scan, self.scan_busy, self.scan_result, self.entries, self.scan_due = None, False, None, None, False
+        self.closed = set()  # The first lines of the closed folds.
+        self.hid, self.hid_starts, self.vis = [], [], None  # The hidden line ranges, and the lines that show.
+        self.outline_on = bool(self.settings.get("outline"))
+        self.outline_focus, self.outline_sel, self.outline_first, self.side = False, -1, 0, 0
+        self.zpending, self.bracket, self.helping = False, None, False
         self.load()
 
     # The file ----------------------------------------------------------------
@@ -210,6 +223,8 @@ class Viewer(Interact, pager.Pager):
             self.set_query(self.query)
         if self.git_result is not None or self.in_repo:
             self.apply_marks()
+        self.refold()
+        self.scan_due = bool(self.lang and not self.binary and self.lines)  # The scan starts at the first idle moment.
 
     def stamp(self):
         """The time, the size, and the inode of the file: one stat. None when
@@ -259,7 +274,8 @@ class Viewer(Interact, pager.Pager):
         self.rows, self.cols, _ = pager.terminal_size(self.fd_out)
         self.head = 1 if self.crumbs and self.rows >= crumbs.MIN_ROWS else 0
         self.height = max(1, self.rows - 1 - self.head)
-        self.text_width = max(1, self.cols - self.number_width - 2)
+        self.side = self.pane_width()
+        self.text_width = max(1, self.cols - self.number_width - 2 - (self.side + 1 if self.side else 0))
         self.top = max(0, min(self.top, self.bottom()))
         self.target = None
         self.rows_cache = {}
@@ -329,6 +345,8 @@ class Viewer(Interact, pager.Pager):
         out.append(line)
         if end < len(text):
             out.append(cells.RESET + codes["number"] + "›")
+        elif k in self.closed:
+            out.append(cells.RESET + self.fold_tail(k, text, first, end))
         out.append(cells.RESET)
         found = "".join(out)
         if len(self.rows_cache) >= CACHE:
@@ -387,10 +405,34 @@ class Viewer(Interact, pager.Pager):
         out.append(cells.RESET)
         return "".join(out)
 
+    def mapped(self):
+        """True when a row of the screen is not the line top + row: deleted
+        lines of git show, or a closed fold hides lines."""
+        return self.dels_on or self.vis is not None
+
+    def next_vis(self, k):
+        """The line that shows after the line K: a closed fold hides the lines
+        after its first line."""
+        j = k + 1
+        if self.hid:
+            i = bisect.bisect_right(self.hid_starts, j) - 1
+            if i >= 0 and j <= self.hid[i][1]:
+                return self.hid[i][1] + 1
+        return j
+
+    def snap(self, k):
+        """The line K, or the first line of the closed fold that hides it."""
+        if self.hid:
+            i = bisect.bisect_right(self.hid_starts, k) - 1
+            if i >= 0 and k <= self.hid[i][1]:
+                return self.hid[i][0] - 1
+        return k
+
     def screen_rows(self):
         """The rows of the screen, from the top: ("line", K) for a line of the
         file, and ("del", AT, I) for a deleted line of git. Deleted lines show
-        before the line AT, and the ones after the last line show at the end."""
+        before the line AT, and the ones after the last line show at the end.
+        The lines that a closed fold hides do not show."""
         total, y, k, dels = len(self.lines), 0, self.top, self.dels if self.dels_on else {}
         while y < self.height:
             for i in range(len(dels.get(k, ()))):
@@ -402,28 +444,369 @@ class Viewer(Interact, pager.Pager):
                 return
             yield ("line", k)
             y += 1
-            k += 1
+            k = self.next_vis(k)
 
     def shown(self):
-        """The number of lines of the file that the screen holds from the top."""
-        if not self.dels_on:
+        """The number of lines of the file that the screen holds from the top,
+        also the lines that a closed fold hides in between: the text of the
+        screen ends at top + shown()."""
+        if not self.mapped():
+            return self.height
+        last = self.top
+        for row in self.screen_rows():
+            if row[0] == "line":
+                last = row[1]
+        return last - self.top + 1
+
+    def line_rows(self):
+        """The number of lines of the file that have a row on the screen."""
+        if not self.mapped():
             return self.height
         return sum(1 for row in self.screen_rows() if row[0] == "line")
 
+    def page_size(self):
+        return self.line_rows()
+
     def bottom(self):
         """The largest top. The deleted lines take rows too, so the last line
-        sits PAST rows above the bottom, as the pager says, counting them."""
-        if not self.dels_on:
+        sits PAST rows above the bottom, as the pager says, counting them. A
+        closed fold hides lines, which take no row."""
+        if not self.mapped():
             return super().bottom()
-        total, dels = len(self.lines), self.dels
-        if total + sum(len(block) for block in dels.values()) <= self.height:
+        total, dels, vis = len(self.lines), self.dels if self.dels_on else {}, self.vis
+        count = total if vis is None else len(vis)
+        if vis is None:
+            if total + sum(len(block) for block in dels.values()) <= self.height:
+                return 0
+        elif count + sum(len(block) for k, block in dels.items() if not self.hidden_at(k)) <= self.height:
             return 0
         budget = self.height - min(self.past, self.height - 1)
-        rows, k = len(dels.get(total, ())), total
-        while k > 0 and rows + 1 + len(dels.get(k - 1, ())) <= budget:
-            k -= 1
-            rows += 1 + len(dels.get(k, ()))
-        return k
+        rows, at = len(dels.get(total, ())), count
+        while at > 0:
+            k = at - 1 if vis is None else vis[at - 1]
+            need = 1 + len(dels.get(k, ()))
+            if rows + need > budget:
+                break
+            rows += need
+            at -= 1
+        return at if vis is None else vis[min(at, count - 1)]
+
+    def hidden_at(self, k):
+        """True when a closed fold hides the line K."""
+        if not self.hid:
+            return False
+        i = bisect.bisect_right(self.hid_starts, k) - 1
+        return i >= 0 and k <= self.hid[i][1]
+
+    # Folds -------------------------------------------------------------------
+
+    def refold(self):
+        """Work out which lines the closed folds hide, from the folds of the
+        last scan. The first line of a fold stays."""
+        folds = self.scan.folds if self.scan else {}
+        total = len(self.lines)
+        ranges, end = [], -1
+        for start in sorted(self.closed):
+            last = min(folds.get(start, -1), total - 1)
+            if last <= start:
+                continue
+            if start <= end:
+                if last > end:
+                    ranges[-1] = (ranges[-1][0], last)
+                    end = last
+                continue
+            ranges.append((start + 1, last))
+            end = last
+        self.hid, self.hid_starts = ranges, [a for a, _ in ranges]
+        if ranges:
+            vis, prev = [], 0
+            for a, b in ranges:
+                vis.extend(range(prev, a))
+                prev = b + 1
+            vis.extend(range(prev, total))
+            self.vis = vis
+        else:
+            self.vis = None
+        self.top = self.snap(self.top)
+        if self.line:
+            self.line = self.snap(self.line - 1) + 1
+        self.target = None
+        self.rows_cache = {}
+
+    def reveal(self, line):
+        """Open each closed fold that hides or holds the line LINE (from 0), so
+        that a jump or a match shows."""
+        folds = self.scan.folds if self.scan else {}
+        opened = [s for s in self.closed if s <= line <= folds.get(s, -1) and (s < line)]
+        if opened:
+            self.closed.difference_update(opened)
+            self.refold()
+
+    def fold_tail(self, k, text, first, end):
+        """The text after the first line of a closed fold: how many lines it
+        hides. Nothing when the line is cut."""
+        last = self.scan.folds.get(k) if self.scan else None
+        if not last:
+            return ""
+        count = min(last, len(self.lines) - 1) - k
+        label = "  \u22ef %d line%s" % (count, "" if count == 1 else "s")
+        used = end - first if text.isascii() else cells.width_of(text[first:end])
+        room = self.text_width - used
+        if room < 5:
+            return ""
+        return self.codes["number"] + cells.cut(label, room)
+
+    def fold_command(self, key):
+        """The key after z: za toggle, zc close, zo open, zM close all, zR open
+        all."""
+        self.need_scan()
+        if not self.scan:
+            self.message = "Still looking for the blocks of this file." if self.scan_busy else "This file has no folds."
+            return
+        folds, closed = self.scan.folds, self.closed
+        if not folds:
+            self.message = "This file has no folds."
+            return
+        line = self.current() - 1
+        if key == "M":
+            closed.update(folds)
+            self.message = f"{len(folds)} folds closed."
+        elif key == "R":
+            closed.clear()
+            self.message = "All folds open."
+        elif key in ("a", "c", "o"):
+            hiding = self.scan.fold_at(line, closed)
+            if key == "o" or (key == "a" and hiding in closed):
+                if hiding not in closed:
+                    self.message = "No closed fold here."
+                    return
+                closed.discard(hiding)
+            else:
+                start = self.open_fold_at(line)
+                if start is None:
+                    self.message = "No fold here."
+                    return
+                closed.add(start)
+                self.choose(start + 1)
+        else:
+            self.message = "Folds: za toggle   zc close   zo open   zM close all   zR open all"
+            return
+        self.refold()
+        self.top = self.snap(self.top)
+
+    def open_fold_at(self, line):
+        """The first line of the innermost fold that holds LINE and is not
+        closed, or None."""
+        scan = self.scan
+        at = bisect.bisect_right(scan.starts, line) - 1
+        for _ in range(4000):
+            if at < 0:
+                return None
+            start = scan.starts[at]
+            if scan.folds[start] >= line and start not in self.closed and not self.hidden_at(start):
+                return start
+            at -= 1
+        return None
+
+    def scroll(self, lines):
+        """Move the text by LINES rows: a closed fold counts as one line."""
+        vis = self.vis
+        if vis is None:
+            return super().scroll(lines)
+        at = bisect.bisect_left(vis, self.top)
+        end = bisect.bisect_left(vis, self.bottom())
+        self.top = vis[max(0, min(at + lines, end))]
+
+    def glide(self, lines):
+        vis = self.vis
+        if vis is None:
+            return super().glide(lines)
+        start = self.top if self.target is None else self.target
+        at = bisect.bisect_left(vis, start)
+        end = bisect.bisect_left(vis, self.bottom())
+        self.target = vis[max(0, min(at + lines, end))]
+
+    def step(self):
+        vis = self.vis
+        if vis is None or not self.moving():
+            return super().step()
+        left = bisect.bisect_left(vis, self.target) - bisect.bisect_left(vis, self.top)
+        move = max(1, int(abs(left) * pager.GLIDE + 0.5))
+        at = bisect.bisect_left(vis, self.top) + (move if left > 0 else -move)
+        self.top = vis[max(0, min(at, len(vis) - 1))]
+
+    # The symbols -------------------------------------------------------------
+
+    def symbol_entries(self):
+        """The symbols of the scan as (line, name, kind, level, container)."""
+        if self.entries is None and self.scan:
+            syms = self.scan.symbols
+            self.entries = [(s.line, s.name, s.kind, s.level, syms[s.parent].name if s.parent >= 0 else "")
+                            for s in syms]
+        return self.entries or []
+
+    def open_symbols(self):
+        self.need_scan()
+        super().open_symbols()
+
+    def no_symbols(self):
+        if self.scan_busy and not self.scan:
+            return "Still looking for the symbols of this file."
+        return "This file has no symbols."
+
+    def symbol_here(self):
+        return self.current() - 1
+
+    def go_symbol(self, line):
+        self.reveal(line)
+        self.jump(line + 1)
+
+    def symbol_step(self, step):
+        """]] and [[: the next or the previous symbol of the top level."""
+        if not self.scan or not self.scan.tops:
+            self.message = self.no_symbols()
+            return
+        line = self.scan.top_level(self.current() - 1, step)
+        if line is None:
+            self.message = "No more symbols below." if step > 0 else "No more symbols above."
+            return
+        self.go_symbol(line)
+
+    def ensure_scan(self):
+        """Start the scan that waits for an idle moment."""
+        if self.scan_due:
+            self.scan_due = False
+            self.start_scan()
+
+    def need_scan(self):
+        """A key needs the symbols or the folds now (gs, go, z): when the scan
+        has not run yet, run it here (about 0.13 s for 100,000 lines), and when
+        the thread runs, wait for it, at most one second."""
+        if self.scan_due:
+            self.scan_due = False
+            if not self.scan_busy and self.lang and not self.binary and self.lines:
+                from . import symbols
+                self.scan_result = (self.lines, symbols.scan(self.lines, self.lang))
+                self.apply_scan()
+        deadline = time.monotonic() + 1.0
+        while self.scan_busy and time.monotonic() < deadline:
+            time.sleep(0.005)
+        if self.scan_result and self.scan_result[0] is self.lines and (self.scan is None or self.scan_result[1] is not self.scan):
+            self.apply_scan()
+
+    def start_scan(self):
+        """Find the symbols and the folds in a thread, after the first frame."""
+        if self.scan_busy or not self.lang or self.binary or not self.lines:
+            return
+        import threading
+        self.scan_busy = True
+        lines, lang = self.lines, self.lang
+
+        def job():
+            try:
+                from . import symbols
+                self.scan_result = (lines, symbols.scan(lines, lang, step=lambda: time.sleep(0.0003)))
+            except Exception:  # The viewer must keep running.
+                self.scan_result = (lines, None)
+            self.scan_busy = False
+            self.wake(b"s")
+
+        threading.Thread(target=job, daemon=True).start()
+
+    def apply_scan(self):
+        lines, scan = self.scan_result or (None, None)
+        if lines is not self.lines:
+            self.start_scan()  # The file changed while the thread ran.
+            return False
+        if scan is None:
+            return False
+        self.scan, self.entries = scan, None
+        self.closed &= set(scan.folds)
+        self.refold()
+        self.outline_sel = -1
+        return True
+
+    # The outline pane ---------------------------------------------------------
+
+    def pane_width(self):
+        """The columns of the outline pane (with its divider), or 0."""
+        if not self.outline_on or self.cols < outline.PANE_MIN_COLS:
+            return 0
+        return max(22, min(40, self.cols // 4))
+
+    def side_click(self, row, col):
+        """A click in the outline pane goes to the symbol of its row. True when
+        the click was in the pane."""
+        if not self.side or col <= self.cols - self.side:
+            return False
+        y = row - 1 - self.head
+        entries = self.symbol_entries()
+        at = self.outline_first + y
+        if 0 <= y < self.height and 0 <= at < len(entries):
+            self.outline_sel = at
+            self.go_symbol(entries[at][0])
+        return True
+
+    def outline_cells(self):
+        """The text of the pane for each row of the screen: a list of
+        strings, one for each of the HEIGHT rows."""
+        entries = self.symbol_entries()
+        here = self.current() - 1
+        current = self.scan.current(here) if self.scan else -1
+        sel = self.outline_sel if self.outline_focus else -1
+        if self.outline_focus and sel < 0:
+            sel = self.outline_sel = max(0, current)
+        rows, self.outline_first = outline.pane_rows(entries, current, sel, self.side - 1, self.height, self.outline_first,
+                                                     self.style_codes(), self.plain_glyphs())
+        if not entries:
+            note = "Looking for symbols..." if self.scan_busy or self.scan_due else "No symbols"
+            rows[0] = " " + ui.sgr(ui.UI_DIM) + cells.cut(note, self.side - 3) + cells.RESET + " " * (self.side - 2 - len(cells.cut(note, self.side - 3)))
+        line = ui.sgr(ui.UI_ACCENT if self.outline_focus else ui.UI_DIM) + "\u2502" + cells.RESET
+        return [line + row + cells.RESET for row in rows]
+
+    def outline_key(self, key):
+        """A key while the outline pane has the focus."""
+        entries = self.symbol_entries()
+        last = len(entries) - 1
+        sel = self.outline_sel
+        page = max(1, self.height - 2)
+        if key in ("j", "down", "\x0e"):
+            sel += 1
+        elif key in ("k", "up", "\x10"):
+            sel -= 1
+        elif key in ("d", "\x04", " ", "pgdn"):
+            sel += page // 2 if key in ("d", "\x04") else page
+        elif key in ("u", "\x15", "b", "pgup"):
+            sel -= page // 2 if key in ("u", "\x15") else page
+        elif key in ("g", "home"):
+            sel = 0
+        elif key in ("G", "end"):
+            sel = last
+        elif key in ("\r", "\n", "l", "right"):
+            if 0 <= sel <= last:
+                self.outline_focus = False
+                self.go_symbol(entries[sel][0])
+            return
+        elif key in ("\t", "esc", "h", "left", "backtab"):
+            self.outline_focus = False
+            return
+        elif key == "o":
+            self.toggle_outline()
+            return
+        self.outline_sel = max(0, min(last, sel))
+
+    def toggle_outline(self):
+        """go: show the outline pane and give it the focus, or hide it."""
+        self.outline_on = not self.outline_on
+        self.outline_focus = self.outline_on
+        self.outline_sel = -1
+        self.settings["outline"] = self.outline_on
+        self.save_settings()
+        if self.outline_on and self.cols < outline.PANE_MIN_COLS:
+            self.message = f"The outline needs a window of {outline.PANE_MIN_COLS} columns."
+        self.layout()
+        if self.outline_on:
+            self.need_scan()
 
     def file_icon(self, look):
         """(glyph, color code) of the icon in front of the file name in the
@@ -456,9 +839,12 @@ class Viewer(Interact, pager.Pager):
         out = ["\033[?2026h"]
         total = len(self.lines)
         head = self.head
+        if self.hid:
+            self.top = self.snap(self.top)
         if head:
             out.append(self.header())
-        if self.dels_on:
+        side = self.outline_cells() if self.side else None
+        if self.dels_on or self.vis is not None:
             for y in range(self.height):
                 out.append(f"\033[{y + 1 + head};1H\033[2K")
             for y, item in enumerate(self.screen_rows()):
@@ -470,7 +856,13 @@ class Viewer(Interact, pager.Pager):
                 out.append(f"\033[{y + 1 + head};1H\033[2K")
                 if k < total:
                     out.append(self.row(k))
+        if side:
+            col = self.cols - self.side + 1
+            for y, cell in enumerate(side):
+                out.append(f"\033[{y + 1 + head};{col}H" + cell)
         out.append(self.status())
+        out.append(self.picker_over())
+        out.append(self.help_over())
         out.append("\033[?2026l")
         self.write("".join(out))
 
@@ -519,8 +911,18 @@ class Viewer(Interact, pager.Pager):
         the place for Backspace."""
         self.back.append(self.top)
         self.forward = []
+        self.reveal(line - 1)
         self.choose(line)
-        self.top = max(0, min(line - 1 - MARGIN, self.bottom()))
+        self.top = self.snap(max(0, min(line - 1 - MARGIN, self.bottom())))
+        self.top = self.back_up(line - 1)
+
+    def back_up(self, line):
+        """The top of a jump to the line LINE (from 0): MARGIN visible rows above
+        it, when folds hide lines."""
+        if self.vis is None:
+            return self.top
+        at = bisect.bisect_left(self.vis, line)
+        return self.vis[max(0, min(at - MARGIN, bisect.bisect_left(self.vis, self.bottom())))]
 
     def choose(self, line):
         old, self.line = self.line, line
@@ -586,11 +988,13 @@ class Viewer(Interact, pager.Pager):
         old place for Backspace."""
         line, col = place
         self.hit = place
+        self.reveal(line)
         if record:
             self.jump(line + 1)
         else:
             self.choose(line + 1)
             self.top = max(0, min(line - MARGIN, self.bottom()))
+            self.top = self.back_up(line)
         size = len(self.finder.needle)
         if col < self.left or col + size > self.left + self.text_width:
             self.left = max(0, col - 8)
@@ -697,11 +1101,26 @@ class Viewer(Interact, pager.Pager):
         self.reloaded = False
         if not (isinstance(key, tuple) and key[0] in ("wheel", "hwheel")):
             self.target = None  # A key stops a wheel scroll where it is.
+        if self.helping:
+            self.helping = False
+            return True
+        if self.picker:
+            self.picker_key(key)
+            return True
         if isinstance(key, tuple):
             self.mouse(key)
             return True
+        if self.outline_focus:
+            if key in ("q", "Q", "\x03"):
+                return False
+            self.outline_key(key)
+            return True
         if key in ("q", "Q", "\x03"):
             return False
+        if self.zpending:
+            self.zpending = False
+            self.fold_command(key)
+            return True
         if self.yank:
             self.yank = False
             self.yank_key(key)
@@ -717,12 +1136,33 @@ class Viewer(Interact, pager.Pager):
             self.start_select()
             return True
         undo, self.g_undo = self.g_undo, None
-        if key == "?" and undo:
-            # g? is the help key of file plugins in Neovim: g has moved to the
-            # top already, so put the place back.
+        bracket, self.bracket = self.bracket, None
+        if key in ("?", "s", "o") and undo:
+            # g? is the help key of file plugins in Neovim, gs goes to a
+            # symbol, and go shows the outline: g has moved to the top
+            # already, so put the place back.
             self.top = undo[0]
             del self.back[undo[1]:]
-            self.message = self.help_text()
+            if key == "?":
+                self.helping = True
+            elif key == "s":
+                self.open_symbols()
+            else:
+                self.toggle_outline()
+            return True
+        if key == "z":
+            self.zpending = True
+            self.message = "Folds: za toggle   zc close   zo open   zM close all   zR open all"
+            return True
+        if key == "\t" and self.side:
+            self.outline_focus = True
+            return True
+        if key in ("[", "]") and bracket and bracket[0] == key:
+            # [[ and ]]: the first press went to a change, so put that back.
+            self.top, self.line = bracket[1][0], bracket[1][1]
+            del self.back[bracket[1][2]:]
+            self.message = ""
+            self.symbol_step(1 if key == "]" else -1)
             return True
         if key == "g":
             self.g_undo = (self.top, len(self.back))
@@ -738,10 +1178,9 @@ class Viewer(Interact, pager.Pager):
             self.move_left(HSTEP)
         elif key == "0":
             self.move_left(-self.left)
-        elif key == "]":
-            self.next_change(1)
-        elif key == "[":
-            self.next_change(-1)
+        elif key in ("]", "["):
+            self.bracket = (key, (self.top, self.line, len(self.back)))
+            self.next_change(1 if key == "]" else -1)
         elif key == "c":
             self.changes = "unstaged" if self.changes == "head" else "head"
             self.settings["changes"] = self.changes
@@ -784,7 +1223,7 @@ class Viewer(Interact, pager.Pager):
         elif key == "p":
             self.pin()
         elif key == "f1":
-            self.message = self.help_text()
+            self.helping = True
         return True
 
     def mouse(self, key):
@@ -848,7 +1287,7 @@ class Viewer(Interact, pager.Pager):
         if edge and not clamp:
             return None
         shown = min(self.top + self.shown(), len(self.lines)) - 1
-        if not self.dels_on:
+        if not self.mapped():
             k = self.top if edge < 0 else shown if edge > 0 else self.top + y
         elif edge:
             k = self.top if edge < 0 else shown
@@ -926,9 +1365,16 @@ class Viewer(Interact, pager.Pager):
             self.bgs = self.diff_codes(self.look)
         self.top = max(0, min(self.top, self.bottom()))
 
-    def help_text(self):
-        """The help of the status line: a Markdown file also has m."""
+    def help_keys(self):
+        """The keys of the help: a Markdown file also has m."""
         return HELP + MARKDOWN_HELP if self.path.lower().endswith(MARKDOWN) else HELP
+
+    def help_over(self):
+        """The help box at the end of a frame, or "" when it is closed."""
+        if not self.helping:
+            return ""
+        return outline.help_box(self.help_keys(), self.cols, self.rows, self.head, self.codes["head"] + cells.BOLD,
+                                ui.sgr(ui.UI_FG))
 
     def show_rendered(self):
         """m: show a Markdown file rendered, in the reader, at the same place.
@@ -1066,6 +1512,7 @@ class Viewer(Interact, pager.Pager):
             return True
         self.settling = 0.0
         self.settling_stamp = None
+        self.ensure_scan()  # Nothing changed: this is the idle moment for the scan.
         if self.in_repo and not self.git_busy and self.git_stamp() != self.git_seen:
             self.start_git()
         return False
@@ -1082,6 +1529,8 @@ class Viewer(Interact, pager.Pager):
                 self.start_git()
             self.apply_marks()
             return True
+        if key == "symbols":
+            return self.apply_scan() or True
         if key == "bat":
             lines, spans = getattr(self, "bat_result", (None, None))
             if spans is not None and lines is self.lines:

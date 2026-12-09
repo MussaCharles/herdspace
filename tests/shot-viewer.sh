@@ -7,8 +7,10 @@
 # tests/.work/shots, and their names start with viewer, reader, or folder.
 # D in the viewer shows the three modes of the git changes (viewer-diff-colors, viewer-diff-strip).
 # It also drags the mouse in the viewer, and takes the screenshots viewer-select and viewer-select-word.
+# gs, go, and zM in the viewer give viewer-symbols, viewer-outline, and viewer-folds.
 # Usage: tests/shot-viewer.sh           All the screenshots.
 #        SHOTS=folder tests/shot-viewer.sh   Only the folder list.
+#        SHOTS=symbols tests/shot-viewer.sh  Only the symbols, the outline, and the folds.
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
 source "$(dirname "$0")/lib-pair.sh"
@@ -99,6 +101,24 @@ shot viewer-light
 WAIT=2 key q
 WAIT=4 type_text 'herdspace mode dark'
 fi
+if [ "${SHOTS:-all}" = all ] || [ "${SHOTS:-all}" = symbols ]; then
+WAIT=4 type_text 'clear; cd ~/sample && hopen --view app.py:1'
+WAIT=2 key g
+WAIT=2 key s
+cli_user xdotool type --delay 60 'glide'; sleep 2
+shot viewer-symbols
+WAIT=2 key Escape
+WAIT=2 key g
+WAIT=2 key o
+shot viewer-outline
+WAIT=2 key g
+WAIT=2 key o
+WAIT=2 key z
+WAIT=2 key shift+m
+shot viewer-folds
+WAIT=2 key q
+fi
+if [ "${SHOTS:-all}" != symbols ]; then
 WAIT=4 type_text 'clear; cd ~/sample && hopen --view .'
 shot folder-list
 WAIT=1 key j
@@ -111,5 +131,6 @@ shot folder-back
 WAIT=3 key i
 shot folder-ignored
 WAIT=2 key q
+fi
 echo "RESULT exit=${status:-0}"
 exit "${status:-0}"

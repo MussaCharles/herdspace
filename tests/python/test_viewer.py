@@ -156,10 +156,13 @@ class GitTest(Base):
         self.assertIn(viewer.GLYPHS["chg"], v.row(19))
         v.handle("]")
         self.assertEqual((v.line, v.top), (20, 20 - 1 - viewer.MARGIN))
+        v.handle("esc")  # ]] is the next symbol, so another key comes between two changes.
         v.handle("]")
         self.assertEqual(v.line, 61)
+        v.handle("esc")
         v.handle("]")
         self.assertEqual(v.message, "No more changes below.")
+        v.handle("esc")
         v.handle("[")
         self.assertEqual(v.line, 20)
         screen(v, 12, 120)
@@ -378,9 +381,12 @@ class ViewerTest(Base):
         v = self.viewer("a\n" * 100)
         screen(v, 12, 400)
         self.assertIn("1/100", PLAIN.sub("", v.status()))
+        screen(v, 40, 120)
         v.handle("f1")
-        self.assertIn("e: edit at the line", v.status())
-        v.message = ""
+        self.assertTrue(v.helping)
+        self.assertIn("edit at the line", PLAIN.sub("", v.help_over()))
+        v.handle("x")
+        self.assertFalse(v.helping, "any key closes the help")
         v.in_repo, v.starts = True, [3, 9]
         for cols in (40, 60, 120):
             screen(v, 12, cols)
@@ -500,13 +506,14 @@ class SearchTest(Base):
     def test_f1_and_g_question_mark_show_the_help_and_g_question_mark_stays(self):
         v = self.numbered()
         v.top = 50
+        screen(v, 40, 120)
         v.handle("f1")
-        self.assertIn("go to a line", v.message)
-        v.message = ""
+        self.assertIn("go to a line", PLAIN.sub("", v.help_over()))
+        v.handle("x")
         v.handle("g")
         self.assertEqual(v.top, 0)
         v.handle("?")
-        self.assertIn("go to a line", v.message)
+        self.assertIn("go to a line", PLAIN.sub("", v.help_over()))
         self.assertEqual(v.top, 50, "g? does not move the text")
         self.assertEqual(v.back, [])
 

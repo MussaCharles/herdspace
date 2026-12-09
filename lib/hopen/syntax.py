@@ -125,6 +125,91 @@ LANGUAGES = {
                         ("+", "add"), ("-", "del"))),
 }
 
+# The definitions of each language, for symbols.py (go to symbol, the outline,
+# and folding), with no language server. A row is (kind, regular expression):
+# the expression is matched at the start of a line, and its group "n" is the
+# name. The tokenizer says whether the line starts inside a comment or a
+# string, and then it does not count. A new language adds its rows here.
+# BLOCKS says how the blocks of a language end: "brace" ({ } and, in JSON,
+# [ ]), "indent" (a deeper indentation), or "heading" (a section goes on to
+# the next heading of the same or a higher level). LEVELS keeps only the keys
+# of the top levels (YAML and JSON).
+_MOD = r"(?:(?:pub|public|private|protected|internal|export|default|static|final|abstract|open|override|async|unsafe|extern|const|sealed|partial|virtual|data|inline|suspend|fileprivate|public\(set\)|mutating|nonmutating|@\w+)\s+)*"
+DEFS = {
+    "python": (("class", r"\s*class\s+(?P<n>\w+)"), ("function", r"\s*(?:async\s+)?def\s+(?P<n>\w+)"),
+               ("constant", r"(?P<n>[A-Z][A-Z0-9_]+)\s*(?::[^=]+)?=(?!=)")),
+    "js": (("function", r"\s*" + _MOD + r"function\s*\*?\s*(?P<n>[\w$]+)"),
+           ("class", r"\s*" + _MOD + r"class\s+(?P<n>[\w$]+)"),
+           ("interface", r"\s*" + _MOD + r"interface\s+(?P<n>[\w$]+)"),
+           ("enum", r"\s*" + _MOD + r"(?:const\s+)?enum\s+(?P<n>[\w$]+)"),
+           ("type", r"\s*" + _MOD + r"type\s+(?P<n>[\w$]+)\s*(?:<[^=]*>)?\s*="),
+           ("module", r"\s*" + _MOD + r"(?:namespace|module)\s+(?P<n>[\w$.]+)"),
+           ("function", r"\s*" + _MOD + r"(?:const|let|var)\s+(?P<n>[\w$]+)\s*(?::[^=]+)?=\s*(?:async\s*)?"
+                        r"(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|[\w$]+\s*=>)"),
+           ("constant", r"(?:export\s+)?const\s+(?P<n>[A-Z][A-Z0-9_]+)\s*(?::[^=]+)?="),
+           ("method", r"\s+(?:(?:public|private|protected|static|async|readonly|override|abstract|get|set)\s+)*"
+                      r"\*?(?P<n>(?!(?:if|for|while|switch|catch|function|return|with|else|do|try|await|new|typeof)\b)"
+                      r"[A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\([^)]*\)?\s*(?::\s*[^{;=]+)?\{\s*$")),
+    "go": (("function", r"func\s+(?P<n>\w+)"), ("method", r"func\s+\([^)]*\)\s*(?P<n>\w+)"),
+           ("struct", r"type\s+(?P<n>\w+)\s+(?:\[[^\]]*\]\s*)?struct\b"),
+           ("interface", r"type\s+(?P<n>\w+)\s+(?:\[[^\]]*\]\s*)?interface\b"),
+           ("type", r"type\s+(?P<n>\w+)\s+(?!struct\b|interface\b)\S"),
+           ("constant", r"const\s+(?P<n>\w+)"), ("variable", r"var\s+(?P<n>\w+)")),
+    "rust": (("function", r"\s*" + _MOD + r"fn\s+(?P<n>\w+)"), ("struct", r"\s*" + _MOD + r"struct\s+(?P<n>\w+)"),
+             ("enum", r"\s*" + _MOD + r"enum\s+(?P<n>\w+)"), ("interface", r"\s*" + _MOD + r"trait\s+(?P<n>\w+)"),
+             ("module", r"\s*" + _MOD + r"impl(?:<[^>]*>)?\s+(?P<n>[^{]*?)\s*(?:\{|where\b|$)"),
+             ("module", r"\s*" + _MOD + r"mod\s+(?P<n>\w+)"),
+             ("constant", r"\s*" + _MOD + r"(?:const|static)\s+(?:mut\s+)?(?P<n>\w+)\s*:"),
+             ("type", r"\s*" + _MOD + r"type\s+(?P<n>\w+)")),
+    "swift": (("class", r"\s*" + _MOD + r"(?:final\s+)?(?:class|actor)\s+(?P<n>\w+)"),
+              ("struct", r"\s*" + _MOD + r"struct\s+(?P<n>\w+)"), ("enum", r"\s*" + _MOD + r"enum\s+(?P<n>\w+)"),
+              ("interface", r"\s*" + _MOD + r"protocol\s+(?P<n>\w+)"),
+              ("module", r"\s*" + _MOD + r"extension\s+(?P<n>[\w.]+)"),
+              ("function", r"\s*" + _MOD + r"func\s+(?P<n>[^\s(<]+)"), ("function", r"\s*" + _MOD + r"(?P<n>init)\s*[?!]?\("),
+              ("type", r"\s*" + _MOD + r"typealias\s+(?P<n>\w+)")),
+    "c": (("struct", r"\s*(?:typedef\s+)?(?:struct|union)\s+(?P<n>\w+)\s*(?::[^{]*)?(?:\{|$)"),
+          ("enum", r"\s*(?:typedef\s+)?enum\s+(?:class\s+)?(?P<n>\w+)\s*(?::[^{]*)?(?:\{|$)"),
+          ("class", r"\s*(?:template\s*<[^>]*>\s*)?class\s+(?P<n>\w+)\s*(?::[^{;]*)?(?:\{|$)"),
+          ("module", r"\s*namespace\s+(?P<n>[\w:]+)"), ("interface", r"@(?:interface|protocol)\s+(?P<n>\w+)"),
+          ("constant", r"\s*#\s*define\s+(?P<n>\w+)"),
+          ("function", r"(?!(?:if|for|while|switch|return|else|do|typedef|using|case|sizeof)\b)"
+                       r"[A-Za-z_][\w\s\*&:<>,~]*?[\s\*&](?P<n>[A-Za-z_~][\w:~]*)\s*\([^;]*$"),
+          ("function", r"[-+]\s*\([^)]*\)\s*(?P<n>\w+)")),
+    "java": (("class", r"\s*" + _MOD + r"(?:class|record)\s+(?P<n>\w+)"), ("interface", r"\s*" + _MOD + r"@?interface\s+(?P<n>\w+)"),
+             ("enum", r"\s*" + _MOD + r"enum\s+(?P<n>\w+)"),
+             ("method", r"\s+" + _MOD + r"(?:<[^>]*>\s+)?[\w<>\[\],.? ]+\s+(?P<n>(?!(?:if|for|while|switch|catch|return|else|new|throw)\b)\w+)\s*\([^;]*$")),
+    "kotlin": (("class", r"\s*" + _MOD + r"(?:class|object)\s+(?P<n>\w+)"), ("interface", r"\s*" + _MOD + r"interface\s+(?P<n>\w+)"),
+               ("function", r"\s*" + _MOD + r"fun\s+(?:<[^>]*>\s*)?(?:[\w.<>?]+\.)?(?P<n>\w+)")),
+    "csharp": (("class", r"\s*" + _MOD + r"(?:class|record)\s+(?P<n>\w+)"), ("struct", r"\s*" + _MOD + r"struct\s+(?P<n>\w+)"),
+               ("interface", r"\s*" + _MOD + r"interface\s+(?P<n>\w+)"), ("enum", r"\s*" + _MOD + r"enum\s+(?P<n>\w+)"),
+               ("module", r"\s*namespace\s+(?P<n>[\w.]+)"),
+               ("method", r"\s+" + _MOD + r"[\w<>\[\],.?]+\s+(?P<n>(?!(?:if|for|foreach|while|switch|catch|return|else|new|throw|using|lock)\b)\w+)\s*\([^;]*$")),
+    "php": (("class", r"\s*" + _MOD + r"(?:class|trait|enum)\s+(?P<n>\w+)"), ("interface", r"\s*interface\s+(?P<n>\w+)"),
+            ("function", r"\s*" + _MOD + r"function\s+&?(?P<n>\w+)")),
+    "ruby": (("class", r"\s*class\s+(?P<n>[\w:]+)"), ("module", r"\s*module\s+(?P<n>[\w:]+)"),
+             ("function", r"\s*def\s+(?:self\.)?(?P<n>[\w?!=]+)")),
+    "lua": (("function", r"\s*(?:local\s+)?function\s+(?P<n>[\w.:]+)"),
+            ("function", r"\s*(?:local\s+)?(?P<n>[\w.]+)\s*=\s*function\b")),
+    "shell": (("function", r"\s*function\s+(?P<n>[\w:.-]+)"), ("function", r"\s*(?P<n>[\w:.-]+)\s*\(\)\s*\{?")),
+    "json": (("property", r"\s*\"(?P<n>[^\"]+)\"\s*:"),),
+    "yaml": (("property", r"\s*(?:-\s+)?(?P<n>[\w./-]+|\"[^\"]*\"|'[^']*')\s*:(?:\s|$)"),),
+    "toml": (("table", r"\s*\[\[?(?P<n>[^\]\n]+)\]\]?"),),
+    "ini": (("table", r"\s*\[(?P<n>[^\]\n]+)\]"),),
+    "css": (("class", r"(?P<n>[.#@]?[\w:*,>+~ .#-]+?)\s*\{\s*$"),),
+    "sql": (("table", r"\s*create\s+(?:or\s+replace\s+)?(?:temp(?:orary)?\s+)?(?:table|view|materialized\s+view)\s+(?:if\s+not\s+exists\s+)?(?P<n>[\w.\"]+)"),
+            ("function", r"\s*create\s+(?:or\s+replace\s+)?(?:function|procedure|trigger)\s+(?P<n>[\w.\"]+)"),
+            ("module", r"\s*create\s+(?:unique\s+)?index\s+(?:if\s+not\s+exists\s+)?(?P<n>[\w.\"]+)")),
+    "dockerfile": (("module", r"(?P<n>(?i:from)\s+\S+(?:\s+as\s+\S+)?)"),),
+    "make": (("function", r"(?P<n>[\w./%$(){}-]+(?:\s+[\w./%$(){}-]+)*)\s*::?(?!=)"), ("variable", r"(?P<n>[A-Z_][A-Z0-9_]*)\s*[:?+]?=")),
+    "markdown": (("heading", r"\s{0,3}#{1,6}\s+(?P<n>.+?)\s*#*\s*$"),),
+}
+BLOCKS = {
+    "python": "indent", "yaml": "indent", "ruby": "indent", "lua": "indent", "shell": "indent", "html": "indent",
+    "dockerfile": "heading", "make": "indent", "sql": "indent", "markdown": "heading", "toml": "heading",
+    "ini": "heading", "diff": "heading",
+}
+LEVELS = {"json": 2, "yaml": 2}
+
 EXTENSIONS = {
     "py": "python", "pyi": "python", "pyw": "python",
     "js": "js", "mjs": "js", "cjs": "js", "jsx": "js", "ts": "js", "tsx": "js", "mts": "js", "cts": "js",

@@ -145,8 +145,9 @@ def focus_pane(pane):
 
 
 def pane_runs(pane, kind):
-    """True when the foreground of PANE is Neovim or Vim (KIND editor), or
-    only a shell at its prompt (KIND shell)."""
+    """True when the foreground of PANE is Neovim or Vim (KIND editor), the
+    code viewer or the reader of hopen (KIND viewer), or only a shell at its
+    prompt (KIND shell)."""
     try:
         info = json.loads(herdr("pane", "process-info", "--pane", pane))
     except ValueError:
@@ -155,6 +156,9 @@ def pane_runs(pane, kind):
     names = {p.get("name") for p in procs}
     if kind == "editor":
         return bool(names & {"nvim", "vim"})
+    if kind == "viewer":
+        return any(("--view" in (p.get("argv") or ()) or "--read" in (p.get("argv") or ()))
+                   and any("hopen" in str(a) for a in p.get("argv") or ()) for p in procs)
     return bool(names) and names <= SHELLS
 
 

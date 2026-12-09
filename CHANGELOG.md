@@ -4,6 +4,18 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- The code viewer finds the symbols of a file with no language server: functions, classes, structs, enums, traits, protocols, extensions, constants, Markdown headings, and the keys of the top two levels of YAML, TOML, and JSON, from a few definition patterns for each language in `lib/hopen/syntax.py`. A definition in a comment or a string does not count, and a method shows under its class. The scan runs in a thread after the first frame (about 0.13 seconds for 100,000 lines).
+- `gs` in the viewer and in the Markdown reader opens a list of the symbols (the headings in the reader), filtered while you type, with a kind icon. `]]` and `[[` go to the next and the previous symbol of the top level. The palette actions "Files: Go to a symbol in the viewer" and "Files: Show or hide the outline of the viewer" send these keys to the viewer pane.
+- `go` in the viewer shows an outline pane of the symbols at the right of the text, as the Outline of VS Code. It marks the symbol of your place, and `Tab`, `j`, `k`, `Enter`, `Esc`, and a click move in it.
+- Folding in the viewer: `za`, `zc`, `zo`, `zM`, and `zR`, as in Neovim. A closed fold shows its first line and the number of the hidden lines. Search, `:`, a symbol, and a jump to a change open the fold that hides their line, and the copy keys copy the text of the file, folded lines included.
+- `F1` and `g?` in the viewer show the keys in a box over the screen, instead of one long line of the status line, which a narrow pane cut.
+
+### Changed
+
+- In the viewer, `]]` and `[[` now go to the next and the previous symbol, so two `]` in a row no longer go to two changes. Press another key between them, or use `]` once for each change.
+
 ## [0.33.0] - 2026-12-09
 
 ### Added

@@ -79,6 +79,9 @@ if [ "$ONLY_HOPEN" -eq 0 ]; then
 # The viewer is the default: its status line shows the position (100%) and the language (python).
 has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color hopen --find 2>&1)" '100%' 'hopen --find opens a file in the viewer'
 has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color hopen --grep needle-in-code 2>&1)" '100%' 'hopen --grep opens the result in the viewer'
+# gs lists the symbols of the file, and Enter goes to the one that you typed: the status line shows its line.
+{ for n in $(seq 1 24); do echo "x$n = $n"; done; printf 'def target_symbol():\n    return 1\n'; } >~/code/api/src/long.py
+has "$(cd ~/code/api && $PTY 6 'gstarget_s\r' env TERM=xterm-256color hopen --view src/long.py 2>&1)" ' 25/26 ' 'gs goes to a symbol in the viewer'
 # HOPEN_CODE=editor opens the editor of the person.
 has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color HOPEN_CODE=editor EDITOR='echo OPENED' hopen --find 2>&1)" 'OPENED' 'hopen --find opens a file in the editor with HOPEN_CODE=editor'
 has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color HOPEN_CODE=editor EDITOR='echo OPENED' hopen --grep needle-in-code 2>&1)" 'OPENED src/app.py' 'hopen --grep opens the result in the editor with HOPEN_CODE=editor (echo takes no line option)'
