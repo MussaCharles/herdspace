@@ -20,12 +20,12 @@ import sys
 import time
 import urllib.parse
 
-from . import core, editor, images, markdown, mode, paint, pager, panes, ui
+from . import core, crumbs, editor, icons, images, markdown, mode, paint, pager, panes, ui
 from .pager import MATCH, NO_MATCH, find, keys_of, mark, terminal_size  # noqa: F401  (used as reader.X)
 
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   "
         "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   "
-        "+ -: image size   o: open a link   Alt+Left Alt+Right or Backspace: back, forward   e: edit   q: quit")
+        "+ -: image size   o: open a link   Alt+Left Alt+Right or Backspace: back, forward   click a folder of the path at the top: show it   e: edit   q: quit")
 HINTS = "asdfghjklqwertyuiopzxcvbnm"  # The labels of the links on the screen, after o.
 IMAGE_SHARE = 0.6  # An image takes at most this share of the height of the screen.
 # The steps of + and -: each scales the size of the images and their height
@@ -106,6 +106,7 @@ class Reader(pager.Pager):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "reader"), fd_in, fd_out)
         self.path, self.home = path, home
         self.look = mode.look(home)
+        self.crumbs = crumbs.for_path(path, home)  # The header with the path, or None when it is off.
         self.folder = os.path.dirname(os.path.abspath(path))
         self.name = markdown.CONTROL.sub("", os.path.basename(path))
         self.image_mode = image_mode
@@ -139,6 +140,8 @@ class Reader(pager.Pager):
         """Use the colors of a new look, and render the file again with them."""
         super().apply_look(look)
         mode.apply(look)
+        if self.crumbs:
+            self.crumbs.forget()
         self.layout()
 
     def changed(self):
@@ -151,7 +154,7 @@ class Reader(pager.Pager):
         if not images.can_show(path):
             return None
         size = images.size_of(path)
-        return images.box(size, width, max(4, int((self.rows - 1) * IMAGE_SHARE * self.zoom)), self.cell, px_width,
+        return images.box(size, width, max(4, int((self.rows - 1 - self.head) * IMAGE_SHARE * self.zoom)), self.cell, px_width,
                           self.zoom)
 
     def diagram(self, source):
@@ -183,7 +186,8 @@ class Reader(pager.Pager):
         if cell:
             self.cell = cell
         self.term.cell = self.cell
-        self.height = max(1, self.rows - 1)
+        self.head = 1 if self.crumbs and self.rows >= crumbs.MIN_ROWS else 0
+        self.height = max(1, self.rows - 1 - self.head)
         for side in (self.side_width(), 0):
             self.side = side
             self.left = side + (2 if side else 0) + 2
@@ -328,26 +332,37 @@ class Reader(pager.Pager):
         spans = {}
         for n, start, end in self.matches:
             spans.setdefault(n, []).append((start, end))
+        head = self.head
+        if head:
+            out.append(self.header())
         for y in range(self.height):
-            out.append(f"\033[{y + 1};1H\033[2K")
+            out.append(f"\033[{y + 1 + head};1H\033[2K")
             if self.side:
                 out.append(self.side_line(y, side_top, current))
                 line_color = ui.UI_ACCENT if self.focus == "toc" or self.dragging else ui.UI_DIM
-                out.append(f"\033[{y + 1};{self.side + 2}H" + ui.sgr(line_color) + "│" + markdown.RESET)
+                out.append(f"\033[{y + 1 + head};{self.side + 2}H" + ui.sgr(line_color) + "│" + markdown.RESET)
             k = self.top + y
             if k < len(self.page.lines):
-                out.append(f"\033[{y + 1};{self.left + 1}H")
+                out.append(f"\033[{y + 1 + head};{self.left + 1}H")
                 if k in self.image_rows:
                     out.append(self.image_line(k))
                 else:
                     out.append(mark(self.page.lines[k], spans.get(k)))
         if not self.side and self.page.headings and self.cols >= 60 and self.left > 1:
-            out.append(f"\033[{self.height};1H" + ui.sgr(ui.UI_DIM) + SHOW + markdown.RESET)
+            out.append(f"\033[{self.height + head};1H" + ui.sgr(ui.UI_DIM) + SHOW + markdown.RESET)
         for label, (k, start, _) in self.hints.items():
-            out.append(f"\033[{k - self.top + 1};{self.left + 1 + start}H\033[7m" + markdown.BOLD + label + markdown.RESET)
+            out.append(f"\033[{k - self.top + 1 + head};{self.left + 1 + start}H\033[7m" + markdown.BOLD + label + markdown.RESET)
         out.append(self.status())
         out.append("\033[?2026l")
         self.write("".join(out))
+
+    def header(self):
+        """The header row: the path of the Markdown file."""
+        icon = None
+        if icons.enabled(self.home):
+            glyph, family = icons.file_icon(self.name)
+            icon = (glyph, icons.codes(self.look)[family])
+        return "\033[1;1H\033[2K" + self.crumbs.build(self.cols, icon)
 
     def side_top(self, current):
         """The first heading that the contents show: the current heading, or
@@ -571,7 +586,12 @@ class Reader(pager.Pager):
             return
         row, col = where
         divider = self.side + 2
-        if kind == "click" and row == self.rows and (self.back or self.forward) and col in (2, 4):
+        if kind == "click" and self.head and row == 1:
+            self.click_header(col)
+            return
+        status_row = row == self.rows
+        row -= self.head
+        if kind == "click" and status_row and (self.back or self.forward) and col in (2, 4):
             self.go_history("back" if col == 2 else "forward")
             return
         if kind == "click" and row <= self.height and col > self.left:
@@ -657,6 +677,7 @@ class Reader(pager.Pager):
         self.path = path
         self.folder = os.path.dirname(os.path.abspath(path))
         self.name = markdown.CONTROL.sub("", os.path.basename(path))
+        self.crumbs = crumbs.for_path(path, self.home) if self.crumbs else None
         self.query, self.matches, self.match = "", [], -1
         self.focus, self.target = "text", None
         self.page = markdown.Page()

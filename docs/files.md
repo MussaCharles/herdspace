@@ -79,6 +79,7 @@ The reader keeps the place where you stopped in each file, and opens the file th
 | Make the images and diagrams bigger, or smaller | `+` (or `=`), `-` |
 | Follow a link | Click it, or press `o`, then the letter on the link |
 | Go back, or forward again, after a link | `Alt+Left` or `Backspace`, `Alt+Right`, a click on `‹` or `›` on the status line, or the back and forward buttons of a mouse |
+| Show a folder of the path at the top, in the folder view | Click the folder |
 | Open the file in the editor | `e` |
 | Show the keys | `?` |
 | Quit | `q` |
@@ -132,6 +133,7 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 | Go to the next, or the previous match | `n`, `N` (`n` goes on in the direction of the last search). `Esc` clears the search. |
 | Go back, or forward again, after a jump | `Backspace` or `Alt+Left`, `Alt+Right`, or the back and forward buttons of a mouse |
 | Choose a line | Click it |
+| Show a folder of the path at the top, in the folder view | Click the folder |
 | Keep this file in its own pane, when the tree opened the viewer (the tree opens its next file in a new pane) | `p` |
 | Copy the path of the file | `yp` (absolute) or `yP` (relative to the folder where the viewer runs) |
 | Copy `path:line` of the chosen line (with no chosen line, the fourth line of the screen, where a jump puts its line) | `yl` (absolute) or `yL` (relative) |
@@ -160,6 +162,7 @@ Quick open for folders shows the chosen folder in this list by default. See [Qui
 | Move a page, or half a page | `Space` and `b`, or `d` and `u` |
 | Go to the first, or the last entry | `g`, `G` |
 | Show a file, or go into a folder | `Enter`, `l`, the right arrow key, or a click on the chosen entry |
+| Go to a folder of the path at the top | Click the folder |
 | Go up to the folder above | `h`, `Backspace`, `-`, the left arrow key, or the back button of a mouse |
 | Search the names, and go to the next or the previous match | `/`, then `n` or `N`. `Esc` clears the search. |
 | Show or hide the ignored entries | `i` |
@@ -207,6 +210,16 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 | Close the tree | `q` |
 
 `hopen --tree-here [FOLDER]` shows the tree in the current terminal, with no pane. Outside Herdr, the tree cannot open a file or a diff in another pane.
+
+### The path at the top
+
+The code viewer, the folder view, and the Markdown reader show the path of the file or the folder in the first row, as the breadcrumbs of VS Code do: `src › app › models › user.py`. The folders are dim, and the file name is bright, with its file icon when the [icons](#file-icons) are on. The path starts at the root of the git repository. In a folder with no repository, it starts at the folder of the pane. A file outside both starts at `~` (your home folder) or at `/`. If the path does not fit in the window, the folders in the middle shrink to `…` first. The file name always shows.
+
+The viewer also shows the state of the file at the right end of the row: `changed` for a file with changes since the last commit, `new` for a file that git does not know, `staged` for a file with staged changes, and `reloaded` after the file changed on disk, until you press a key. The colors are the colors of the project tree. The state comes from the git run that the viewer already does after its first frame. Drawing the path starts no git command, and the first frame does not get slower.
+
+A click on a folder of the path shows that folder in the [folder view](#view-a-folder). `q` there comes back to the file. In the folder view, a click on a folder of the path goes to that folder, with the cursor on the folder that you came from.
+
+The row takes one line of the window. To get the line back, run `hopen --breadcrumbs off` (or `on`), or choose "Layout: Show or hide the path at the top of the viewer, the folder view, and the reader" in the palette. `hopen --breadcrumbs` with no value shows the choice. The variable `HOPEN_BREADCRUMBS` wins over the saved choice. The choice is the file `~/.config/hopen/breadcrumbs`. A screen that is open keeps its choice until you start it again. A window with fewer than 6 rows has no path row.
 
 ### File icons
 

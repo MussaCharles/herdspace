@@ -15,7 +15,7 @@ import os
 import signal
 import time
 
-from . import cells, core, icons, mode, pager, ui
+from . import cells, core, crumbs, icons, mode, pager, ui
 
 PLACES_KEPT = 200  # The list keeps the place of this many folders while it runs.
 CHECK = 1.0  # The list looks for a change of the folder or of git after this many idle seconds.
@@ -25,7 +25,7 @@ GLYPHS = {"add": "▎", "chg": "▎", "del": "▁"}
 MARK_STYLES = {"add": "mark_add", "chg": "mark_change", "del": "mark_delete"}
 UNITS = ("B", "K", "M", "G", "T")
 HELP = ("j k: move   Enter l →: open   h ← Backspace -: up a folder   space b: page   g G: top, end   "
-        "/ n N: search   i: ignored files   e: edit   r: load again   q: quit")
+        "/ n N: search   i: ignored files   click a folder of the path at the top: go there   e: edit   r: load again   q: quit")
 
 
 # The folder -----------------------------------------------------------------
@@ -145,6 +145,7 @@ class FolderView(pager.Pager):
         self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
         self.icons = icons.enabled(home)
         self.icon_codes = icons.codes(look) if self.icons else {}
+        self.show_crumbs = crumbs.enabled(home)
         self.show_ignored = False
         self.places = {}  # {folder: (top, chosen name)} while the list runs.
         self.git_busy = self.git_again = False
@@ -158,6 +159,8 @@ class FolderView(pager.Pager):
         mode.apply_ui(look)
         self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
         self.icon_codes = icons.codes(look) if self.icons else {}
+        if self.crumbs:
+            self.crumbs.forget()
         self.rows_cache = {}
 
     # The folder --------------------------------------------------------------
@@ -166,6 +169,7 @@ class FolderView(pager.Pager):
         """Show the folder PATH, with the cursor on the entry CHOOSE, or where
         it was the last time."""
         self.path = path
+        self.crumbs = crumbs.for_path(path, self.home, on=self.show_crumbs)
         self.all = read_folder(path)
         self.seen = self.stamp()
         self.marks, self.ignored, self.in_repo, self.git_dir, self.git_seen = {}, set(), False, "", None
@@ -219,7 +223,8 @@ class FolderView(pager.Pager):
 
     def layout(self):
         self.rows, self.cols, _ = pager.terminal_size(self.fd_out)
-        self.height = max(1, self.rows - 1)
+        self.head = 1 if self.crumbs and self.rows >= crumbs.MIN_ROWS else 0
+        self.height = max(1, self.rows - 1 - self.head)
         self.top = max(0, min(self.top, self.bottom()))
         self.keep_cursor()
         self.target = None
@@ -289,12 +294,23 @@ class FolderView(pager.Pager):
             start += len(needle)
         return out
 
+    def header(self):
+        """The header row: the path of the folder."""
+        icon = None
+        if self.icons:
+            glyph, family = icons.folder_icon(os.path.basename(self.path), True)
+            icon = (glyph, self.icon_codes[family])
+        return "\033[1;1H\033[2K" + self.crumbs.build(self.cols, icon)
+
     def draw(self):
         out = ["\033[?2026h"]
         total = len(self.entries)
+        head = self.head
+        if head:
+            out.append(self.header())
         for y in range(self.height):
             k = self.top + y
-            out.append(f"\033[{y + 1};1H\033[2K")
+            out.append(f"\033[{y + 1 + head};1H\033[2K")
             if k < total:
                 out.append(self.row(k))
             elif k == 0:
@@ -472,9 +488,12 @@ class FolderView(pager.Pager):
         if kind == "wheel":
             self.move(where[0])
         elif kind == "click":
-            row, _ = where
-            k = self.top + row - 1
-            if row <= self.height and k < len(self.entries):
+            row, col = where
+            if self.head and row == 1:
+                self.click_header(col)
+                return
+            k = self.top + row - 1 - self.head
+            if row - self.head <= self.height and k < len(self.entries):
                 if k == self.cursor:
                     self.open_entry()
                 else:
@@ -587,14 +606,34 @@ class FolderView(pager.Pager):
             return True
         return self.handle(key)
 
+    def click_header(self, col):
+        """A click on a folder part of the header shows that folder."""
+        path = self.crumbs.folder_at(col) if self.crumbs else ""
+        if not path or path == self.path:
+            return
+        self.keep_place()
+        here = self.path
+        try:
+            below = os.path.relpath(here, path).split(os.sep)[0]
+            self.open_folder(path, choose="" if below.startswith("..") else below)
+        except OSError as error:
+            self.message = f"Cannot read {os.path.basename(path)}: {error.strerror}."
+            self.open_folder(here)
+        self.layout()
+        self.start_git()
+
+    def run_inside(self):
+        """Show the folder in a terminal that the caller set up already."""
+        self.start_git()
+        self.layout()
+        self.wait_git(WAIT_GIT)
+        self.loop()
+
     def run(self):
         previous = signal.signal(signal.SIGWINCH, lambda *_: self.wake(b"r"))
         self.enter()
         try:
-            self.start_git()
-            self.layout()
-            self.wait_git(WAIT_GIT)
-            self.loop()
+            self.run_inside()
         finally:
             self.leave()
             signal.signal(signal.SIGWINCH, previous)

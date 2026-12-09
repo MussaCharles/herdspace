@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import icons, look, mode, panes, prefix, templates, terminal, treepane, ui
+from .. import crumbs, icons, look, mode, panes, prefix, templates, terminal, treepane, ui
 from . import then_wait
 
 # The text size belongs to the terminal on the computer of the person, not to
@@ -25,6 +25,12 @@ ICON_CHOICES = [
     ("auto", "Show them in Ghostty and in Herdr, and hide them in a terminal that is not known"),
 ]
 assert tuple(value for value, _ in ICON_CHOICES) == icons.CHOICES
+# The choices of "Show or hide the path at the top of the viewer". See crumbs.py.
+CRUMB_CHOICES = [
+    ("on", "Show the path at the top"),
+    ("off", "Hide the path, for one more line of text"),
+]
+assert tuple(value for value, _ in CRUMB_CHOICES) == crumbs.CHOICES
 
 
 def template_dir(home):
@@ -48,6 +54,8 @@ def items(ctx):
     ctx.add("text-size", "Layout", "Change the text size", "Cmd+= Cmd+- Cmd+0")
     ctx.add("icons", "Layout", "Show or hide the file icons of the tree, the folder view, and quick open",
             "hopen --icons")
+    ctx.add("breadcrumbs", "Layout", "Show or hide the path at the top of the viewer, the folder view, and the reader",
+            f"hopen --breadcrumbs, now {crumbs.setting(ctx.home)}")
     ctx.add("view-theme", "Layout", "Choose the colors of the viewer, the folder view, the tree, and the reader",
             f"now {mode.setting(ctx.home)}")
 
@@ -108,6 +116,18 @@ def file_icons(ctx, action):
     return then_wait(ctx.self_path, "--icons", pick)
 
 
+def path_header(ctx, action):
+    """Choose on or off for the path at the top of the viewer, and show the result."""
+    rows = "\n".join(f"{value}\t{label}" for value, label in CRUMB_CHOICES)
+    try:
+        pick = ui.choose("Path at the top", rows)
+    except ui.NoItem:
+        pick = ""
+    if not pick:
+        return 0
+    return then_wait(ctx.self_path, "--breadcrumbs", pick)
+
+
 def view_theme(ctx, action):
     """Choose a theme for the viewer, the folder view, the tree, and the reader
     (or herdr, to follow Herdr), with a sample of each, and show the result."""
@@ -132,5 +152,6 @@ ACTIONS = {
     "templates": lambda ctx, action: then_wait(ctx.self_path, "--templates"),
     "text-size": text_size,
     "icons": file_icons,
+    "breadcrumbs": path_header,
     "view-theme": view_theme,
 }

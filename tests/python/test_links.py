@@ -50,6 +50,9 @@ class RenderLinksTest(unittest.TestCase):
 
 class FollowTest(unittest.TestCase):
     def setUp(self):
+        env = mock.patch.dict(os.environ, {"HOPEN_BREADCRUMBS": "off"})  # These tests count the rows of the text.
+        env.start()
+        self.addCleanup(env.stop)
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         os.makedirs(os.path.join(self.tmp, "docs"))

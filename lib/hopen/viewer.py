@@ -25,7 +25,7 @@ import signal
 import sys
 import time
 
-from . import cells, clipboard, core, finder, mode, pager, previews, syntax, ui
+from . import cells, clipboard, core, crumbs, finder, mode, pager, previews, syntax, ui
 
 TAB = 4  # The viewer shows a tab as spaces to the next multiple of TAB.
 CAP = 5000  # The viewer colors only the first CAP characters of a line.
@@ -48,7 +48,7 @@ FG_RESET = "\033[39m"
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
 SGR = re.compile(r"\033\[([0-9;]*)m")
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   "
-        "c: other changes   / ?: search   n N: next match   : or Ctrl+G: go to a line   Backspace: back   click: choose a line   "
+        "c: other changes   / ?: search   n N: next match   : or Ctrl+G: go to a line   Backspace: back   click: choose a line, or a folder of the path at the top   "
         "yp yl yy: copy path, path:line, line (P L: relative)   v: select lines   p: own pane   "
         "e: edit at the line   r: load again   F1 g?: this help   q: quit")
 USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"
@@ -162,6 +162,20 @@ def git_marks(path, changes="head"):
     return parse_diff(out.stdout), git_dir
 
 
+def git_staged(path):
+    """True when the file PATH has staged changes. One more git command, in
+    the thread of git, after the first frame."""
+    import subprocess
+    folder, name = os.path.split(os.path.abspath(path))
+    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C", GIT_TERMINAL_PROMPT="0")
+    try:
+        done = subprocess.run(["git", "-C", folder, "diff", "--cached", "--quiet", "--no-ext-diff", "--", name],
+                              capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=GIT_TIME)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 1
+
+
 def bat_spans(path, theme, lines):
     """The spans of each line, colored by bat, for a file with no table of
     syntax.py. A span holds the SGR code of bat as its style. A line whose
@@ -219,7 +233,10 @@ class Viewer(pager.Pager):
         self.key = os.path.abspath(path)
         self.name = cells.CONTROL.sub("", os.path.basename(path))
         self.look = look
-        self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
+        self.codes = {style: ui.sgr(color) for style, color in mode.tree_colors(look).items()}
+        self.crumbs = crumbs.for_path(path, home)  # The header with the path, or None when it is off.
+        self.icon = self.file_icon(look)
+        self.staged = self.untracked = self.reloaded = False
         self.changes = self.settings.get("changes") if self.settings.get("changes") in CHANGES else "head"
         self.start_line, self.start_query = line, query
         self.left = 0  # The first cell of the text on the screen: h and l move it.
@@ -300,7 +317,8 @@ class Viewer(pager.Pager):
 
     def layout(self):
         self.rows, self.cols, _ = pager.terminal_size(self.fd_out)
-        self.height = max(1, self.rows - 1)
+        self.head = 1 if self.crumbs and self.rows >= crumbs.MIN_ROWS else 0
+        self.height = max(1, self.rows - 1 - self.head)
         self.text_width = max(1, self.cols - self.number_width - 2)
         self.top = max(0, min(self.top, self.bottom()))
         self.target = None
@@ -369,12 +387,42 @@ class Viewer(pager.Pager):
         self.rows_cache[k] = found
         return found
 
+    def file_icon(self, look):
+        """(glyph, color code) of the icon in front of the file name in the
+        header, or None when the icons are off or there is no header."""
+        if not self.crumbs:
+            return None
+        from . import icons
+        if not icons.enabled(self.home):
+            return None
+        glyph, family = icons.file_icon(self.name)
+        return glyph, icons.codes(look)[family]
+
+    def header(self):
+        """The header row: the path of the file, and its state at the right
+        end. The state comes from the data that the viewer has: the git
+        thread, and the check of the file."""
+        state = []
+        codes = self.codes
+        if self.untracked:
+            state.append(("new", codes["t_new"]))
+        elif self.marks:
+            state.append(("changed", codes["t_mod"]))
+        if self.staged:
+            state.append(("staged", codes["t_add"]))
+        if self.reloaded:
+            state.append(("reloaded", codes["head"]))
+        return "\033[1;1H\033[2K" + self.crumbs.build(self.cols, self.icon, tuple(state))
+
     def draw(self):
         out = ["\033[?2026h"]
         total = len(self.lines)
+        head = self.head
+        if head:
+            out.append(self.header())
         for y in range(self.height):
             k = self.top + y
-            out.append(f"\033[{y + 1};1H\033[2K")
+            out.append(f"\033[{y + 1 + head};1H\033[2K")
             if k < total:
                 out.append(self.row(k))
         out.append(self.status())
@@ -678,6 +726,7 @@ class Viewer(pager.Pager):
     def handle(self, key):
         """Act on KEY. Returns False to quit."""
         self.message = ""
+        self.reloaded = False
         if not (isinstance(key, tuple) and key[0] in ("wheel", "hwheel")):
             self.target = None  # A key stops a wheel scroll where it is.
         if isinstance(key, tuple):
@@ -769,9 +818,12 @@ class Viewer(pager.Pager):
         elif kind == "hwheel":
             self.move_left(where[0] * 2)
         elif kind == "click":
-            row, _ = where
-            k = self.top + row - 1
-            if row <= self.height and k < len(self.lines):
+            row, col = where
+            if self.head and row == 1:
+                self.click_header(col)
+                return
+            k = self.top + row - 1 - self.head
+            if row - self.head <= self.height and k < len(self.lines):
                 self.choose(k + 1)
                 self.message = f"Line {k + 1}.   e: edit at this line"
 
@@ -787,8 +839,11 @@ class Viewer(pager.Pager):
 
         def job():
             try:
-                self.git_result = git_marks(self.path, changes)
+                result = git_marks(self.path, changes)
+                self.staged_result = result[0] is not None and git_staged(self.path)
+                self.git_result = result
             except Exception:  # The viewer must keep running.
+                self.staged_result = False
                 self.git_result = (None, "")
             self.git_busy = False
             self.wake(b"g")
@@ -799,6 +854,8 @@ class Viewer(pager.Pager):
         marks, git_dir = self.git_result if self.git_result else (None, "")
         self.in_repo = marks is not None
         self.git_dir = git_dir
+        self.untracked = marks == "untracked"
+        self.staged = bool(getattr(self, "staged_result", False))
         if marks == "untracked":
             marks = {n: "add" for n in range(1, len(self.lines) + 1)}
         self.marks = marks or {}
@@ -825,7 +882,10 @@ class Viewer(pager.Pager):
         before = mode.kind(self.look)
         super().apply_look(look)
         mode.apply_ui(look)
-        self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
+        self.codes = {style: ui.sgr(color) for style, color in mode.tree_colors(look).items()}
+        self.icon = self.file_icon(look)
+        if self.crumbs:
+            self.crumbs.forget()
         self.rows_cache = {}
         if self.bat is not None and mode.kind(look) != before:
             self.bat = None  # The colors of bat belong to the light or dark kind.
@@ -892,6 +952,7 @@ class Viewer(pager.Pager):
             self.settling_stamp = None
             span = self.reload()
             self.message = f"Changed on disk: {span}" if span else ""
+            self.reloaded = bool(span)
             return True
         self.settling = 0.0
         self.settling_stamp = None

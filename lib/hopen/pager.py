@@ -17,6 +17,7 @@ import json
 import os
 import re
 import select
+import signal
 import struct
 import termios
 import time
@@ -177,6 +178,9 @@ class Pager:
     self.rows, self.cols, and self.height (the rows of the text) in its
     layout, and defines total(), draw(), and handle(key)."""
 
+    head = 0  # The rows of the header at the top (crumbs.py): 0 or 1. The text starts below them.
+    crumbs = None  # The header of the path, or None.
+
     def __init__(self, state_dir, fd_in=0, fd_out=1, pipe=None):
         self.state_dir = state_dir
         self.fd_in, self.fd_out = fd_in, fd_out
@@ -214,6 +218,31 @@ class Pager:
         return (f"\033[{self.rows};1H\033[2K" + cells.bg(ui.UI_ROW) + cells.BOLD + ui.sgr(ui.UI_ACCENT) + left
                 + cells.RESET + cells.bg(ui.UI_ROW) + ui.sgr(ui.UI_DIM) + middle + " " * gap
                 + ui.sgr(ui.UI_FG) + right + " " + cells.RESET)
+
+    def click_header(self, col):
+        """A click at column COL of the header: a folder part shows that
+        folder in the folder view."""
+        path = self.crumbs.folder_at(col) if self.crumbs else ""
+        if path:
+            self.show_folder(path)
+
+    def show_folder(self, path):
+        """Show the folder PATH in the folder view, in this terminal. The
+        person comes back here with q."""
+        from . import folder
+        try:
+            view = folder.FolderView(path, self.home, self.fd_in, self.fd_out, look=self.look or "dark")
+        except OSError as error:
+            self.message = f"Cannot read {os.path.basename(path)}: {error.strerror}."
+            return
+        view.saved = getattr(self, "saved", None)
+        previous = signal.signal(signal.SIGWINCH, lambda *_: view.wake(b"r"))
+        try:
+            view.run_inside()
+        finally:
+            signal.signal(signal.SIGWINCH, previous)
+            view.close()
+        self.layout()
 
     # Settings ----------------------------------------------------------------
 

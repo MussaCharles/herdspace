@@ -213,6 +213,12 @@ class ImageTest(unittest.TestCase):
 
 
 class ReaderTest(unittest.TestCase):
+    def setUp(self):
+        # These tests check the rows of the text, so they have no header. HeaderTest has one.
+        env = mock.patch.dict(os.environ, {"HOPEN_BREADCRUMBS": "off"})
+        env.start()
+        self.addCleanup(env.stop)
+
     def reader(self, text, rows=20, cols=80, **options):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
