@@ -27,6 +27,7 @@ import sys
 import time
 
 from . import cells, core, crumbs, diffview, finder, mode, pager, previews, scrollpast, syntax, ui
+from .gitmarks import GIT_TIME, GLYPHS, HUNK, MARK_STYLES, git_marks, git_staged, parse_diff  # noqa: F401  (viewer.X)
 from .interact import EDGE, MULTI, Interact  # noqa: F401  (MULTI: used as viewer.MULTI)
 
 TAB = 4  # The viewer shows a tab as spaces to the next multiple of TAB.
@@ -40,14 +41,10 @@ CACHE = 8192  # The viewer keeps the colors of at most this many lines.
 CHECK = 0.25  # The viewer looks for a change of the file or of git after this many idle seconds.
 SETTLE = 0.1  # After a change, it looks again after this long, and loads the file when it did not change again...
 LONGEST = 1.0  # ...but never later than this after the first change, so that a long write still shows.
-GIT_TIME = 10  # git stops after this many seconds.
 REPLACEMENT = "�"
-GLYPHS = {"add": "▎", "chg": "▎", "del": "▁"}
-MARK_STYLES = {"add": "mark_add", "chg": "mark_change", "del": "mark_delete"}
 CHANGES = {"head": "since the last commit", "unstaged": "not staged yet"}
 BAT_THEMES = {"dark": "Dracula", "light": "OneHalfLight", "auto": "ansi"}
 FG_RESET = "\033[39m"
-HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
 SGR = re.compile(r"\033\[([0-9;]*)m")
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   D: diff colors   "
         "c: other changes   / ?: search   n N: next match   : go to a line   Backspace: back   click: line or path folder   "
@@ -110,75 +107,6 @@ def split_target(target):
 
 
 # git ------------------------------------------------------------------------
-
-def parse_diff(out):
-    """{line: "add" | "chg" | "del"} from the output of git diff -U0. "del" is
-    on the line above the removed lines, or on line 1 for a removal at the
-    top."""
-    marks = {}
-    for m in HUNK.finditer(out):
-        old_n = int(m.group(2)) if m.group(2) is not None else 1
-        start = int(m.group(3))
-        new_n = int(m.group(4)) if m.group(4) is not None else 1
-        if new_n == 0:
-            marks.setdefault(max(start, 1), "del")
-        else:
-            kind = "add" if old_n == 0 else "chg"
-            for n in range(start, start + new_n):
-                marks[n] = kind
-    return marks
-
-
-def git_marks(path, changes="head"):
-    """(marks, git_dir) of the file PATH. MARKS is a dict as parse_diff
-    returns it, "untracked" for a new file that git does not know, or None
-    outside a repository. CHANGES is "head" (the changes since the last
-    commit) or "unstaged" (the changes that are not staged yet). GIT_DIR is
-    the absolute path of the .git folder, or ""."""
-    import subprocess  # Only in the thread of git, after the first frame.
-    folder, name = os.path.split(os.path.abspath(path))
-    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C", GIT_TERMINAL_PROMPT="0")
-
-    def git(*args):
-        try:
-            return subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, errors="replace",
-                                  env=env, stdin=subprocess.DEVNULL, timeout=GIT_TIME)
-        except (OSError, subprocess.SubprocessError):
-            return None
-
-    top = git("rev-parse", "--absolute-git-dir")
-    if not top or top.returncode != 0:
-        return None, ""
-    git_dir = top.stdout.strip()
-    new = git("ls-files", "--others", "--exclude-standard", "-z", "--", name)
-    if new and new.returncode == 0 and new.stdout:
-        return "untracked", git_dir
-    args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-U0"]
-    if changes == "head":
-        head = git("rev-parse", "--verify", "-q", "HEAD")
-        # A repository with no commit yet: the changes since the index.
-        args += ["HEAD"] if head and head.returncode == 0 else ["--cached"]
-    out = git(*args, "--", name)
-    if not out or out.returncode != 0:
-        return {}, git_dir
-    marks = diffview.Marks(parse_diff(out.stdout))
-    marks.hunks = diffview.parse_hunks(out.stdout)
-    return marks, git_dir
-
-
-def git_staged(path):
-    """True when the file PATH has staged changes. One more git command, in
-    the thread of git, after the first frame."""
-    import subprocess
-    folder, name = os.path.split(os.path.abspath(path))
-    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", LC_ALL="C", GIT_TERMINAL_PROMPT="0")
-    try:
-        done = subprocess.run(["git", "-C", folder, "diff", "--cached", "--quiet", "--no-ext-diff", "--", name],
-                              capture_output=True, env=env, stdin=subprocess.DEVNULL, timeout=GIT_TIME)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return done.returncode == 1
-
 
 def bat_spans(path, theme, lines):
     """The spans of each line, colored by bat, for a file with no table of
