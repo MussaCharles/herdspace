@@ -133,6 +133,7 @@ tests/run-release-check.sh --version 0.5.0
 - When a check fails only on CI, add a dump to the failure: the screen of the pane (`herdr pane read`), and `herdr pane process-info`. Read the dump before you change the code.
 - In a container, a test from a git worktree fails "release build". The `.git` file of a worktree points to a path outside the container. Run the test from a normal clone.
 - Find the real cause of a failed test before you add code. Code that answers the terminal queries of fzf did not fix a fzf test, because the cause was a race. The code was removed again.
+- A test that starts a process in its own group, sends it a signal, and runs `wait` must bound each wait: wait for the ready mark with a limit, and after the signal poll `kill -0` with a limit, then `kill -KILL` the group and fail with a message. `tests/test-partial-setup.sh` once hung a CI job for 13 minutes in a bare `wait` (issue 524); I could not reproduce it in 300 rounds at 1 CPU or at 0.08 CPU, so the bound is also the diagnosis.
 
 ## Rules
 
