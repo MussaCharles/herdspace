@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-09
+
 ### Added
 
 - The code viewer finds the symbols of a file with no language server: functions, classes, structs, enums, traits, protocols, extensions, constants, Markdown headings, and the keys of the top two levels of YAML, TOML, and JSON, from a few definition patterns for each language in `lib/hopen/syntax.py`. A definition in a comment or a string does not count, and a method shows under its class. The scan runs in a thread after the first frame (about 0.13 seconds for 100,000 lines).
@@ -683,7 +685,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.33.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.34.0...HEAD
+[0.34.0]: https://github.com/MussaCharles/herdspace/compare/0.33.0...0.34.0
 [0.33.0]: https://github.com/MussaCharles/herdspace/compare/0.32.0...0.33.0
 [0.32.0]: https://github.com/MussaCharles/herdspace/compare/0.31.0...0.32.0
 [0.31.0]: https://github.com/MussaCharles/herdspace/compare/0.30.1...0.31.0
