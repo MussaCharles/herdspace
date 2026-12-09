@@ -204,13 +204,16 @@ class SchemeTest(unittest.TestCase):
                          ("#243e4a", "#1f2231", "#4a272f", "#394b70"))
 
 
-class SettingTest(Base):
+class Isolated(Base):
     def setUp(self):
         super().setUp()
         # XDG_CONFIG_HOME, when set (as in CI), wins over the home folder: keep the files in the test home.
         patch = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": os.path.join(self.home, ".config")})
         patch.start()
         self.addCleanup(patch.stop)
+
+
+class SettingTest(Isolated):
 
     def test_the_defaults_and_the_saved_choice(self):
         self.assertEqual(syntaxstyle.setting(self.home, "style", {}), "herdspace")
@@ -277,7 +280,7 @@ class SettingTest(Base):
         self.assertEqual(mode.STYLE, "herdspace", "a sample does not change the style")
 
 
-class PaintTest(Neovim, Base):
+class PaintTest(Neovim, Isolated):
     """The painted background: every cell, after a resize, and on leaving."""
 
     def viewer(self, text, name="a.py", look_name="tokyo-night", rows=12, cols=60, **options):
@@ -384,7 +387,7 @@ class PaintTest(Neovim, Base):
         self.assertEqual(mode.STYLE, "neovim")
 
 
-class ViewerLookTest(Neovim, Base):
+class ViewerLookTest(Neovim, Isolated):
     def viewer(self, text, name="a.py", rows=14, cols=60, **options):
         path = write(os.path.join(self.dir, name), text)
         v = viewer.Viewer(path, self.home, look="tokyo-night", **options)
