@@ -77,6 +77,11 @@ class Interact:
         """Choose LINE (from 1)."""
         self.line = line
 
+    def side_click(self, row, col):
+        """A click at the screen position (ROW, COL): True when a pane beside
+        the text handled it, so that the text does not."""
+        return False
+
     # Copy --------------------------------------------------------------------
 
     def shown_path(self, relative):
@@ -223,6 +228,8 @@ class Interact:
         the same place selects a word, and a third one a line."""
         if self.head and row == 1:
             self.click_header(col)
+            return
+        if self.side_click(row, col):
             return
         found = None if self.blocked(row) else self.point(row, col, False)
         self.set_sel(None)

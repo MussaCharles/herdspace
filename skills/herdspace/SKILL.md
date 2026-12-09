@@ -30,6 +30,8 @@ If `hopen --version` fails, herdspace is not installed. `hopen` needs Python 3.1
 | Show or hide the file icons of the tree, the folder list, and quick open, and the icons before the names of the workspaces (a list, a workspace file, one folder) | `hopen --icons on`, `off`, or `auto` |
 | Show or hide the path at the top of the viewer, the folder view, and the reader (`src › app › user.py`, with the git state of the file) | `hopen --breadcrumbs on` or `off` |
 | Select text in the viewer, and copy it | Drag with the left button (a double click: a word, a triple click: a line). Shift+drag is the selection of the terminal. |
+| Go to a symbol (a function, a class, a heading) in the viewer, or show its outline | `gs`, `go`, and `]]`, `[[` for the next symbol of the top level |
+| Fold the code in the viewer | `za` toggle, `zc` close, `zo` open, `zM` close all, `zR` open all |
 | Change how many lines the viewer and the folder view scroll past the end of the file (default 3) | `hopen --scroll-past 5`, `hopen --scroll-past 0` for none |
 | Choose how the viewer shows the git changes (backgrounds and deleted lines, backgrounds only, or the strip only) | `hopen --diff full`, `colors`, or `strip`, or `D` in the viewer |
 | Copy, select with the mouse, see the git changes, and switch to the source in the Markdown reader | `yy`, `yp`, `yl`, `ys`, `v`, a drag, and `m` in `hopen --read FILE.md`. `m` in `hopen --view FILE.md` shows it rendered. |
