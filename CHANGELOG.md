@@ -4,8 +4,11 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-09
+
 ### Added
 
+- Copy from the code viewer and the project tree. In the viewer, `yp` copies the absolute path of the file, `yP` the path relative to the folder of the viewer, `yl` the path and line (`path:line`) of the chosen line, `yL` the same with the relative path, and `yy` the text of the line. `v` starts a selection of lines from the chosen line, the movement keys change its end, `y` copies the selected text, and `l` or `L` copy `path:first-last`. In the project tree, `yp` copies the absolute path of the row and `yP` the path from the top of the tree. Every copy writes the OSC 52 escape, so it reaches the clipboard of your own computer over SSH, and on the computer that you sit at it also runs `pbcopy`, `wl-copy`, `xclip`, or `xsel`. See docs/files.md.
 - Icons for workspaces, as VS Code shows them. A workspace that `hopen` opens gets an icon before its name in the Herdr sidebar: one icon for a project of a `herdspace.toml`, one for a project of a VS Code workspace file, and one for a single folder. A project can set its own icon with `icon = "..."` in `herdspace.toml`, or with `"hopen.icon": { "name": "..." }` in a `.code-workspace` file, and `"none"` shows the name only. `hopen --list`, the palette, the list menu, and the picker of `hopen --open` show the same icons. The icons follow `hopen --icons`, and `hopen --convert` keeps them.
 - `hopen --open` opens a file, a folder, or a workspace from one picker, as File > Open, Open Folder, Open Workspace from File, and Open Recent of VS Code. In Herdr, press `Cmd+O` on a Mac, or `Alt+Space`, then `Shift+O` (the key `Ctrl+Shift+O` stays with quick open for folders and the split of Ghostty on Linux). The palette has the action "Projects: Open a file, a folder, or a workspace". The picker starts in the folder of the pane and lists the folders first, then the files, with their icons. Typing filters the list, `Enter` goes into a folder or opens a file, `Tab` opens the folder under the cursor, `Backspace` on an empty filter goes up, and a path that you type and end with `/` goes there. A file opens as quick open opens it. A folder opens as a workspace with the project tree on the left, or focuses the workspace that has it already. A `herdspace.toml` or `.code-workspace` file opens its session with all its projects: the projects join the session of the pane when the list names it, and a list of another session starts in the background and shows how to see it. The group Recent at the top lists the last folders and workspaces. The picker draws its first frame from the first 400 entries and reads a large folder to its end in the background: 1.3 ms to the first frame and 22 ms from the start of the process to the first frame for a folder of 5,000 entries, and a key of the filter takes 2 ms there. See [Open a file, a folder, or a workspace](docs/hopen.md#open-a-file-a-folder-or-a-workspace).
 - `hopen --edit [FILE[:LINE]]` opens a file in your editor at the line. With no file, it lists the files of the folder first. The palette action "Files: Edit a file in your editor" does the same. The editor is `HOPEN_EDITOR` (for herdspace only), then the editor that `herdspace editor COMMAND` saved, then `$VISUAL`, then `$EDITOR`, then `nano`, or `vi` when there is no `nano`. `nvim`, `vim`, `vi`, and `nano` get `+LINE`, `hx` and `micro` get `FILE:LINE`, and `code` gets `--goto FILE:LINE`.
@@ -650,7 +653,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.31.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.32.0...HEAD
+[0.32.0]: https://github.com/MussaCharles/herdspace/compare/0.31.0...0.32.0
 [0.31.0]: https://github.com/MussaCharles/herdspace/compare/0.30.1...0.31.0
 [0.30.1]: https://github.com/MussaCharles/herdspace/compare/0.30.0...0.30.1
 [0.30.0]: https://github.com/MussaCharles/herdspace/compare/0.29.0...0.30.0
