@@ -17,17 +17,17 @@ Scope: each guide of herdspace, in groups. herdspace helps you stay in the loop 
 
 - [Move around](navigation.md): workspaces, tabs, the focus between panes, the Goto picker and the keys of the lists, folder jumps, and the mouse.
 - [Panes and layout](layout.md): split, swap, resize, zoom, and close panes, templates, and scroll, search, and copy.
-- [Files and the editor](files.md): quick open, find and search, the editor that you choose, and Markdown.
+- [Files and the editor](files.md): quick open, find and search, and the editor that you choose. It also covers reading: the [Markdown reader](files.md#read-a-markdown-file), the [code viewer](files.md#view-a-file-of-code) with its [symbols, outline, and folds](files.md#symbols-the-outline-and-folds), the [folder view](files.md#view-a-folder), the [project tree](files.md#the-project-tree), and [file icons](files.md#file-icons).
 - [Git and worktrees](git.md): lazygit, and one worktree for each agent.
 - [Sessions](sessions.md): open all projects, start, leave, return, stop, and delete.
 - [Agents](agents.md): agents in panes.
 
 ## Use
 
-- [hopen guide](hopen.md): write a list, its settings, the commands, the [command palette](hopen.md#the-command-palette) with its [Docker](hopen.md#docker) and [System](hopen.md#system) groups, and how to install, update, or remove `hopen`.
+- [hopen guide](hopen.md): write a list, its settings, the commands, the [command palette](hopen.md#the-command-palette) with its [Docker](hopen.md#docker) and [System](hopen.md#system) groups, the [Open picker](hopen.md#open-a-file-a-folder-or-a-workspace), the [workspace icons](hopen.md#workspace-icons), and how to install, update, or remove `hopen`.
 - [Templates and panes](templates.md): each template, how to add your own, and videos of the pane keys.
 - [Keyboard shortcuts](keyboard-shortcuts.md): the keys that the setup changes, and how to keep the keys of your terminal.
-- [Theme and colors](look.md): choose the light or dark mode, and change the Herdr theme and its accent color, from the palette or with `herdspace mode`, `herdspace theme`, and `herdspace color`.
+- [Theme and colors](look.md): choose the light or dark mode, and change the Herdr theme and its accent color, from the palette or with `herdspace mode`, `herdspace theme`, and `herdspace color`. It also covers [the colors of the viewer](look.md#the-colors-of-the-viewer-the-tree-and-the-reader).
 - [Cheat sheet](cheat-sheet.md): the daily commands, the words, the direct keys, and the problems, with a [table of the task pages](cheat-sheet.md#by-task) and links to the official Herdr docs.
 - [From VS Code](vscode.md): the herdspace command or key for each VS Code action.
 - [From tmux](tmux.md): the Herdr command or key for each tmux action, and how to run agents side by side.

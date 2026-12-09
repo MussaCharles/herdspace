@@ -29,7 +29,9 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
 
 - Open: `hopen` opens each project of a list as a Herdr workspace, with named panes for the agents, the tests, and a shell. A list is a `herdspace.toml` file or a VS Code workspace file.
 - Find: the command palette has every action in groups (`Cmd+Shift+P`). Quick open finds a file (`Cmd+P`), and the search finds text in the files.
-- Read: `hopen --read` shows a Markdown file as it looks, with its images, a table of contents, and search. It is fast, because the terminal gets each image only once. `hopen --view` does the same for a file of code, with syntax colors and the git changes.
+- Read: `hopen --read` shows a Markdown file as it looks, with its images, a table of contents, and search. It is fast, because the terminal gets each image only once. `m` switches between the rendered file and its source.
+- View code: `hopen --view` shows a file of code with syntax colors, line numbers, and the git changes as colors. It has search, a list of symbols (`gs`), an outline pane (`go`), folds, the git blame of a line (`gb`), copy keys, and mouse selection. It never changes the file. `Enter` on a file in the project tree (`Cmd+B`) shows it there. See [View a file of code](docs/files.md#view-a-file-of-code).
+- Edit: herdspace installs no editor. Press `e` in the viewer to open the file in your own editor at the chosen line. See [Edit a file](docs/files.md#edit-a-file).
 - Review: lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and the folder view side by side.
 - Watch the machine: the Docker and System groups of the palette show the containers, the disks, the memory, the CPU, and the ports, with colors for the state. Green is good, yellow is a warning, and red is a problem. Safe cleanups free the space of Docker, and keep the volumes and the containers.
 - Add tools: `herdspace add` adds lazydocker, btop, ncdu, and mermaid-cli. The palette opens the first three in a popup, and the reader draws Mermaid diagrams with mermaid-cli.
@@ -147,6 +149,9 @@ Each command runs in a shell on the server. In Herdr, the palette and the keys a
 | `fif TEXT` | Search in the files, and open a result at its line. |
 | `hopen --task test` | Run the task `test` of the current project. With no name, choose from a menu. See [Tasks](docs/hopen.md#tasks). |
 | `hopen --read FILE` | Read a Markdown file, rendered, with its images, a table of contents, and search. See [Read a Markdown file](docs/files.md#read-a-markdown-file). |
+| `hopen --view FILE` | View a file of code, with syntax colors and git changes. With a folder, list its files. See [View a file of code](docs/files.md#view-a-file-of-code). |
+| `hopen --edit FILE:LINE` | Open a file in your editor at a line. See [Edit a file](docs/files.md#edit-a-file). |
+| `hopen --tree` | Show, focus, or hide the project tree on the left, with the git status of each file. In Herdr, `Cmd+B`. See [The project tree](docs/files.md#the-project-tree). |
 | `hopen --ports` | Show the ports that your programs listen on, and their projects. |
 | `hopen --apply grid` | Split the current tab with a template. |
 | `herdspace update` | Update herdspace to the latest release. See [Update](#update). |

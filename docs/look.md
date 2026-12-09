@@ -74,7 +74,7 @@ To use a theme in the views that is not the theme of Herdr, choose it in the com
 hopen --theme gruvbox
 ```
 
-`hopen --theme herdr` follows Herdr again, and `hopen --theme` with no name shows the choice, the colors that show now, and the list of the themes. The variable `HOPEN_THEME` wins over the saved choice. The choice is the file `~/.config/hopen/theme`. The icons of the tree and the folder list use the colors of the same palette (see [File icons](files.md#file-icons)).
+`hopen --theme herdr` follows Herdr again, and `hopen --theme` with no name shows the choice, the colors that show now, and the list of the themes. The variable `HOPEN_THEME` wins over the saved choice. The choice is the file `~/.config/hopen/theme`. The icons of the tree and the folder list use the colors of the same palette (see [File icons](files.md#file-icons)). Two other choices change the colors of the viewer: [the syntax style](files.md#the-neovim-style), which can paint the background in the look of Neovim with LazyVim, and [the git changes as colors](files.md#git-changes-as-colors).
 
 ## What stays after an update
 
