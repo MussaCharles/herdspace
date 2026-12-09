@@ -126,10 +126,20 @@ class GitTest(Base):
         self.assertEqual(blame.commit_text(path, "f" * 40), "")
 
 
+def release(v):
+    """Close the pipe and the fake terminal of a viewer, so that the tests do not run out of file descriptors."""
+    v.close()
+    try:
+        os.close(v.fd_out)
+    except OSError:
+        pass
+
+
 def make(test, text, name="a.py", rows=14, cols=80):
     path = write(os.path.join(test.dir, name), text)
     v = viewer.Viewer(path, test.home, look="tokyo-night")
     test_viewer.screen(v, rows, cols)
+    test.addCleanup(release, v)
     v.sent = []
     v.send = v.sent.append
     return v
@@ -142,6 +152,11 @@ def with_blame(v, text=SAMPLE):
 
 
 class ViewerTest(Base):
+    def again(self, v):
+        other = viewer.Viewer(v.path, self.home)
+        self.addCleanup(other.close)
+        return other
+
     def frame(self, v):
         v.sent.clear()
         v.draw()
@@ -173,12 +188,12 @@ class ViewerTest(Base):
         self.assertTrue(v.blame_on)
         self.assertEqual(v.top, 0)
         self.assertIn("Jane Doe", self.frame(v))
-        self.assertTrue(viewer.Viewer(v.path, self.home).blame_on, "a new viewer keeps the choice")
+        self.assertTrue(self.again(v).blame_on, "a new viewer keeps the choice")
         v.handle("g")
         v.handle("b")
         self.assertFalse(v.blame_on)
         self.assertNotIn("Jane Doe", self.frame(v))
-        self.assertFalse(viewer.Viewer(v.path, self.home).blame_on)
+        self.assertFalse(self.again(v).blame_on)
 
     def test_gb_puts_the_place_back_after_g(self):
         v = make(self, "".join(f"line {n}\n" for n in range(1, 101)))
