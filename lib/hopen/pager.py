@@ -284,6 +284,12 @@ class Pager:
         """The number of lines."""
         raise NotImplementedError
 
+    def shown(self):
+        """The number of lines of text that the screen holds from the top. A
+        subclass that draws more rows than lines (the deleted lines of git)
+        gives fewer."""
+        return self.height
+
     def bottom(self):
         """The largest top. PAST empty rows show under the last line, but a
         text that fits the screen does not scroll."""
@@ -330,7 +336,7 @@ class Pager:
     def move_key(self, key):
         """Act on a key that moves the text: j k, space b, d u, g G, and the
         arrows. Returns False for another key."""
-        page = max(1, self.height - 2)
+        page = max(1, self.shown() - 2)
         if key in ("j", "down", "\r", "\n", "\x0e", "\x05"):
             self.scroll(1)
         elif key in ("k", "up", "\x10", "\x19"):

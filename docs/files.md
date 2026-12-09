@@ -220,6 +220,16 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 
 `hopen --tree-here [FOLDER]` shows the tree in the current terminal, with no pane. Outside Herdr, the tree cannot open a file or a diff in another pane.
 
+### Git changes as colors
+
+The viewer shows the git changes of the file as background colors, as the diff view of VS Code does. An added line has a green background over the whole width of the text. A changed line has a soft green background, and the characters that changed in it have a stronger green. The lines that git removed show where they were, as lines of their own with a red background and the old text. They have no line number and a `-` in the gutter, and the characters that changed from the new line have a stronger red. The syntax colors stay on top of the backgrounds, and the strip in the gutter stays. The changes are the ones that the strip shows: since the last commit, or not staged yet (`c`).
+
+The deleted lines are not part of the file. A copy, a search, a selection with the mouse or with `v`, and the line numbers never include them, and a click on one chooses nothing. `]` and `[` jump to the next and the previous change, as before.
+
+`D` goes through three modes: the full diff with the deleted lines (the default), the backgrounds with no deleted lines, and the strip only. `hopen --diff full|colors|strip` and the palette action "Layout: Choose how the viewer shows the git changes" set the mode too. `HOPEN_DIFF` in the environment wins over the saved mode, which lives in `~/.config/hopen/diff`. The colors come from the theme (`hopen --theme`): a green and a red over the background of the theme, kept apart from the text colors by a contrast test.
+
+git runs in the background, so the first frame never waits for it: the backgrounds appear when git answers. The changed characters of a line are found only when the line is on the screen.
+
 ### Scroll past the end
 
 At the end of a file, the viewer and the folder view keep the last line 3 lines above the status line, as VS Code does with `editor.scrollBeyondLastLine`. The rows under the last line are empty, with no line numbers and no git marks. `G`, `End`, the wheel, `j`, `Space`, a search match, and a jump to a line near the end all stop at this limit. A file that is shorter than the screen does not scroll. The reader and the project tree do not scroll past the end.
