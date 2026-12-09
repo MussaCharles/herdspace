@@ -24,7 +24,7 @@ srv_user bash -c '
   git add app.py && git -c user.name=demo -c user.email=demo@example.invalid commit -qm first
   python3 - <<PY
 lines = open("app.py").read().split("\n")
-lines[273] = lines[273].replace("settings.get", "settings.pop")
+lines[271] = lines[271].replace("settings.get", "settings.pop")
 lines[266:266] = ["        # A short glide still moves one row each frame.", "        steps = max(1, abs(left) // 2)"]
 del lines[276:278]
 open("app.py", "w").write("\n".join(lines))

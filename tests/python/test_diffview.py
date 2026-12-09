@@ -346,7 +346,7 @@ class ScreenTest(test_viewer.Base):
         self.edit(OLD)
         v = self.open()
         row = v.del_row(0, 0)
-        self.assertEqual(cells.width_of(row), 1 + v.number_width + 2 + v.text_width + 1)
+        self.assertEqual(cells.width_of(row), 1 + v.number_width + 1 + v.text_width + 1)
         self.assertIn("›", row)
 
     def test_the_marks_and_the_status_line_count_the_file_lines(self):

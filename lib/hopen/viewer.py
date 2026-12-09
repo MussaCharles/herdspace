@@ -441,7 +441,7 @@ class Viewer(pager.Pager):
         with a stronger red on the characters that changed."""
         old, partner = self.dels[at][i]
         codes = self.codes
-        out = [codes[MARK_STYLES["del"]] + "-" + cells.RESET, " " * self.number_width, "  "]
+        out = [codes[MARK_STYLES["del"]] + "-" + cells.RESET, " " * self.number_width, " "]
         first, end = self.window(old)
         line = old[first:end]
         back = self.bgs["del"] if self.bgs else ""
