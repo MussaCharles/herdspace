@@ -102,6 +102,16 @@ The contents on the left show where you are: the current heading has a bar and t
 
 ![The reader: the contents on the left, and a search with each result marked](media/reader-search.png)
 
+The reader has the same interaction layer as the [code viewer](#view-a-file-of-code), from one shared module (`lib/hopen/interact.py`), so that both feel like one program:
+
+- `yy` copies the text of the chosen line as it shows (no codes, no image lines, no lines of box drawing), `yp` and `yP` copy the path, `yl` and `yL` copy `path:line` with the line of the Markdown file under the cursor, and `ys` copies the Markdown source of the lines. `v` selects lines, and then `y` copies them as they show and `ys` copies their source.
+- A drag with the mouse selects text, and the release copies it, with the same highlight as in the viewer. A double click selects a word and a triple click a line. A click on a link still follows it, and the line beside the contents still resizes them. `Shift` with the drag is the selection of the terminal.
+- The strip in the gutter shows the git changes: a green bar next to a changed or an added block, and a cyan bar for a changed one. It comes from the same `git diff` as in the viewer, after the first frame.
+- The end of the file scrolls past the last line, as [the viewer does](#scroll-past-the-end). `/`, the path at the top, and the reload on a change of the file work as before.
+- `m` shows the file as code in the viewer, at the same place, with Markdown colors and the git changes as colors. `q` or `m` there come back to the reader, at the line where you stopped. In the viewer, `m` on a Markdown file shows it rendered. `hopen --view FILE.md` opens the source directly, and the palette action "Files: View the source of a Markdown file" does the same.
+
+The reader keeps a map from each rendered line to its line in the file, so that the copy of `path:line`, `ys`, the strip of git, and the switch all use the lines of the file. A paragraph that wraps to more lines than it has in the file is spread over its source lines.
+
 When the output is a pipe or a file, `hopen --read FILE` prints the rendered text with no pager.
 
 ### View a file of code
@@ -232,7 +242,7 @@ git runs in the background, so the first frame never waits for it: the backgroun
 
 ### Scroll past the end
 
-At the end of a file, the viewer and the folder view keep the last line 3 lines above the status line, as VS Code does with `editor.scrollBeyondLastLine`. The rows under the last line are empty, with no line numbers and no git marks. `G`, `End`, the wheel, `j`, `Space`, a search match, and a jump to a line near the end all stop at this limit. A file that is shorter than the screen does not scroll. The reader and the project tree do not scroll past the end.
+At the end of a file, the viewer and the folder view keep the last line 3 lines above the status line, as VS Code does with `editor.scrollBeyondLastLine`. The rows under the last line are empty, with no line numbers and no git marks. `G`, `End`, the wheel, `j`, `Space`, a search match, and a jump to a line near the end all stop at this limit. A file that is shorter than the screen does not scroll. The reader scrolls past the end too. The project tree does not.
 
 Run `hopen --scroll-past N` to change the number (0 to 20, and `0` turns it off), or choose "Layout: Choose how many lines the viewer scrolls past the end of the file" in the palette. `hopen --scroll-past` with no number shows the setting. `HOPEN_SCROLL_PAST` in the environment wins over the saved number, which lives in `~/.config/hopen/scroll-past`.
 

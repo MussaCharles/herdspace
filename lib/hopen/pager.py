@@ -238,13 +238,18 @@ class Pager:
             self.message = f"Cannot read {os.path.basename(path)}: {error.strerror}."
             return
         view.saved = getattr(self, "saved", None)
+        self.nest(view)
+        self.layout()
+
+    def nest(self, view, *args):
+        """Run VIEW (another Pager) in this terminal until it returns. A resize
+        goes to VIEW while it runs."""
         previous = signal.signal(signal.SIGWINCH, lambda *_: view.wake(b"r"))
         try:
-            view.run_inside()
+            view.run_inside(*args)
         finally:
             signal.signal(signal.SIGWINCH, previous)
             view.close()
-        self.layout()
 
     # Settings ----------------------------------------------------------------
 

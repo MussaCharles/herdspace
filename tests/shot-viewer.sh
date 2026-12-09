@@ -86,6 +86,12 @@ shot viewer-path-shrunk
 WAIT=2 key q
 WAIT=3 type_text 'hopen --read docs/files.md'
 shot reader-path
+drag 560 180 760 198
+shot reader-select
+WAIT=2 key Escape
+WAIT=3 key m
+shot reader-source
+WAIT=3 key m
 WAIT=2 key q
 WAIT=4 type_text 'herdspace mode light'
 WAIT=4 type_text 'clear; hopen --view app.py:248'

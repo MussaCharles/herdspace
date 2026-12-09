@@ -25,6 +25,8 @@ def items(ctx):
     if fzf:
         ctx.add("edit", "Files", "Edit a file in your editor", "hopen --edit")
     ctx.add("read-md", "Files", "Read a Markdown file, rendered", "hopen --read FILE.md")
+    ctx.add("md-source", "Files", "View the source of a Markdown file, with its git changes (m switches in the reader)",
+            "hopen --view FILE.md")
     ctx.add("view", "Files", "View a file of code, with its git changes", "hopen --view FILE")
     ctx.add("view-folder", "Files", "View the files of this folder, with their git changes", "hopen --view .")
 
@@ -94,7 +96,8 @@ def edit(ctx, action):
     return open_place(ctx, "edit", "edit", ctx.dir, f"{shlex.quote(ctx.self_path)} --edit")
 
 
-def read_md(ctx, action):
+def pick_markdown(ctx):
+    """Choose a Markdown file of the folder: its name, relative to the folder."""
     out = core.run(search.files_command([]), cwd=ctx.dir, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                          text=True, errors="surrogateescape").stdout
     names = sorted((quickopen.file_line(line) for line in out.split("\n") if line), key=core.collate)
@@ -109,8 +112,20 @@ def read_md(ctx, action):
         stop(1)
     if not pick:
         stop(0)
+    return pick
+
+
+def read_md(ctx, action):
+    pick = pick_markdown(ctx)
     return open_place(ctx, "read-md", os.path.basename(pick), ctx.dir,
                       f"{shlex.quote(ctx.self_path)} --read {shlex.quote(pick)}", popup=True)
+
+
+def md_source(ctx, action):
+    """Choose a Markdown file, and show its source in the code viewer, with Markdown colors and git changes."""
+    pick = pick_markdown(ctx)
+    return open_place(ctx, "md-source", os.path.basename(pick), ctx.dir,
+                      f"{shlex.quote(ctx.self_path)} --view {shlex.quote(pick)}", popup=True)
 
 
 def view(ctx, action):
@@ -146,6 +161,7 @@ ACTIONS = {
     "grep": grep,
     "edit": edit,
     "read-md": read_md,
+    "md-source": md_source,
     "view": view,
     "view-folder": view_folder,
 }

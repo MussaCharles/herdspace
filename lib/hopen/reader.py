@@ -20,12 +20,14 @@ import sys
 import time
 import urllib.parse
 
-from . import core, crumbs, editor, icons, images, markdown, mode, paint, pager, panes, ui
+from . import core, crumbs, editor, icons, images, markdown, mode, paint, pager, panes, scrollpast, ui
+from .gitmarks import GLYPHS, MARK_STYLES, git_marks
+from .interact import EDGE, Interact
 from .pager import MATCH, NO_MATCH, find, keys_of, mark, terminal_size  # noqa: F401  (used as reader.X)
 
 HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   "
         "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   "
-        "+ -: image size   o: open a link   Alt+Left Alt+Right or Backspace: back, forward   click a folder of the path at the top: show it   e: edit   q: quit")
+        "+ -: image size   o: open a link   yp yl yy ys: copy path, path:line, text, source   v: select lines   drag: copy (Shift: terminal)   m: the source   Alt+Left Alt+Right or Backspace: back, forward   click a folder of the path at the top: show it   e: edit   q: quit")
 HINTS = "asdfghjklqwertyuiopzxcvbnm"  # The labels of the links on the screen, after o.
 IMAGE_SHARE = 0.6  # An image takes at most this share of the height of the screen.
 # The steps of + and -: each scales the size of the images and their height
@@ -99,8 +101,8 @@ def slug(title):
     return re.sub(r"[^\w\- ]", "", title).replace(" ", "-")
 
 
-class Reader(pager.Pager):
-    WAKE_KEYS = ((b"r", "resize"), (b"d", "diagram"), (b"i", "image"))
+class Reader(Interact, pager.Pager):
+    WAKE_KEYS = ((b"r", "resize"), (b"d", "diagram"), (b"i", "image"), (b"g", "git"))
 
     def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1, line="", query=""):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "reader"), fd_in, fd_out)
@@ -116,7 +118,11 @@ class Reader(pager.Pager):
         self.side_cols = self.settings.get("side") if isinstance(self.settings.get("side"), int) else 0
         self.narrow = self.settings.get("narrow") is True  # True: the text is at most TEXT_WIDTH wide.
         self.zoom = self.settings.get("zoom") if self.settings.get("zoom") in ZOOMS else 1  # + and -.
-        self.dragging = False
+        self.resizing = False  # The left button is down on the line beside the contents.
+        self.past = scrollpast.lines(home)
+        self.marks, self.git_busy, self.git_result = {}, False, None  # The git changes, by line of the file.
+        self.mark_codes = {}
+        self.from_viewer = False  # The code viewer started this reader: m goes back to it.
         self.start_line, self.start_query = line, query
         self.focus = "text"
         self.selected = 0
@@ -287,6 +293,150 @@ class Reader(pager.Pager):
     def total(self):
         return len(self.page.lines)
 
+    # What the code viewer shares (interact.py) ----------------------------------
+
+    BORDER = re.compile(r"^[\s─━┼┬┴├┤┌┐└┘│]+$")  # A line of box drawing characters only.
+
+    def text_at(self, k):
+        """The plain text of the rendered line K: an image line has none."""
+        if k in self.image_rows or not 0 <= k < len(self.page.plain):
+            return ""
+        return self.page.plain[k]
+
+    def source_line(self, k):
+        return self.page.source_of(k)
+
+    def copy_lines(self, first, last):
+        """The text of the rendered lines FIRST to LAST as it shows, with no
+        codes, no image lines, no lines of box drawing, and no spaces at the
+        end of a line."""
+        out = []
+        for k in range(first, last + 1):
+            if k in self.image_rows:
+                continue
+            text = self.page.plain[k].rstrip()
+            if text and self.BORDER.match(text) and ("─" in text or "━" in text):
+                continue
+            out.append(text)
+        while out and not out[-1]:
+            out.pop()
+        while out and not out[0]:
+            out.pop(0)
+        return "\n".join(out)
+
+    def yank_other(self, key, first, last):
+        """ys copies the Markdown source of the lines that show. Returns True when it handled KEY."""
+        if key != "s":
+            return False
+        a, b = self.source_line(first), self.source_line(last)
+        lines = self.text.replace("\r\n", "\n").split("\n")
+        self.copy("\n".join(lines[a - 1:b]), f"the source of line {a}" if a == b else f"the source of lines {a}-{b}")
+        self.select = 0
+        return True
+
+    def choose(self, line):
+        self.line = line
+
+    def current(self):
+        """The chosen line when it is on the screen, else the first line."""
+        if self.line and self.top < self.line <= self.top + self.height:
+            return self.line
+        return self.top + 1
+
+    def shown(self):
+        return self.height
+
+    def press_message(self, k):
+        return f"Line {k + 1}, line {self.source_line(k)} of the file.   m: the source   e: edit"
+
+    def char_at(self, k, col):
+        """The index of the character of the rendered line K under the screen column COL."""
+        text = self.text_at(k)
+        return self.cell_index(text, 0, col - self.left - 1)
+
+    def point(self, row, col, clamp):
+        """(line, character, edge) at the screen position, as Interact says."""
+        y = row - 1 - self.head
+        edge = -1 if y < 0 else 1 if y >= self.height else 0
+        if edge and not clamp:
+            return None
+        last = min(self.top + self.height, len(self.page.lines)) - 1
+        k = self.top if edge < 0 else last if edge > 0 else self.top + y
+        if k > last:
+            return (last, len(self.text_at(last)), 1) if clamp else None
+        return k, self.char_at(k, col), edge
+
+    def selected_codes(self):
+        """The codes that show a selection, in the colors of the theme."""
+        if getattr(self, "select_cache", None) is None or self.select_cache[0] != self.look:
+            self.select_cache = (self.look, self.selection_codes(self.look))
+        return self.select_cache[1]
+
+    # git ----------------------------------------------------------------------
+
+    def start_git(self):
+        """Ask git for the changes of the file in a thread, after the first frame."""
+        if self.git_busy:
+            return
+        import threading
+        self.git_busy = True
+
+        def job():
+            try:
+                self.git_result = git_marks(self.path)
+            except Exception:  # The reader must keep running.
+                self.git_result = (None, "")
+            self.git_busy = False
+            self.wake(b"g")
+
+        threading.Thread(target=job, daemon=True).start()
+
+    def apply_marks(self):
+        """Show the changes of git as the strip left of the text."""
+        marks = self.git_result[0] if self.git_result else None
+        if marks == "untracked":
+            marks = {n: "add" for n in range(1, len(self.text.split("\n")) + 1)}
+        self.marks = marks or {}
+        self.mark_codes = {style: ui.sgr(color) for style, color in mode.tree_colors(self.look).items()
+                           if style in MARK_STYLES.values()}
+
+    def mark_at(self, k):
+        """The strip of the rendered line K: the glyph of the change of its source line, or ""."""
+        if not self.marks or self.left < 2:
+            return ""
+        kind = self.marks.get(self.source_line(k))
+        if not kind or not self.page.plain[k].strip() or k in self.image_rows:
+            return ""
+        return self.mark_codes.get(MARK_STYLES[kind], "") + GLYPHS[kind] + markdown.RESET
+
+    def watch_start(self):
+        super().watch_start()
+        self.start_git()  # After the first frame, so that the frame never waits for git.
+
+    # The source ---------------------------------------------------------------
+
+    def show_source(self):
+        """m: show the Markdown file as code in the code viewer, at the same
+        place. q or m there come back here, at the line where the person stopped."""
+        if self.from_viewer:
+            return False  # The viewer started this reader: go back to it.
+        from . import viewer
+        here = self.source_line(self.current() - 1 if self.line and self.top < self.line <= self.top + self.height else self.top)
+        try:
+            view = viewer.Viewer(self.path, self.home, self.fd_in, self.fd_out, line=here, look=self.look or "dark")
+        except (OSError, core.Fail) as error:
+            self.message = f"Cannot show the source: {error}"
+            return True
+        view.from_reader = True
+        view.saved = getattr(self, "saved", None)
+        self.term.clear()
+        self.nest(view)
+        self.load()
+        self.layout()
+        self.top = max(0, min(self.page.line_of(view.current()) - 2, self.bottom()))
+        self.line = 0
+        return True
+
     # Drawing -------------------------------------------------------------------
 
     def current_heading(self):
@@ -339,15 +489,24 @@ class Reader(pager.Pager):
             out.append(f"\033[{y + 1 + head};1H\033[2K")
             if self.side:
                 out.append(self.side_line(y, side_top, current))
-                line_color = ui.UI_ACCENT if self.focus == "toc" or self.dragging else ui.UI_DIM
+                line_color = ui.UI_ACCENT if self.focus == "toc" or self.resizing else ui.UI_DIM
                 out.append(f"\033[{y + 1 + head};{self.side + 2}H" + ui.sgr(line_color) + "│" + markdown.RESET)
             k = self.top + y
             if k < len(self.page.lines):
+                if self.marks:
+                    strip = self.mark_at(k)
+                    if strip:
+                        out.append(f"\033[{y + 1 + head};{self.left}H{strip}")
                 out.append(f"\033[{y + 1 + head};{self.left + 1}H")
                 if k in self.image_rows:
                     out.append(self.image_line(k))
                 else:
-                    out.append(mark(self.page.lines[k], spans.get(k)))
+                    line = mark(self.page.lines[k], spans.get(k))
+                    if self.sel or self.select:
+                        span = self.sel_span(k, len(self.page.plain[k]))
+                        if span:
+                            line = mark(line, [span], None, *self.selected_codes())
+                    out.append(line)
         if not self.side and self.page.headings and self.cols >= 60 and self.left > 1:
             out.append(f"\033[{self.height + head};1H" + ui.sgr(ui.UI_DIM) + SHOW + markdown.RESET)
         for label, (k, start, _) in self.hints.items():
@@ -481,6 +640,13 @@ class Reader(pager.Pager):
         if isinstance(key, tuple):
             self.mouse(key)
             return True
+        if self.yank:
+            self.yank = False
+            self.yank_key(key)
+            return True
+        if self.select:
+            self.select_key(key)
+            return True
         if key in ("<", ">"):
             if not self.page.headings:
                 self.message = "The file has no headings."
@@ -535,6 +701,13 @@ class Reader(pager.Pager):
             return False
         if self.move_key(key):
             pass
+        elif key == "y":
+            self.yank = True
+            self.message = "Copy: p path   P relative path   l path:line   L relative path:line   y the text   s the Markdown source"
+        elif key == "v":
+            self.start_select()
+        elif key == "m":
+            return self.show_source()
         elif key == "/":
             query = self.ask("/")
             if query is not None:
@@ -547,6 +720,7 @@ class Reader(pager.Pager):
             self.next_match(-1)
         elif key == "esc":
             self.query, self.matches = "", []
+            self.set_sel(None)
         elif key == "]":
             self.next_heading(1)
         elif key == "[":
@@ -606,12 +780,18 @@ class Reader(pager.Pager):
             self.toc = True
             self.layout()
         elif kind == "click" and self.side and abs(col - divider) <= 1:
-            self.dragging = True
-        elif kind == "drag" and self.dragging:
+            self.resizing = True
+        elif kind == "drag" and self.resizing:
             if col - 2 != self.side:
                 self.resize_side(col - 2)
+        elif kind == "release" and self.resizing:
+            self.resizing = False
+        elif kind == "click" and 0 < row <= self.height and col > self.left:
+            self.press(row + self.head, col)
+        elif kind == "drag" and self.dragging:
+            self.drag(row + self.head, col)
         elif kind == "release":
-            self.dragging = False
+            self.release()
         elif kind == "click" and self.side and col < divider and self.page.headings:
             heads = self.page.headings
             n = self.side_top(self.current_heading()) + row - 1 - SIDE_ROWS
@@ -752,8 +932,9 @@ class Reader(pager.Pager):
             self.cell = (int(cell.group(2)), int(cell.group(1)))
         return b"Gi=31;OK" in data
 
-    def start(self):
-        self.enter()
+    def start(self, enter=True):
+        if enter:
+            self.enter()
         answer = self.probe() if self.image_mode != "off" else False
         self.show_images = images_wanted(self.image_mode, answer)
         self.term.cell = self.cell
@@ -761,9 +942,10 @@ class Reader(pager.Pager):
             prune(self.state_dir)
             self.term.start(lambda kind: os.write(self.wake_w, kind.encode()))
 
-    def stop(self):
+    def stop(self, leave=True):
         self.term.clear()
-        self.leave()
+        if leave:
+            self.leave()
 
     def edit(self):
         self.keep_place()
@@ -772,10 +954,14 @@ class Reader(pager.Pager):
         core.exec_program(editor.edit_words(self.home, self.path))
 
     def idle_timeout(self):
+        if self.dragging and self.edge:
+            return EDGE
         self.ahead = self.unsent() if self.show_images and not self.pending else []
         return 0.02 if self.ahead else 1.0
 
     def idle(self):
+        if self.dragging and self.edge:
+            return self.scroll_edge()  # The pointer rests past the top or the bottom: go on scrolling.
         if self.ahead:
             self.term.image_id(*self.ahead[0])  # Send one image ahead of the scroll, then look for keys again.
             return False
@@ -791,10 +977,31 @@ class Reader(pager.Pager):
         if key in ("resize", "diagram"):
             self.layout()
             return True
+        if key == "git":
+            self.apply_marks()
+            return True
         if not self.handle(key):
             self.keep_place()
             return False
         return True
+
+    exit_source = 0  # The line of the file at the top of the screen when run_inside ends.
+
+    def run_inside(self, source=0):
+        """Show the file in a terminal that the caller already set up (the code
+        viewer, after m). SOURCE is the line of the file to show first."""
+        self.load()
+        self.start(enter=False)
+        try:
+            self.layout()
+            if source:
+                self.top = max(0, min(self.page.line_of(source), self.bottom()))
+            else:
+                self.go_place()
+            self.loop()
+        finally:
+            self.exit_source = self.source_line(self.top)  # Where the code viewer goes back to.
+            self.stop(leave=False)
 
     def run(self):
         self.load()

@@ -54,6 +54,19 @@ class Page:
     def __init__(self):
         self.lines, self.plain, self.headings, self.images = [], [], [], []
         self.links = {}
+        self.source = []  # The line of the Markdown file (from 1) of each line, as source_map makes it.
+
+    def source_of(self, k):
+        """The line of the Markdown file (from 1) that the rendered line K (from 0) stands for."""
+        if not self.source:
+            return k + 1
+        return self.source[max(0, min(k, len(self.source) - 1))]
+
+    def line_of(self, source):
+        """The first rendered line (from 0) that stands for the line SOURCE of the file or a later one."""
+        import bisect
+        last = max(0, len(self.lines) - 1)
+        return min(bisect.bisect_left(self.source, source), last) if self.source else min(max(0, source - 1), last)
 
     def add(self, line=""):
         """Add LINE. Record the place of each link, and keep the OSC 8 code
@@ -286,6 +299,9 @@ class Renderer:
         self.diagram = diagram
         self.page = Page()
         self.depth = 0
+        self.nest = 0  # How deep blocks() runs: only the top level records the source lines.
+        self.segments = []  # (first rendered line, line after the last, first source line, number of source lines).
+        self.base = 0  # The lines that the front matter took.
 
     def add(self, line=""):
         self.page.add(line if self.color else CODES.sub("", line))
@@ -303,18 +319,47 @@ class Renderer:
             end = next((i for i in range(1, len(lines)) if lines[i].strip() in ("---", "...")), None)
             if end:
                 lines = lines[end + 1:]
+                self.base = end + 1
         self.blocks(lines, 0, self.width)
         self.add()
         while self.page.lines and not self.page.plain[-1].strip():
             self.page.lines.pop()
             self.page.plain.pop()
+        self.page.source = self.source_map()
         return self.page
+
+    def source_map(self):
+        """The source line of each rendered line. A block of the file has
+        the rendered lines from where it started, and its source lines are
+        spread over them: a paragraph that wraps to more lines than it has in
+        the file, or fewer, still maps each rendered line to a source line of
+        the paragraph. Lines before the first block map to the first line."""
+        total = len(self.page.lines)
+        source = [self.base + 1] * total
+        for first, end, start, span in self.segments:
+            size = min(end, total) - first
+            for j in range(size):
+                source[first + j] = self.base + start + 1 + (j * span) // size if size > 0 else start + 1
+        for k in range(1, total):  # Never go back: a blank line after a block stays with it.
+            source[k] = max(source[k], source[k - 1])
+        return source
 
     def blocks(self, lines, indent, width):
         """Render LINES as blocks, each line with INDENT spaces in front."""
         pad = " " * indent
         i = 0
+        top = self.nest == 0
+        self.nest += 1
+        seg = None  # (first rendered line, first source line) of the block that runs now.
+
+        def close(at):
+            if top and seg is not None and len(self.page.lines) > seg[0] and at > seg[1]:
+                self.segments.append((seg[0], len(self.page.lines), seg[1], at - seg[1]))
+
         while i < len(lines):
+            if top and (seg is None or seg[1] != i):
+                close(i)
+                seg = (len(self.page.lines), i)
             line = lines[i]
             if not line.strip():
                 i += 1
@@ -388,6 +433,8 @@ class Renderer:
                 i += 1
                 continue
             self.paragraph(body, pad, width)
+        close(len(lines))
+        self.nest -= 1
 
     def starts_block(self, line):
         if FENCE.match(line) or HEADING.match(line) or RULE.match(line) or QUOTE.match(line):
