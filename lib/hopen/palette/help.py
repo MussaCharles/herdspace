@@ -13,11 +13,15 @@ KEYS = '''  Herdr (Mac / Linux)
     Next or previous pane        Alt+Up, Alt+Down
     Split right, split down      {p} V, {p} -
     Zoom the pane                {p} Z
+    Quick open a file            Cmd+P             / {p} F
     Open a file, folder, or workspace  Cmd+O       / {p} Shift+O
     Quick open a folder          Cmd+Shift+O       / Ctrl+Shift+O, or {p} Shift+F
     Show or hide the terminal    Cmd+J             / Ctrl+Shift+J, or {p} T
+    Show or hide the project tree  Cmd+B           / Ctrl+Shift+B, or {p} E
     Close the pane               {p} X
     Leave, keep everything       {p} Q
+  In the viewer, the reader, the tree, and the pickers
+    Show the keys of the program  F1 (the viewer also g?, the others also ?)
   Shell
     Find a file, search text     ff, fif TEXT
     View a file of code          hopen --view FILE

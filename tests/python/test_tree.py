@@ -362,16 +362,18 @@ class KeysTest(Base):
     def test_the_help_keys(self):
         t = self.tree()
         for key in ("?", "f1"):
-            t.message = ""
+            t.helping = False
             t.handle(key)
-            self.assertIn("this help", t.message)
+            self.assertTrue(t.helping)
+            self.assertIn("this help", PLAIN.sub("", t.help_over()))
+            t.handle("j")
+            self.assertFalse(t.helping, "any key closes the help")
         t.handle("G")
         last = t.cursor
-        t.message = ""
         t.handle("g")
         self.assertEqual(t.cursor, 0)
         t.handle("?")
-        self.assertIn("this help", t.message)
+        self.assertTrue(t.helping)
         self.assertEqual(t.cursor, last, "g? shows the help and does not move the cursor")
 
     def test_moves_and_the_mouse(self):

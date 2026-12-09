@@ -26,6 +26,11 @@ Do not press the prefix, then `d`, to leave. In herdspace, it opens lazygit. Pre
 | Kill the window: `ctrl+b`, `&` | `alt+space`, `shift+x`, or `Cmd+W` |
 | Rename the window: `ctrl+b`, `,` | `alt+space`, `shift+t` |
 | Choose a session or window: `ctrl+b`, `s` or `w` | `alt+space`, `g`, or `Cmd+K`: go to any workspace, tab, or agent |
+| The command prompt: `ctrl+b`, `:` | The command palette of `hopen`: `Cmd+Shift+P`, or `alt+space`, `a`. Type a few letters of the action. |
+| Show the keys: `ctrl+b`, `?` | `alt+space`, `?` shows every key of Herdr. `F1` shows the keys of a program of `hopen`. See the [keyboard shortcuts](keyboard-shortcuts.md#where-a-key-works). |
+| Next pane: `ctrl+b`, `o` | `alt+space`, `tab`, or `Alt+Down` |
+| Resize the pane: `ctrl+b`, `ctrl+arrow` | `alt+space`, `r` for the resize mode. See [Resize and zoom](layout.md#resize-and-zoom). |
+| Choose a layout: `ctrl+b`, `space` | A template: `hopen --apply NAME`, or the palette action "Layout: Split the current tab with the template". See [Templates](templates.md). |
 
 ## Keys that are the same
 

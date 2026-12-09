@@ -41,8 +41,12 @@ STYLES = {"add": "t_add", "mod": "t_mod", "new": "t_new", "del": "t_del", "confl
           "ignored": "t_ignored"}
 COMPARING = "Comparing with the default branch."
 NO_BASE = "There is no default branch (or no commit) to compare with."
-HELP = ("j k: move   l →: open folder   h ←: close folder   Enter: open file or folder   p: open in a new pane   d: git diff   yp yP: copy the path   o: choose "
-        "where   b: branch changes   /: find a file   r: load again   ? F1 g?: this help   q: close")
+HELP = (("j k", "move down, up"), ("space", "page down"), ("Ctrl+D u", "half page down, up"), ("g G", "top, end"),
+        ("l →", "open a folder"), ("h ←", "close a folder"), ("Enter", "open a folder, or show a file"),
+        ("p", "keep a file in its own pane"), ("o", "open a file and choose where"),
+        ("d", "git diff of the file, at the right"), ("b", "changes against the default branch"),
+        ("/", "find a file (quick open)"), ("yp yP", "copy the path, the path from the top"),
+        ("r", "load again"), ("q", "close"), ("F1 ? g?", "this help"))
 USAGE = "Usage: hopen --tree-here [FOLDER]"
 
 
@@ -268,6 +272,7 @@ def join(rel, name):
 
 
 class Tree(pager.Pager):
+    HELP = HELP  # The keys of the help box (the module constant).
     yank = False  # y was pressed: the next key says what to copy.
     g_undo = None  # The row before g, so that g? can put the cursor back.
     WAKE_KEYS = ((b"r", "resize"), (b"g", "git"))
@@ -575,6 +580,7 @@ class Tree(pager.Pager):
             elif k == 0:
                 out.append(" " + ui.sgr(ui.UI_DIM) + "An empty folder." + cells.RESET)
         out.append(self.status())
+        out.append(self.help_over())
         out.append("\033[?2026l")
         self.write("".join(out))
 
@@ -593,7 +599,7 @@ class Tree(pager.Pager):
             info = f"{changed} changed" if changed else "No change"
         else:
             info = ""
-        keys = "?: keys   q: close"
+        keys = "F1: keys   q: close"
         if cells.width_of(left) + len(middle) + len(keys) + 2 > self.cols:
             middle = ""
         if cells.width_of(left) + len(keys) + 2 > self.cols:
@@ -812,6 +818,9 @@ class Tree(pager.Pager):
     def handle(self, key):
         """Act on KEY. Returns False to quit."""
         self.message = ""
+        if self.helping:
+            self.helping = False
+            return True
         if isinstance(key, tuple):
             self.mouse(key)
             return True
@@ -824,7 +833,7 @@ class Tree(pager.Pager):
         if key == "?" and undo is not None:
             self.cursor = undo  # g? shows the help, as in the file trees of Neovim: g has moved already.
             self.keep_cursor()
-            self.message = HELP
+            self.helping = True
             return True
         if key in ("q", "Q", "\x03"):
             return False
@@ -873,7 +882,7 @@ class Tree(pager.Pager):
             self.refresh(force=True)
             self.message = "Loaded again."
         elif key in ("?", "f1"):
-            self.message = HELP
+            self.helping = True
         return True
 
     def mouse(self, key):
