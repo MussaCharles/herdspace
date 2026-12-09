@@ -1,0 +1,58 @@
+# Working with folders and the project tree
+
+[Guides](README.md) · [Documentation index](../README.md) · [Words](../cheat-sheet.md#words)
+
+Scope: open the tree of the current folder, move in it, open files from it, see what changed, and look at one folder as a list.
+
+This guide gives you what the Explorer of VS Code gives you: a tree of the folder on the left, and the files that you open from it on the right. In herdspace, the tree only reads. It never creates, renames, moves, or deletes a file. Your coding agents change the files, and you see the result.
+
+## Open the whole tree of the current folder
+
+1. Go to the pane that works in your project folder.
+2. Press `Cmd+B` on a Mac, or `Ctrl+Shift+B` on Linux. `Alt+Space`, then `E` also works. The palette action is "Layout: Show, focus, or hide the project tree on the left".
+3. The tree opens in a new pane on the left, and it has the focus. It opens the folders down to the folder of your pane.
+
+The tree starts at the top of the git repository that holds your folder. If the folder is in no repository, the tree starts at the folder itself. Each file shows the state of git with a color and a letter at the right: `A` added, `M` changed, `?` not known to git, `D` deleted, `U` conflict, and `!` ignored.
+
+![The project tree with a file icon before each file and folder, and the git marks at the right](../media/tree-icons.png)
+
+## Move in the tree
+
+| Job | Keys |
+|-----|------|
+| Move down and up | `j` and `k`, or the arrow keys, or the mouse wheel |
+| Open a folder, or close it | `l` or the right arrow, `h` or the left arrow |
+| Jump to the top or the end | `g`, `G` |
+| Find a file by name | `/` (this runs quick open) |
+| Copy the path of a row | `yp` (full path) or `yP` (from the top of the tree) |
+| Show the keys | `?`, `F1`, or `g?` |
+
+## Open a file from the tree
+
+1. Move to a file, and press `Enter` (or click the row).
+2. The file opens in the [code viewer](viewer.md) in a pane next to the tree. A Markdown file opens in the [reader](markdown.md).
+3. Press `Enter` on another file. It shows in the same pane, like the preview tab of VS Code, so panes do not pile up.
+4. To keep a file in its own pane, press `p` on it in the tree, or press `p` in the viewer. The next `Enter` then opens a new viewer.
+5. To choose where a file opens, press `o`. A menu offers a new pane on any side or a new tab.
+
+## See what changed
+
+- Press `b` to show only the files that your branch changed, with their line counts, against the default branch. Press `b` again to go back to the whole tree.
+- Press `d` on a file to show its git diff in a pane next to the tree. Press `Enter` in that pane to close it.
+- Press `r` to read the tree again. It also updates by itself when a file or git changes.
+
+## Close the tree
+
+Press `q` in the tree. The tree key also works as a switch: with no tree in the tab it opens one, with a tree that has no focus it moves the focus there, and with the focus in the tree it closes it.
+
+## View one folder as a list
+
+For a flat list of one folder, with its git marks, press `Cmd+Shift+O` on a Mac or `Ctrl+Shift+O` on Linux. Choose a folder, and then choose "view it". The list shows files and folders, and `Enter` opens a file in the viewer. `q` or `Backspace` in the viewer comes back to the list. In the shell, `hopen --view FOLDER` does the same.
+
+## Go further
+
+- [The project tree](../files.md#the-project-tree): every detail, the key table, and the speed rules.
+- [View a folder](../files.md#view-a-folder): the keys of the folder list.
+- [Quick open a folder](../hopen.md#quick-open-a-folder): the menu after you choose a folder.
+- [File icons](../files.md#file-icons): turn the icons on or off.
+- [From VS Code](../vscode.md): the herdspace key for each VS Code action.

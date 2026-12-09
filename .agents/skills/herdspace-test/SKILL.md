@@ -47,6 +47,8 @@ Run each check. Do not install a missing tool without the agreement of the perso
 | The prerequisites step | `tests/run-prereqs.sh` |
 | A skill or `AGENTS.md` | `tests/test-skills.sh` |
 | A Markdown file | `tests/test-links.sh` |
+| `tools/check-docs-gate.sh` | `tests/test-docs-gate.sh` |
+| A guide in `docs/guides/`, or `skills/herdspace/SKILL.md` | `tests/test-guides.sh` |
 | `config/shell/extras.zsh` | `tests/test-extras-keys.sh` and `tests/test-extras-ls.sh`, also in an `ubuntu:22.04` container (zsh 5.8) |
 | `config/shell/zshrc.zsh` | `tests/test-omz-update.sh`, and `tests/run-linux.sh` |
 | The package list of the Linux setup | `tests/test-linux-packages.sh` |

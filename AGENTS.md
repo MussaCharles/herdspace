@@ -60,10 +60,15 @@ If you rename or remove a skill, change or remove its link too. `tests/test-skil
 - If you change a workflow in `.github/workflows/`, follow the security rules in `docs/ci.md`.
 - Shell scripts must pass `shellcheck -S warning` with no output.
 - Each new command that a person runs at a terminal (a `herdspace` command, a `hopen` option, or a new value of one) gets a command palette action in the same pull request, so that the person can also find it in the palette. The `herdspace-hopen` skill says how to add one. A command that the palette must not run, for example `herdspace uninstall`, needs its reason in the pull request.
-- Change the docs in the same pull request as the code.
+- Follow the [docs gate](#the-docs-gate): change the docs and the guides in the same pull request as the code.
 - Add each change that a person can see to `CHANGELOG.md`, under `## [Unreleased]`.
 - Write the docs in simple English. Follow the `simple-english` skill.
 - If the person did not ask for a release, do not run `tools/release.sh --publish`.
+
+## The docs gate
+
+1. A pull request that adds or changes anything that the docs describe (a key, a flag, a command, a palette action, a setting, a default, a file location, an install step, or a behavior) must update the reference page and the guide of its area in `docs/guides/` before it is merged. If the area has no guide, add one and list it in `docs/guides/README.md`. The reviewer, or the agent that merges, checks this and does not merge until the docs match. The `herdspace-docs` skill says how to check.
+2. Before a release, check every `CHANGELOG.md` entry since the last release against the docs and the guides. The release waits until they match. `tools/release.sh --preflight` checks the part that a script can check (`tools/check-docs-gate.sh`), and the `herdspace-release` skill lists the manual step.
 
 ## Keep the skills current
 

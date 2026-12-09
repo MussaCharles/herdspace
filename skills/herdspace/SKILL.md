@@ -12,6 +12,26 @@ Herdr runs coding agents, and herdspace helps a person stay in the loop with the
 
 If `hopen --version` fails, herdspace is not installed. `hopen` needs Python 3.11 or later, which the server setup installs. Follow the agent install steps at `https://raw.githubusercontent.com/MussaCharles/herdspace/main/install.md`.
 
+## Answer a how-to question
+
+When a person asks how to do something, read the task guide first and answer from it. The guides are in `https://github.com/MussaCharles/herdspace/blob/main/docs/guides/README.md`, in a clone at `docs/guides/`. Each guide links the reference page for the details.
+
+| The question is about | Guide |
+|-----------------------|-------|
+| Opening the tree of a folder, moving in it, opening files from it, the branch changes | `folders.md` |
+| Reading a file of code: search, symbols, folds, blame, git colors, copy | `viewer.md` |
+| Reading Markdown | `markdown.md` |
+| Opening a folder, a list, or a workspace file, and the Open action | `workspaces.md` |
+| Panes, tabs, and templates | `panes.md` |
+| Leaving and returning, SSH, stopping | `sessions.md` |
+| Starting agents and seeing their state | `agents.md` |
+| lazygit, reviewing changes, worktrees | `git.md` |
+| The palette, quick open, search | `palette.md` |
+| Editing a file in the editor of the person | `editor.md` |
+| Mode, theme, accent color, syntax style | `themes.md` |
+| lazydocker, btop, ncdu, the GPU view | `tools.md` |
+| Updating or removing herdspace | `updating.md` |
+
 ## Open projects
 
 | The person wants to | Run |

@@ -9,6 +9,17 @@ The docs are for a person who does not know Herdr or herdspace. Write each sente
 
 If you add, move, or split a module in `lib/` or `bootstrap/lib/`, update the tables of `docs/code-layout.md` in the same pull request.
 
+## The task guides, and the docs gate
+
+`docs/guides/` has one guide for each feature area, named `<area>.md`, and the index `docs/guides/README.md`. A guide walks one job from start to end: what the feature is for, the steps with the keys for a Mac and for Linux and the palette action, one image from `docs/media/`, and "Go further" links to the reference sections. A guide teaches the path and links the facts. It never copies a key table or a long rule, so a fact stays in one place. Check each key, flag, palette label, and default against the code (`lib/hopen/`, `config/herdr/config.toml`, `lib/herdspace/`, `bin/`).
+
+The rule is in the [docs gate](../../../AGENTS.md#the-docs-gate) of `AGENTS.md`. To apply it:
+
+1. List what the pull request changes that a person sees: a key, a flag, a command, a palette action, a setting, a default, a file location, an install step, or a behavior.
+2. For each one, search the docs for it (`grep -rn`), and fix the reference page and the guide of its area. If the area has no guide, add one, and list it in `docs/guides/README.md`.
+3. Run `tests/test-guides.sh` and `tests/test-links.sh`. A user skill (`skills/herdspace/SKILL.md`) names each guide, so add a new guide there too.
+4. When you review or merge a pull request, do the same search, and do not merge until the docs match.
+
 ## Language
 
 Follow the `simple-english` skill for every doc. These rules matter most here:
@@ -47,7 +58,7 @@ Define each of these at its first use in a doc, before you use it.
 - Commands go in their own code block, one command for each block. Explanations go in the text.
 - A list is for three or more items. A table is for items with the same fields.
 - A fix lives in one doc. Other docs link to it.
-- If you add a guide, add it to the documentation index, `docs/README.md`.
+- If you add a reference page, add it to the documentation index, `docs/README.md`. A task guide goes in `docs/guides/` instead (see above).
 - The keys and commands live on task pages: `docs/navigation.md`, `docs/layout.md`, `docs/files.md` (quick open, the viewer, the tree, Open, and the editor), `docs/git.md`, `docs/sessions.md`, and `docs/agents.md`. The look settings (theme, mode, icons, syntax style) live in `docs/look.md`, and the keys that the setup changes live in `docs/keyboard-shortcuts.md`. Each one starts with links to the documentation index, the cheat sheet, and the words. Put a new key or command on the page of its task. The cheat sheet keeps only the daily commands, the words, the direct keys, the palette, the configuration, and the problems, with a "By task" table.
 - The README starts with the tagline "Stay in the loop with your coding agents: open, find, read, and review, from one terminal.", the workspace video, the links to the docs, and a table with one tile for each of Open, Find, Read, and Review. herdspace is the human side of Herdr: Herdr runs the agents. Name a Herdr part, such as the Goto picker, as a Herdr part. Use the same description in `AGENTS.md`, `install.md`, `docs/setup.md`, `docs/README.md`, and the user skill, and in the GitHub description. After the tiles come the quick start, the projects, the templates, "Find your way in Herdr", and "Commands". Keep the important parts near the top. `tests/run-release-check.sh` reads the install commands from the `###` sections of the quick start, so keep those headings.
 - The community files are in `.github/`: `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, and `SECURITY.md`. GitHub reads that folder first. A link in them starts with `/`, from the root of the repository, for example `[Testing](/docs/testing.md)`. GitHub also shows `CONTRIBUTING.md` on the Contributing tab of the repository, and that tab reads a relative link such as `../AGENTS.md` from the wrong folder. A link that starts with `/` works on both pages. `LICENSE`, `README.md`, `CHANGELOG.md`, `AGENTS.md`, and `install.md` stay in the root folder.

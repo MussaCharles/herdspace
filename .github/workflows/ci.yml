@@ -67,6 +67,10 @@ jobs:
         run: tests/test-ci-changes.sh
       - name: Links in the Markdown files
         run: tests/test-links.sh
+      - name: Docs gate of the release
+        run: tests/test-docs-gate.sh
+      - name: Index of the task guides
+        run: tests/test-guides.sh
       - name: Setup output and questions
         run: tests/test-ui.sh
       - name: The Python of hopen with an older python3 on PATH

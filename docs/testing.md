@@ -46,6 +46,8 @@ The Linux tests use throwaway Docker containers. The macOS test runs on a Mac wi
 | `tests/test-python-path.sh` | How the setup and `hopen` find a Python 3.11 or later when an older `python3` comes first on PATH, with fake Pythons. It checks the Homebrew folders, the check after `brew install python`, the message of a failed install, the saved Python, and `bin/hopen`. It needs no network. |
 | `tests/test-ctrl-c.sh` | macOS only. Runs the server setup as the quick start does, with `curl` piped to `bash` (from a file URL), in a pseudo terminal, with stub commands and a failing Python step. It presses Ctrl-C at the first question and while `brew` runs, and checks that the setup stops at once with exit 130, says how to finish or undo it, prints `~/` paths, and leaves no process. With no Ctrl-C, the failed step must end the setup by itself. It needs no network. |
 | `tests/test-ui.sh` | The output and the questions of the setup. It tests plain text with no terminal, and boxes and colors at a terminal. It tests the answers for a changed file, the own lines, the backups, and the next steps. It needs no network. |
+| `tests/test-docs-gate.sh` | `tools/check-docs-gate.sh` stops when a feature file changed between two commits with no change of a reference page and of a guide. `tools/release.sh --preflight` runs it. |
+| `tests/test-guides.sh` | Each file in `docs/guides/` is in the index `docs/guides/README.md` with a line of text, each file that the index names exists, the documentation index and the README link the index, and the user skill names every guide. It takes an optional repository folder. It needs no network. |
 | `tests/test-skills.sh` | Each skill follows the Agent Skills specification, and each Claude Code link points at its skill. |
 | `tests/run-release-check.sh` | Each option of the Quick start works from a published release, with the command of the README, in fresh containers and macOS VMs. See [After a release](#after-a-release). |
 
@@ -137,6 +139,14 @@ tests/test-skills.sh
 
 ```bash
 tests/test-links.sh
+```
+
+```bash
+tests/test-guides.sh
+```
+
+```bash
+tests/test-docs-gate.sh
 ```
 
 ```bash

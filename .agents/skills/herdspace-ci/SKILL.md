@@ -82,7 +82,7 @@ Only the repository admin role can merge, through the bypass of "main: who can m
 gh pr merge <number> --repo MussaCharles/herdspace --merge --admin --delete-branch
 ```
 
-Before the merge, make sure that the pull request names each issue that it fixes, with `Closes #N` in its description:
+Before the merge, make sure that the pull request follows the [docs gate](../../../AGENTS.md#the-docs-gate): when it changes what the docs describe, it also changes the reference page and the guide. Make sure that the pull request names each issue that it fixes, with `Closes #N` in its description:
 
 ```bash
 gh pr view <number> --json closingIssuesReferences -q '[.closingIssuesReferences[].number]'

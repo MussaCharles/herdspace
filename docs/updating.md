@@ -1,5 +1,7 @@
 # Updating
 
+[Task guide](guides/updating.md) · [Documentation index](README.md)
+
 Scope: change the tools and the configuration in this repository, and apply a change to a machine.
 
 ```mermaid

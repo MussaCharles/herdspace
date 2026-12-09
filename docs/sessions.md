@@ -1,6 +1,6 @@
 # Sessions
 
-[Documentation index](README.md) · [Cheat sheet](cheat-sheet.md) · [Words](cheat-sheet.md#words)
+[Task guide](guides/sessions.md) · [Documentation index](README.md) · [Cheat sheet](cheat-sheet.md) · [Words](cheat-sheet.md#words)
 
 Scope: open all projects, start, leave, and return to a session, and stop and delete it.
 
