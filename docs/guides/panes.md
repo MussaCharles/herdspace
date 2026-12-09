@@ -19,8 +19,6 @@ Herdr holds workspaces, a workspace holds tabs, and a tab holds panes. Each pane
 
 ![Split a pane and move between panes](../media/split-panes.gif)
 
-![Move panes: swap a pane with its neighbor](../media/move-panes.gif)
-
 ## Use tabs and workspaces
 
 | Job | Keys |
@@ -36,7 +34,7 @@ Herdr holds workspaces, a workspace holds tabs, and a tab holds panes. Each pane
 
 ## Choose where a program opens
 
-In the palette and in quick open, press `Ctrl+V` instead of `Enter` to open the result in a pane on the right, `Alt+V` on the left, `Ctrl+S` below, `Alt+S` above, or `Ctrl+T` in a new tab.
+In the palette and in quick open, press a key instead of `Enter`. `Ctrl+V` opens the result on the right, `Alt+V` on the left, `Ctrl+S` below, `Alt+S` above, and `Ctrl+T` in a new tab.
 
 ## Use a template
 
@@ -45,8 +43,6 @@ A template splits a workspace into named panes and starts a program in each. her
 1. Run `hopen --templates` to see them.
 2. Open a new tab, so that it has one pane.
 3. Run `hopen --apply review`. The tab splits with that template.
-
-![Use a template in a new tab](../media/apply-template.gif)
 
 To use a template for each new project of a list, run `hopen my-projects --template code`, or set `template` in the list. A template does not start an agent. It starts a shell in the agent pane.
 

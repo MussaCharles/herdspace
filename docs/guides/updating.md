@@ -16,7 +16,7 @@ Run:
 herdspace update
 ```
 
-It downloads the setup of the latest release, checks its checksum, and runs it with the role and the options of your last setup. If you are on the latest release, it changes nothing. A file that you changed gets a question first. The palette action is "herdspace: Update herdspace".
+It runs the setup of the latest release with the options of your last setup. On the latest release, it changes nothing. A file that you changed gets a question first. The palette action is "herdspace: Update herdspace".
 
 - To run the setup again anyway, run `herdspace update --force`.
 - To install an older release, run `herdspace update --version 0.9.0`. The tag has no `v`.

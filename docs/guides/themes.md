@@ -18,7 +18,7 @@ The `auto` mode follows the light or dark mode of the computer that you type on.
 
 ## Choose the colors of the viewer
 
-The viewer, the folder list, the tree, and the reader follow the theme of Herdr. To use another theme in them, choose "Layout: Choose the colors of the viewer, the folder view, the tree, and the reader" in the palette, or run:
+The viewer, the folder list, the tree, and the reader follow the theme of Herdr. To use another theme in them, run this command, or use the palette action "Layout: Choose the colors of the viewer, the folder view, the tree, and the reader".
 
 ```bash
 hopen --theme gruvbox
@@ -28,7 +28,7 @@ hopen --theme gruvbox
 
 ## Choose the syntax style
 
-The viewer has the style `herdspace` (the colors of your theme) and the style `neovim` (the look of Neovim with LazyVim, drawn by herdspace itself). Choose with "Layout: Choose the syntax colors of the viewer: the herdspace style or the Neovim style", or run `hopen --syntax-style neovim`. `hopen --background auto`, `on`, or `off` chooses whether the screens paint their background.
+The style `herdspace` uses the colors of your theme. The style `neovim` looks like Neovim with LazyVim, and needs no Neovim. Choose with "Layout: Choose the syntax colors of the viewer: the herdspace style or the Neovim style", or run `hopen --syntax-style neovim`. `hopen --background auto`, `on`, or `off` chooses whether the screens paint their background.
 
 ![The viewer in the Neovim style](../media/viewer-style-neovim.png)
 

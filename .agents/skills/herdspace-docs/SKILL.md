@@ -13,6 +13,8 @@ If you add, move, or split a module in `lib/` or `bootstrap/lib/`, update the ta
 
 `docs/guides/` has one guide for each feature area, named `<area>.md`, and the index `docs/guides/README.md`. A guide walks one job from start to end: what the feature is for, the steps with the keys for a Mac and for Linux and the palette action, one image from `docs/media/`, and "Go further" links to the reference sections. A guide teaches the path and links the facts. It never copies a key table or a long rule, so a fact stays in one place. Check each key, flag, palette label, and default against the code (`lib/hopen/`, `config/herdr/config.toml`, `lib/herdspace/`, `bin/`).
 
+A guide must be short and direct, about 40 to 80 lines, so that it fits on one screen. Its shape is: a title "Working with ...", one goal line, numbered steps with one instruction each (20 words at most), at most one image, and a "Go further" list of links. No background paragraph, no repeated fact, and no tour of features. If a guide grows past 80 lines, split it, or move the detail to the reference page. Write it in Plain mode of the `simple-english` skill, and run its document self-check before you commit.
+
 The rule is in the [docs gate](../../../AGENTS.md#the-docs-gate) of `AGENTS.md`. To apply it:
 
 1. List what the pull request changes that a person sees: a key, a flag, a command, a palette action, a setting, a default, a file location, an install step, or a behavior.

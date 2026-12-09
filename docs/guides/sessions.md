@@ -4,7 +4,7 @@
 
 Scope: leave a session and return to it, start a named session, work over SSH, and stop or delete a session.
 
-A session is one Herdr server with its workspaces, tabs, and panes. Its programs keep running when you leave. This is why you can start an agent, close the terminal window, and come back later.
+Goal: leave your work running, and come back to it later.
 
 ## Leave and return
 
@@ -33,10 +33,6 @@ If the connection drops, the session keeps running. Connect again and run `herdr
 ## Open all projects in one session
 
 `hopen my-projects` opens the projects of a list as workspaces of one session. See [Working with workspaces](workspaces.md). `hopen --list` shows every list and its state, and `hopen --all` opens every list.
-
-## Use one session for each window
-
-One session has one popup and one focus for all of its windows. If you need two windows that work on their own, give each window its own list, and run `hopen frontend` in one and `hopen backend` in the other.
 
 ## Stop and delete
 

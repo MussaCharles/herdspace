@@ -31,7 +31,7 @@ Press `Cmd+K` on a Mac or `Ctrl+Shift+K` on Linux. Type `/` to search. Press `b`
 
 ## Get an exact state with an integration
 
-An integration is a small hook that lets an agent tell Herdr its state, so that Herdr can resume its conversation after a restart. The server setup adds one for each agent that it finds. See them with the palette action "Agents: Show the Herdr integrations" or with `herdr integration status`.
+The server setup adds one for each agent that it finds. See them with the palette action "Agents: Show the Herdr integrations" or with `herdr integration status`.
 
 ## Tab names
 

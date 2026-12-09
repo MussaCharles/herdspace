@@ -35,17 +35,13 @@ If you use VS Code, `hopen` also reads `~/my-projects.code-workspace`, and `hope
 
 Press `Cmd+O` on a Mac, or `Alt+Space`, then `Shift+O` on Linux. The palette action is "Projects: Open a file, a folder, or a workspace". It works like File > Open, Open Folder, and Open Recent of VS Code.
 
-![The Open picker: the folders of a project folder, with their icons](../media/open-picker.png)
-
 - `Enter` on a folder goes into it. `Enter` on a file opens it in the viewer or the reader. `Enter` on a `herdspace.toml` or a `.code-workspace` file opens its workspaces.
 - `Tab` or `Ctrl+O` opens the folder under the cursor as a workspace, with the project tree on the left.
 - Type to filter. Type a path that ends with `/` to go there. `Ctrl+R` shows the recent list.
 
 ## Read the workspace icons
 
-Each workspace has an icon before its name in the Herdr sidebar: layers for a project of a `herdspace.toml`, the VS Code icon for a project of a workspace file, and a folder for one folder. A project can set its own with `icon = "🌐"`. `hopen --icons off` turns the icons off.
-
-![The Herdr sidebar: an icon before the name of each workspace that hopen opened](../media/workspace-icons.png)
+Each workspace has an icon before its name in the sidebar: layers for a `herdspace.toml`, the VS Code icon for a workspace file, and a folder for one folder. A project can set its own with `icon = "🌐"`. `hopen --icons off` turns the icons off.
 
 ## Start each project with a template
 

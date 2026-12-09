@@ -4,7 +4,7 @@
 
 Scope: open the tree of the current folder, move in it, open files from it, see what changed, and look at one folder as a list.
 
-This guide gives you what the Explorer of VS Code gives you: a tree of the folder on the left, and the files that you open from it on the right. In herdspace, the tree only reads. It never creates, renames, moves, or deletes a file. Your coding agents change the files, and you see the result.
+Goal: get a tree of the folder on the left, and open its files on the right, as in VS Code. The tree only reads. It never changes a file.
 
 ## Open the whole tree of the current folder
 
@@ -12,7 +12,7 @@ This guide gives you what the Explorer of VS Code gives you: a tree of the folde
 2. Press `Cmd+B` on a Mac, or `Ctrl+Shift+B` on Linux. `Alt+Space`, then `E` also works. The palette action is "Layout: Show, focus, or hide the project tree on the left".
 3. The tree opens in a new pane on the left, and it has the focus. It opens the folders down to the folder of your pane.
 
-The tree starts at the top of the git repository that holds your folder. If the folder is in no repository, the tree starts at the folder itself. Each file shows the state of git with a color and a letter at the right: `A` added, `M` changed, `?` not known to git, `D` deleted, `U` conflict, and `!` ignored.
+The tree starts at the top of the git repository that holds your folder. If the folder is in no repository, the tree starts at the folder itself. Each file shows its git state as a color and a letter at the right: `A` added, `M` changed, `?` not known to git, `D` deleted, `U` conflict, and `!` ignored.
 
 ![The project tree with a file icon before each file and folder, and the git marks at the right](../media/tree-icons.png)
 
@@ -43,7 +43,7 @@ The tree starts at the top of the git repository that holds your folder. If the 
 
 ## Close the tree
 
-Press `q` in the tree. The tree key also works as a switch: with no tree in the tab it opens one, with a tree that has no focus it moves the focus there, and with the focus in the tree it closes it.
+Press `q` in the tree. The tree key is a switch. With no tree, it opens one. With a tree that has no focus, it moves the focus there. With the focus in the tree, it closes it.
 
 ## View one folder as a list
 

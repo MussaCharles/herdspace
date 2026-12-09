@@ -4,7 +4,7 @@
 
 Scope: open lazydocker, btop, ncdu, and the GPU view from the palette, choose where they open, and add or remove the optional tools.
 
-These tools show what the machine and its containers do while your agents work. Each one opens from the command palette, in a popup or in a pane.
+Goal: watch the machine and its containers while your agents work.
 
 ## Open a tool
 
@@ -22,11 +22,7 @@ These tools show what the machine and its containers do while your agents work. 
 
 ![lazydocker in the popup of the palette](../media/lazydocker.png)
 
-![btop in the popup of the palette](../media/btop.png)
-
-![ncdu in the popup of the palette, read-only](../media/ncdu.png)
-
-The Docker and System groups also have views that only read, for example the containers, the logs, the disk space, and the memory. Type `docker` or `system` in the palette to see them. ncdu can delete a file with `d` in the action "System: Free space here with ncdu", after a question.
+Type `docker` or `system` in the palette to see the views that only read, such as the containers, the logs, and the disk space.
 
 ## Add or remove a tool
 

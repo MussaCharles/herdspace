@@ -10,13 +10,11 @@ Press `Cmd+Shift+P` on a Mac, or `Ctrl+Shift+P` on Linux (`Alt+Space`, then `A` 
 
 ![The command palette: every action in groups, with its key at the right](../media/palette.png)
 
-The palette shows only the actions that fit: the Git actions only in a git folder, and the Layout actions only in Herdr. An action that closes or stops something asks first.
+The palette shows only the actions that fit. An action that closes or stops something asks first.
 
 ## Quick open a file
 
 Press `Cmd+P` on a Mac, or `Alt+Space`, then `F` on Linux. A popup lists the files of the project with a preview.
-
-![Quick open: the typed letters find a file, and the preview shows it](../media/quick-open.png)
 
 1. Type letters of the name.
 2. Press `Enter`. A file of code opens in the viewer, and a Markdown file opens in the reader.
@@ -25,8 +23,6 @@ Press `Cmd+P` on a Mac, or `Alt+Space`, then `F` on Linux. A popup lists the fil
 ## Search the text of the files
 
 In the shell, run `fif TEXT`, or `hopen --grep TEXT`. In Herdr, choose "Files: Search in the files, and open a result" in the palette. The result opens at its line with the matches marked.
-
-![The search of the palette: each line that holds the text, with a preview](../media/search.png)
 
 `ff` finds a file by name in the shell. Quick open and the search skip the files that `.gitignore` names. To search them, use "Files: Choose folders, and search them with the ignored files".
 

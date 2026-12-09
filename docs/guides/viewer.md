@@ -4,7 +4,7 @@
 
 Scope: open a file of code in the viewer, move in it, search it, go to a line or a symbol, fold it, see who changed a line, read the git changes, copy text, and choose its look.
 
-The viewer is where herdspace shows a file of code. It never changes the file, and it opens at once, also for a large file. It is the fast way to check what a coding agent wrote. To type, you open your own editor from the viewer (see [Working with your editor](editor.md)).
+Goal: read a file of code, and check what an agent changed. The viewer never changes the file. To type, see [Working with your editor](editor.md).
 
 ## Open a file
 
@@ -29,25 +29,19 @@ Press `F1` or `g?` at any time to show the keys in a box. Press `q` to quit.
 
 ## Go to a symbol, and show the outline
 
-`gs` lists the functions, classes, and headings of the file. Type to filter, and press `Enter` to go. `]]` and `[[` go to the next and the previous symbol. `go` shows an outline pane at the right, and marks the symbol of your place. No language server runs. The palette actions "Files: Go to a symbol in the viewer (or a heading in the reader)" and "Files: Show or hide the outline of the viewer" press these keys for you.
-
-![Go to a symbol: type to filter the symbols of the file](../media/viewer-symbols.png)
+`gs` lists the functions, classes, and headings of the file. Type to filter, and press `Enter` to go. `]]` and `[[` go to the next and the previous symbol. `go` shows an outline pane at the right, and marks the symbol of your place. No language server runs. The palette has an action for each of these keys.
 
 ## Fold code
 
 `zc` closes the fold at your place, `zo` opens it, and `za` toggles it. `zM` closes all folds and `zR` opens all of them. A closed fold shows its first line and the number of the hidden lines.
 
-![Closed folds: the first line of each fold, and the number of the hidden lines](../media/viewer-folds.png)
-
 ## See who changed a line
 
 `gb` shows the author, the age, and the subject of the commit of the chosen line, in dim text after it. `gb` again hides it. `gB` shows the whole commit with its diff for this file, and `q` comes back.
 
-![The inline git blame of the chosen line](../media/viewer-blame.png)
-
 ## Read the git changes
 
-The marks on the left show the changes of the file: green for added lines, cyan for changed lines, and red where lines were removed. The lines that git removed show as red lines of their own. `]` and `[` go to the next and the previous change. `c` switches between the changes since the last commit and the changes that are not staged. `D` goes through three modes: the full diff, colors only, and the strip only.
+The marks on the left are green for added lines, cyan for changed lines, and red where lines were removed. The lines that git removed show as red lines of their own. `]` and `[` go to the next and the previous change. `c` switches between the changes since the last commit and the changes that are not staged. `D` goes through three modes: the full diff, colors only, and the strip only.
 
 ## Copy and select
 
@@ -63,11 +57,7 @@ Copying works over SSH too, if your terminal allows it (Ghostty does).
 
 ## The two looks
 
-The viewer has two syntax styles: `herdspace` (the colors of your theme) and `neovim` (the look of Neovim with LazyVim, with no Neovim installed). Choose one with the palette action "Layout: Choose the syntax colors of the viewer: the herdspace style or the Neovim style", or with `hopen --syntax-style neovim`. See [Working with themes and looks](themes.md).
-
-![The viewer in the herdspace style](../media/viewer-style-herdspace.png)
-
-![The viewer in the Neovim style](../media/viewer-style-neovim.png)
+Run `hopen --syntax-style neovim` for the look of Neovim, or `herdspace` for the colors of your theme. See [Working with themes and looks](themes.md).
 
 ## Go further
 

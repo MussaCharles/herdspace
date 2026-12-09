@@ -35,7 +35,7 @@ Press `Cmd+Shift+G` on a Mac or `Ctrl+Shift+G` on Linux. lazygit opens in a popu
 
 ## Give each agent a worktree
 
-A worktree is a second checkout of a repository on its own branch. Press `Alt+Space`, then `Shift+G` to make one from the selected workspace, or choose "Git: New worktree for an agent, on a new branch" in the palette. Herdr opens it as a new workspace. `herdr worktree list` lists them.
+A worktree is a second checkout of a repository on its own branch. Press `Alt+Space`, then `Shift+G`. Or choose "Git: New worktree for an agent, on a new branch" in the palette. Herdr opens it as a new workspace. `herdr worktree list` lists them.
 
 ## Go further
 

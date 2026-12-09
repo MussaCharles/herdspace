@@ -26,15 +26,13 @@ Quick open, the project tree, the search, and the Open picker open a Markdown fi
 
 On a wide terminal, a table of contents shows on the left. `t` shows or hides it. `h` or `Tab` moves the focus to it, and then `j` and `k` move through the headings while the text follows. `l`, `Enter`, or `Esc` go back to the text. `<` and `>` change its width.
 
-![The reader: the contents on the left, and a search with each result marked](../media/reader-search.png)
-
 ## Images, diagrams, and links
 
 Images show in Ghostty and in other terminals that support the Kitty graphics protocol. `+` and `-` change their size. A Mermaid diagram shows as a picture when mermaid-cli is installed (`herdspace add mermaid-cli`), and as source otherwise. To open a link, click it, or press `o` and the letter on the link. `Alt+Left` or `Backspace` goes back.
 
 ## Switch to the source
 
-Press `m` to see the same file as code in the [viewer](viewer.md), at the same place, with the git changes. `m` or `q` there comes back to the reader. The palette action "Files: View the source of a Markdown file, with its git changes (m switches in the reader)" opens the source directly. To change the file, press `e` (see [Working with your editor](editor.md)).
+Press `m` to see the same file as code in the [viewer](viewer.md), at the same place, with the git changes. `m` or `q` there comes back to the reader. To change the file, press `e` (see [Working with your editor](editor.md)).
 
 ## Go further
 
