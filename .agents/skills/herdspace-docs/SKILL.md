@@ -1,6 +1,6 @@
 ---
 name: herdspace-docs
-description: Write or change the herdspace docs, the README, install.md, a skill, or the screenshots and videos. Use when you add a guide, change a sentence that a person reads, add a link, or record media again.
+description: Write or change the herdspace docs, the README, install.md, a skill (including its reference files), or the screenshots and videos. Use when you add a guide, change a sentence that a person reads, add a link, review the skills, or record media again.
 ---
 
 # Write the docs
@@ -48,9 +48,13 @@ Define each of these at its first use in a doc, before you use it.
 - A list is for three or more items. A table is for items with the same fields.
 - A fix lives in one doc. Other docs link to it.
 - If you add a guide, add it to the documentation index, `docs/README.md`.
-- The keys and commands live on task pages: `docs/navigation.md`, `docs/layout.md`, `docs/files.md`, `docs/git.md`, `docs/sessions.md`, and `docs/agents.md`. Each one starts with links to the documentation index, the cheat sheet, and the words. Put a new key or command on the page of its task. The cheat sheet keeps only the daily commands, the words, the direct keys, the palette, the configuration, and the problems, with a "By task" table.
+- The keys and commands live on task pages: `docs/navigation.md`, `docs/layout.md`, `docs/files.md` (quick open, the viewer, the tree, Open, and the editor), `docs/git.md`, `docs/sessions.md`, and `docs/agents.md`. The look settings (theme, mode, icons, syntax style) live in `docs/look.md`, and the keys that the setup changes live in `docs/keyboard-shortcuts.md`. Each one starts with links to the documentation index, the cheat sheet, and the words. Put a new key or command on the page of its task. The cheat sheet keeps only the daily commands, the words, the direct keys, the palette, the configuration, and the problems, with a "By task" table.
 - The README starts with the tagline "Stay in the loop with your coding agents: open, find, read, and review, from one terminal.", the workspace video, the links to the docs, and a table with one tile for each of Open, Find, Read, and Review. herdspace is the human side of Herdr: Herdr runs the agents. Name a Herdr part, such as the Goto picker, as a Herdr part. Use the same description in `AGENTS.md`, `install.md`, `docs/setup.md`, `docs/README.md`, and the user skill, and in the GitHub description. After the tiles come the quick start, the projects, the templates, "Find your way in Herdr", and "Commands". Keep the important parts near the top. `tests/run-release-check.sh` reads the install commands from the `###` sections of the quick start, so keep those headings.
 - The community files are in `.github/`: `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, and `SECURITY.md`. GitHub reads that folder first. A link in them starts with `/`, from the root of the repository, for example `[Testing](/docs/testing.md)`. GitHub also shows `CONTRIBUTING.md` on the Contributing tab of the repository, and that tab reads a relative link such as `../AGENTS.md` from the wrong folder. A link that starts with `/` works on both pages. `LICENSE`, `README.md`, `CHANGELOG.md`, `AGENTS.md`, and `install.md` stay in the root folder.
+
+## Write a skill
+
+A skill is for an agent, and a person can read it too, so write it in the same plain English. Keep `SKILL.md` short (the test fails at 500 lines, and the goal is about 120). Put long detail in a file of `references/` next to it, and link it from `SKILL.md` with a table or a sentence that says when to read it. A reference file needs no frontmatter. The `description` says what the skill does and when to use it: name the files or the tasks that make an agent pick it. A lesson lives in one skill, and the others link to it. Write facts that stay true: no machine names, no accounts, no private projects, and no dates of a bug that a test already guards. When a feature goes away, remove its steps from the skills, and keep only the path that removes it from an old setup.
 
 ## Add a skill
 
@@ -62,7 +66,7 @@ Define each of these at its first use in a doc, before you use it.
    ```
 
 3. Add the skill to the table of skills in `AGENTS.md`.
-4. Run `tests/test-skills.sh`. It fails for a missing link, a broken link, or a skill that `AGENTS.md` does not list.
+4. Run `tests/test-skills.sh`. It fails for a missing link, a broken link, a link to a missing reference file, or a skill that `AGENTS.md` does not list.
 
 If you rename or remove a skill, change or remove its link too.
 
@@ -72,7 +76,7 @@ For a wording change that the maintainer asks for, show a preview of the new tex
 
 ## Screenshots and videos
 
-`tests/capture-media.sh` records the images and videos in `docs/media` with real Ghostty and real key presses. For the Docker group, the script starts a throwaway `docker:dind` container, copies its `docker` command to the server, and points a docker context at it, so the screenshots show only sample containers (web, api, db, cache, and two jobs), never the containers of your machine. It also adds lazydocker, btop, and ncdu with `herdspace add`, and starts two programs that listen on a port. `palette_shot QUERY NAME KEYS` takes a screenshot of a palette result. The server container has the host name `my-server`, so no random id shows in the title. The README shows a 3x3 grid of screenshots in an HTML table: keep 9 images, one for each main feature, and give each a short caption. The other screenshots stay in the guides. The grid shows features, not templates. The screenshots of the templates are only in `docs/templates.md`, and the README links to that page. The screenshots of Neovim and lazygit come from `tests/run-client-linux.sh`, in `tests/.work/shots`. Run it with `FULL=1`, so that the language tools are installed first. Without them, Neovim installs them at the first start, and its notifications cover the editor in the screenshot. The files go to `tests/.work/media`. Before you copy a file to `docs/media`, look at it. The GIF files play 3 times faster than the recording, and `SPEED` changes it. The workspace video of the README plays at 1.5 times. A screenshot with no Ghostty window fails at once. Before, `import` with no window id waited for a mouse click, and the script stopped for an hour. Run the script in the background and watch its output, so that a stop shows. `tests/shot-reader.sh` takes the screenshots of `hopen --read` in a Herdr pane. `docs/media/reader.png` comes from `reader-readme-page.png`, `reader-contents.png` from `reader-guide.png`, and `reader-search.png` from `reader-search.png`. `WIDE=1 tests/shot-reader.sh` opens a window 300 cells wide, and `reader-wide.png` comes from its `reader-wide-search.png`. `tests/shot-viewer.sh` takes the screenshots of `hopen --view` on a sample repository in the server container. From a git worktree, the scripts run from a clone in a temporary folder, and the shots stay in that clone: the script prints its path. A pull request that changes something a person sees has screenshots in its description. Host them on the branch `pr-media` (an orphan branch, not in the history of main), in a folder for the feature, and link them by their raw URL. Take them only in the containers, with sample files, and look at each one before you attach it: no real home path, host name, user name, session name, or private repository.
+The scripts that record `docs/media` run real Ghostty in containers. [media.md](references/media.md) lists each script, and the rules for the images: the README grid, the speed of the videos, the pull request screenshots, and what must never show in one. A pull request that changes something a person sees has screenshots in its description.
 
 ## Make sure that it works
 

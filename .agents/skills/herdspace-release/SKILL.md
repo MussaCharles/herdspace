@@ -49,7 +49,7 @@ The ruleset "release tags" lets only the admin role create a tag, so run `--publ
 A task can end with no skill review. Once, the skills went stale over four releases. So before each release:
 
 1. Run `git diff --stat <last-tag> HEAD`, and read the CHANGELOG section of the new release.
-2. Read each skill in `skills/` and `.agents/skills/`. Fix each fact that is no longer true. Add each new feature, command, and lesson that the skill owns.
+2. Read each skill in `skills/` and `.agents/skills/`, and the reference files of each. Fix each fact that is no longer true. Add each new feature, command, and lesson that the skill owns. The user skill `skills/herdspace/` must match the keys and commands of the release: check each one against the code.
 3. Merge the skill changes before the release pull request.
 
 The code can change after the last tag while a skill stays the same. Then `tools/release.sh --preflight` prints a reminder that names that skill. The reminder does not stop the release. A skill with no change can still be current, so read it, and decide.
@@ -76,7 +76,7 @@ The `hopen` in both archives has the tag in `HOPEN_VERSION`. In an early pre-rel
    gh run list --workflow release.yml --limit 1
    ```
 
-5. Follow the `herdspace-test` skill to run `tests/run-release-check.sh --version <tag>`. It installs the release in fresh sandboxes and tries each feature. Report each sandbox that it skipped.
+5. Follow the `herdspace-test` skill to run `tests/run-release-check.sh --version <tag>`. It installs the published release in fresh sandboxes and runs the tour of each feature. Report each sandbox that it skipped. Before the tag, `--preflight` runs the same check on the built files with `--dist`, on Linux only, so the macOS part runs only after the publish.
 
 ## Update the notes of a published release
 
@@ -94,14 +94,14 @@ Read the file before the edit. Change one release first, and look at its page.
 
 ## Lessons
 
-- Before 0.33.0, the upgrade tests (`tests/test-upgrade.sh`, `tests/run-macos.sh upgrade`) expected every old release to have its own Neovim, so an update from 0.32.0 (which installs none) failed. When a release removes a feature, the upgrade tests must run the checks of the removal only for a base release that had the feature. Run `tests/run-upgrade.sh` and `tests/run-macos.sh upgrade` from the newest release before you start the matrix.
-- In 0.32.0, the tour of the release check (`tests/tour-release.sh`) failed after the publish: a change had made the viewer the default for `hopen --find`, and the tour still expected the editor. Only the published release ran the tour. So `--preflight` now runs it on the built files before the tag, and `--publish` needs `dist/<tag>.tour-ok`. When you change a feature that a person sees, change `tests/tour-release.sh` in the same pull request.
-- The hopen archive of 0.21.0 held `__pycache__` folders: a test run of Python in the release clone made them, and `release.sh` copied all of `lib/hopen`. `release.sh` now copies only the files that git tracks. Run the Python checks in a second clone, not in the clone that makes the release, and read the job "Release files match the tag" after each release.
+- When a release removes a feature, the upgrade tests (`tests/test-upgrade.sh`, `tests/run-macos.sh upgrade`) must run the checks of the removal only for a base release that had the feature. In 0.33.0, they expected a Neovim in every old release, so an update from 0.32.0 failed. Run `tests/run-upgrade.sh` and `tests/run-macos.sh upgrade` from the newest release before you start the matrix.
+- In 0.32.0, the tour (`tests/tour-release.sh`) failed after the publish: a change had made the viewer the default for `hopen --find`, and the tour still expected the editor. `--preflight` now runs the tour on the built files before the tag, and `--publish` needs `dist/<tag>.tour-ok`. When you change a feature that a person sees, change `tests/tour-release.sh` in the same pull request.
+- The hopen archive of 0.21.0 held `__pycache__` folders, because a test run of Python in the release clone made them. `release.sh` now copies only the files that git tracks. Run the Python checks in a second clone, and read the job "Release files match the tag" after each release.
+- In 0.33.0, five features went in as separate pull requests that all touched the viewer. A feature that both the viewer and the reader can have goes into `lib/hopen/interact.py`, and a test fails when a screen defines one of its methods again.
+- Merge `main` into a release branch last. After each merge, commit the merge first, then run `tools/known-hashes.sh`, and commit `bootstrap/known-hashes.tsv`. The script reads only committed files, and a stale list fails "Fast checks" and makes an upgrade with no manifest ask about a file (0.28.0).
+- Never switch branches while a test matrix or a benchmark runs: it tests the wrong tree.
+- In 0.30.1, a job hung, then failed only on some runs, because the stopped-setup test stopped the setup in the middle of a download and left a half folder that broke every later start. A test that stops a setup at a fixed time can stop any download: for each folder that the setup downloads, check that a half folder is downloaded again. Read the full setup log in the artifact of the job (`linux-server-logs-*`), not only the step output.
 - CodeQL can stop a pull request with an alert. Only the owner dismisses an alert. Write the reason, and wait.
-- In 0.33.0, five features went in as separate pull requests that all touched the viewer. Each one that both the code viewer and the Markdown reader can have goes into `lib/hopen/interact.py` (with a hook for what differs), and a test fails when a screen defines one of those methods again. Merge `main` into the release branch last, and refresh `bootstrap/known-hashes.tsv` after every merge, because the check fails on a stale list. Never switch branches while a test matrix or a benchmark runs: it tests the wrong tree.
-
-- In 0.30.1, the debian:12 job hung, then failed only on some runs. The stopped-setup test stopped the first setup while git cloned lazy.nvim, and the empty folder made every later Neovim start fail. A test that stops a setup at a fixed time can stop any download in the middle: for each folder that the setup downloads, check that a half folder is downloaded again. Read the full setup log in the artifact of the job, not only the step output.
-- In 0.28.0, a fix merged into the release branch after the changelog commit. `tools/known-hashes.sh` ran before the merge commit, so the list missed the two files of the fix: the check "Fast checks" failed, and the upgrade with no manifest asked about `lib/hopen/system.py`. After each merge into a release branch, commit the merge first, then run `tools/known-hashes.sh`, and commit the list. The script reads only committed files.
 
 ## Rules
 

@@ -36,7 +36,7 @@ Only `pins.yml` has a write permission: `issues: write`, to open or update its i
 gh api repos/MussaCharles/herdspace/actions/jobs/<job-id>/logs --allow-escape-sequences
 ```
 
-The job IDs are in `gh run view <run-id> --json jobs`. Each Linux server job also uploads its full setup logs from `tests/.work/*.log` as the artifact `linux-server-logs-<runner>-<index>`, kept 14 days. Get them with `gh run download <run-id> -n <name>`. The step needs `include-hidden-files: true`, because `actions/upload-artifact` skips hidden folders such as `tests/.work`. Remove the color codes with `sed 's/\x1b\[[0-9;]*m//g'` before you search the log.
+The job IDs are in `gh run view <run-id> --json jobs`. Two jobs upload their full logs from `tests/.work/*.log` as artifacts, kept 14 days: the job "Fast checks" as `fast-checks-logs` (the output of each shell test), and each Linux server job as `linux-server-logs-<runner>-<index>` (the full setup logs). Get them with `gh run download <run-id> -n <name>`. A new job with logs follows the same steps: the step needs `include-hidden-files: true`, because `actions/upload-artifact` skips hidden folders such as `tests/.work`, and it needs `if: always()`, so that a failed job still uploads. Read the log of the failed test first, not only the step output. Remove the color codes with `sed 's/\x1b\[[0-9;]*m//g'` before you search the log.
 
 A new push to the branch of a pull request cancels the run that still goes. If you want the result of the slow jobs, commit the next fix, but push it after the run ends.
 
@@ -47,6 +47,7 @@ Each of these made a job fail one time:
 - A test that passes on your machine and fails on a runner can depend on your machine. A test once needed `rg`, and another needed a Ghostty terminal description in `~/.terminfo`. Make the test create what it needs: a stub program, or a description made from `xterm-256color`.
 - systemd in a Docker container did not start on an Ubuntu runner with the cgroups of the host. Use `--cgroupns=private`, with no mount of `/sys/fs/cgroup`. Wait for `systemctl is-system-running` to answer `running` or `degraded`, and try `loginctl enable-linger` again until the login manager answers.
 - The pitfalls of the tests themselves are in the `herdspace-test` skill. Read them too.
+- A job that stops with no result is a hang. "Fast checks" runs each shell test with its own time limit and log, so the log of the test that stopped shows in the artifact `fast-checks-logs`. Read that log before you run the job again.
 - A client test once lost its Ghostty window on a runner, and the next commands waited until the job stopped at 60 minutes. Give a step that can hang its own `timeout-minutes`, below the limit of the job, and give the test itself time limits.
 - "List of older file versions" failed after `tools/known-hashes.sh` said "up to date" in a second clone. That clone had no tag of the last release, so the tool wrote an old list. Run `git fetch --tags origin` before `tools/known-hashes.sh`.
 - `apt-get` failed with "File has unexpected size ... Mirror sync in progress?". The Ubuntu mirror was in a sync. Run the failed jobs again.
@@ -54,7 +55,7 @@ Each of these made a job fail one time:
 - `tests/test-idempotent.sh` failed once on an arm64 runner: the setup took 192 seconds where others took 42 to 53, the complete run took 24 seconds against a limit of 20, and the questions never came within 16 seconds. A test must not type its answer at a fixed time. `tests/pty_run.py` sends it when `PTY_SEND_ON` shows. Read the times of the other runners in the same run before you pick a limit.
 - A check failed only on the arm64 runners, which are slower. A wait in the test was too short, or two steps raced. The `herdspace-test` skill says how to test with a slow container.
 - A macOS runner has Homebrew and many tools already. It is not a clean Mac, and it has no screen. The real key test runs only in the Linux client test.
-- On the macOS runner, the editor checks of `tests/verify-server.sh` once found no result: Neovim did not write its JSON file within the 12 seconds of `tests/pty_run.py`. The checks start only `nvim`, and a run again passed. It happened again on the Debian 12 jobs of a pull request, on amd64 and arm64, with the quick open checks after it on arm64. Pull request #317 for issue #316 gave them a limit of 40 seconds. If they fail again, run the failed jobs again once, and do not merge on a second failure with no cause.
+- The editor checks of `tests/verify-server.sh` (they start a stub editor in a pseudo terminal) once found no result within the 12 seconds of `tests/pty_run.py`, on the macOS runner and on the Debian 12 jobs. Pull request #317 for issue #316 gave them a limit of 40 seconds. If they fail again, run the failed jobs again once, and do not merge on a second failure with no cause.
 
 ## Change a repository setting
 
