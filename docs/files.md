@@ -220,6 +220,12 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 
 `hopen --tree-here [FOLDER]` shows the tree in the current terminal, with no pane. Outside Herdr, the tree cannot open a file or a diff in another pane.
 
+### Scroll past the end
+
+At the end of a file, the viewer and the folder view keep the last line 3 lines above the status line, as VS Code does with `editor.scrollBeyondLastLine`. The rows under the last line are empty, with no line numbers and no git marks. `G`, `End`, the wheel, `j`, `Space`, a search match, and a jump to a line near the end all stop at this limit. A file that is shorter than the screen does not scroll. The reader and the project tree do not scroll past the end.
+
+Run `hopen --scroll-past N` to change the number (0 to 20, and `0` turns it off), or choose "Layout: Choose how many lines the viewer scrolls past the end of the file" in the palette. `hopen --scroll-past` with no number shows the setting. `HOPEN_SCROLL_PAST` in the environment wins over the saved number, which lives in `~/.config/hopen/scroll-past`.
+
 ### The path at the top
 
 The code viewer, the folder view, and the Markdown reader show the path of the file or the folder in the first row, as the breadcrumbs of VS Code do: `src › app › models › user.py`. The folders are dim, and the file name is bright, with its file icon when the [icons](#file-icons) are on. The path starts at the root of the git repository. In a folder with no repository, it starts at the folder of the pane. A file outside both starts at `~` (your home folder) or at `/`. If the path does not fit in the window, the folders in the middle shrink to `…` first. The file name always shows.
