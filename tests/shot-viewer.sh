@@ -4,7 +4,7 @@
 # and the marks of the changes, a search, the next change with ], and the light
 # mode. Then the folder list of hopen --view FOLDER: the marks of the changes,
 # a file shown from the list, and the ignored entries. The files go to
-# tests/.work/shots, and their names start with viewer or folder.
+# tests/.work/shots, and their names start with viewer, reader, or folder.
 # Usage: tests/shot-viewer.sh           All the screenshots.
 #        SHOTS=folder tests/shot-viewer.sh   Only the folder list.
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
@@ -32,6 +32,8 @@ PY
   cp ~/repo/lib/hopen/cells.py lib/cells.py
   cp ~/repo/lib/hopen/ui.py lib/ui.py
   cp ~/repo/docs/files.md docs/files.md
+  mkdir -p docs/guides/administration/configuration/environments/production/regional-clusters
+  cp ~/repo/lib/hopen/cells.py docs/guides/administration/configuration/environments/production/regional-clusters/deployment_settings.py
   printf "build/\n*.log\n" > .gitignore
   printf "# Sample\n\nA sample project.\n" > README.md
   git add .gitignore README.md lib docs && git -c user.name=demo -c user.email=demo@example.invalid commit -qm more
@@ -52,6 +54,15 @@ shot viewer-search
 WAIT=2 key q
 WAIT=3 type_text 'hopen --view new.py'
 shot viewer-untracked
+WAIT=2 key q
+WAIT=3 type_text 'hopen --view lib/ui.py'
+shot viewer-path
+WAIT=2 key q
+WAIT=3 type_text 'hopen --view docs/guides/administration/configuration/environments/production/regional-clusters/deployment_settings.py'
+shot viewer-path-shrunk
+WAIT=2 key q
+WAIT=3 type_text 'hopen --read docs/files.md'
+shot reader-path
 WAIT=2 key q
 WAIT=4 type_text 'herdspace mode light'
 WAIT=4 type_text 'clear; hopen --view app.py:248'

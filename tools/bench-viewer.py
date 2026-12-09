@@ -49,7 +49,8 @@ def sample_file(folder, lines=10000):
 def fresh(path, home):
     null = os.open(os.devnull, os.O_WRONLY)
     v = viewer.Viewer(path, home, fd_in=0, fd_out=null)
-    v.rows, v.cols, v.height = ROWS, COLS, ROWS - 1
+    v.head = 1 if getattr(v, "crumbs", None) else 0  # The path at the top takes one row.
+    v.rows, v.cols, v.height = ROWS, COLS, ROWS - 1 - v.head
     v.text_width = COLS - v.number_width - 2
     return v
 
@@ -93,7 +94,8 @@ def preview_switch(path, home):
     start = time.perf_counter()
     v.open_next()
     n = v.next_viewer
-    n.rows, n.cols, n.height = ROWS, COLS, ROWS - 1
+    n.head = 1 if getattr(n, "crumbs", None) else 0
+    n.rows, n.cols, n.height = ROWS, COLS, ROWS - 1 - n.head
     n.text_width = COLS - n.number_width - 2
     n.draw()
     return (time.perf_counter() - start) * 1000
@@ -256,7 +258,8 @@ def sample_folder(work, entries=5000):
 def folder_fresh(path, home):
     null = os.open(os.devnull, os.O_WRONLY)
     v = folder.FolderView(path, home, fd_in=0, fd_out=null)
-    v.rows, v.cols, v.height = ROWS, COLS, ROWS - 1
+    v.head = 1 if getattr(v, "crumbs", None) else 0
+    v.rows, v.cols, v.height = ROWS, COLS, ROWS - 1 - v.head
     return v
 
 
