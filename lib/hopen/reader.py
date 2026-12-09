@@ -25,9 +25,15 @@ from .gitmarks import GLYPHS, MARK_STYLES, git_marks
 from .interact import EDGE, Interact
 from .pager import MATCH, NO_MATCH, find, keys_of, mark, terminal_size  # noqa: F401  (used as reader.X)
 
-HELP = ("j k: line   space b: page   d u: half page   g G: top, end   / n N: search   [ ]: heading   gs: go to a heading   "
-        "t: contents   h or Tab: go to the contents, then j k   < >: contents width   w: text width   "
-        "+ -: image size   o: open a link   yp yl yy ys: copy path, path:line, text, source   v: select lines   drag: copy (Shift: terminal)   m: the source   Alt+Left Alt+Right or Backspace: back, forward   click a folder of the path at the top: show it   e: edit   q: quit")
+HELP = (("j k", "line down, up"), ("space b", "page down, up"), ("d u", "half page down, up"), ("g G", "top, end"),
+        ("/", "search"), ("n N", "next, previous match"), ("Esc", "clear the search"),
+        ("] [", "next, previous heading"), ("gs", "go to a heading"), ("t", "show or hide the contents"),
+        ("h Tab", "go to the contents"), ("< >", "contents width"),
+        ("w", "text width: narrow or full"), ("+ -", "image size"), ("o", "open a link (type its label)"),
+        ("yp yl yy ys", "copy path, path:line, text, source"), ("v", "select lines"),
+        ("drag", "copy (Shift: terminal)"), ("m", "the Markdown source"),
+        ("Alt+Left", "back (Backspace too)"), ("Alt+Right", "forward"), ("click path", "a folder of the path: show it"),
+        ("e", "edit"), ("r", "load again"), ("q", "quit"), ("F1 ?", "this help"))
 HINTS = "asdfghjklqwertyuiopzxcvbnm"  # The labels of the links on the screen, after o.
 IMAGE_SHARE = 0.6  # An image takes at most this share of the height of the screen.
 # The steps of + and -: each scales the size of the images and their height
@@ -102,6 +108,7 @@ def slug(title):
 
 
 class Reader(Interact, outline.Navigate, pager.Pager):
+    HELP = HELP  # The keys of the help box (the module constant).
     WAKE_KEYS = ((b"r", "resize"), (b"d", "diagram"), (b"i", "image"), (b"g", "git"))
 
     def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1, line="", query=""):
@@ -513,6 +520,7 @@ class Reader(Interact, outline.Navigate, pager.Pager):
             out.append(f"\033[{k - self.top + 1 + head};{self.left + 1 + start}H\033[7m" + markdown.BOLD + label + markdown.RESET)
         out.append(self.status())
         out.append(self.picker_over())
+        out.append(self.help_over())
         out.append("\033[?2026l")
         self.write("".join(out))
 
@@ -607,7 +615,7 @@ class Reader(Interact, outline.Navigate, pager.Pager):
         elif self.query:
             right = f"{len(self.matches)} found for /{self.query}  n N: next" if self.matches else f"No match for /{self.query}"
         else:
-            right = "?: keys   q: quit"
+            right = "F1: keys   q: quit"
         return self.status_bar(left, middle, right)
 
     # Moves ---------------------------------------------------------------------
@@ -645,6 +653,9 @@ class Reader(Interact, outline.Navigate, pager.Pager):
     def handle(self, key):
         """Act on KEY. Returns False to quit."""
         self.message = ""
+        if self.helping:
+            self.helping = False
+            return True
         if self.hints:
             hint = self.hints.get(key) if isinstance(key, str) else None
             self.hints = {}
@@ -774,8 +785,8 @@ class Reader(Interact, outline.Navigate, pager.Pager):
             self.message = "Loaded again."
         elif key == "e":
             self.edit()
-        elif key == "?":
-            self.message = HELP
+        elif key in ("?", "f1"):
+            self.helping = True
         return True
 
     def mouse(self, key):

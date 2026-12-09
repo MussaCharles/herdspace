@@ -152,6 +152,16 @@ class FilterTest(Base):
 
 
 class KeysTest(Base):
+    def test_the_help_box_opens_with_f1_and_question_mark_and_any_key_closes_it(self):
+        v = self.picker()
+        for key in ("f1", "?"):
+            v.handle(key)
+            self.assertTrue(v.helping)
+            self.assertIn("this help", re.sub(r"\033\[[0-9;?]*[A-Za-z]", "", v.help_over()))
+            v.handle("x")
+            self.assertFalse(v.helping)
+            self.assertEqual(v.query, "", "the key that closes the help does not type")
+
     def test_enter_goes_into_a_folder_and_up_returns(self):
         touch(os.path.join(self.work, "sub", "a.txt"))
         v = self.picker()

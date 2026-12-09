@@ -50,15 +50,18 @@ BADGE_RESET = "\033[22;39;49m"  # After a marker of a comment, which has a backg
 SGR = re.compile(r"\033\[([0-9;]*)m")
 HELP = (("j k", "line down, up"), ("space b", "page down, up"), ("d u", "half page down, up"),
         ("g G", "top, end"), ("h l 0", "left, right, start of the line"), ("] [", "next, previous change"),
-        ("D", "diff colors"), ("c", "other changes: since the last commit, or not staged"),
+        ("D", "diff colors"), ("c", "changes: since commit, or not staged"),
         ("/ ?", "search forward, back"), ("n N", "next, previous match"), (":", "go to a line"),
-        ("gs", "go to a symbol"), ("go", "outline pane (Tab: focus it, Esc: back)"),
-        ("]] [[", "next, previous symbol of the top level"), ("za zc zo", "toggle, close, open the fold"),
-        ("zM zR", "close, open all folds"), ("yp yl yy", "copy the path, path:line, the line"),
-        ("v", "select lines"), ("drag", "copy (Shift: terminal)"), ("click", "a line, or a folder of the path"),
-        ("Backspace", "back"), ("p", "keep in its own pane"), ("e", "edit at the line"), ("r", "load again"),
-        ("gb gB", "blame of the line after its text, the commit of the line"),
-        ("palette", "syntax style (herdspace, neovim) and background"), ("q", "quit"), ("F1 g?", "this help"))
+        ("gs", "go to a symbol"), ("go", "outline pane (Tab: focus)"),
+        ("]] [[", "next, previous symbol"), ("za zc zo", "toggle, close, open the fold"),
+        ("zM zR", "close, open all folds"),
+        ("yp yP", "copy the path: absolute, relative"), ("yl yL", "copy path:line: absolute, relative"),
+        ("yy", "copy the text of the line"), ("v", "select lines, y: copy"),
+        ("drag", "copy (Shift: terminal)"), ("click", "a line, or a folder of the path"),
+        ("Esc", "clear the search and the selection"), ("Backspace", "back (Alt+Left too)"), ("Alt+Right", "forward"),
+        ("p", "keep in its own pane"), ("e", "edit at the line"), ("r", "load again"),
+        ("gb gB", "blame after the line; the commit"),
+        ("palette", "syntax style, background"), ("q", "quit"), ("F1 g?", "this help"))
 MARKDOWN = (".md", ".markdown", ".mdx")
 MARKDOWN_HELP = (("m", "the rendered Markdown"),)
 USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"

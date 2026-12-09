@@ -28,8 +28,12 @@ from . import cells, core, folder, icons, mode, pager, ui
 FIRST = 400  # The entries that the first frame has, before the thread reads the rest.
 RECENT_SHOWN = 8  # The recent folders and workspaces that the start of the picker shows.
 UP = ".."
-HELP = ("type: filter   Enter: open, or go into a folder   Backspace: filter, or up   Tab: open this folder   "
-        "Ctrl+R: recent   Ctrl+U: clear   Esc: clear, or close   ~/ and / at the start: go to a path")
+HELP = (("type", "filter the list"), ("Enter", "open, or go into a folder"),
+        ("↑ ↓ Ctrl+P Ctrl+N", "move"), ("→", "go into the folder"),
+        ("Backspace ←", "delete a letter, or go up"),
+        ("Tab Ctrl+O", "open this folder"), ("Ctrl+R", "recent folders, workspaces"),
+        ("Ctrl+U", "clear the filter"), ("~/ /", "at the start: go to a path"),
+        ("Esc", "clear the filter, or close"), ("Ctrl+C Ctrl+G", "close"), ("F1 ?", "this help"))
 LIST_NAMES = ("herdspace.toml",)
 LIST_END = ".code-workspace"
 
@@ -126,6 +130,7 @@ def order(entries):
 
 
 class Opener(pager.Pager):
+    HELP = HELP  # The keys of the help box (the module constant).
     WAKE_KEYS = ((b"r", "resize"), (b"d", "read"))
 
     def __init__(self, path, home, fd_in=0, fd_out=1, look="dark", recent=()):
@@ -381,6 +386,7 @@ class Opener(pager.Pager):
             elif k == 0:
                 out.append(" " + ui.sgr(ui.UI_DIM) + ("No match." if self.query else "An empty folder.") + cells.RESET)
         out.append(self.status())
+        out.append(self.help_over())
         out.append("\033[?2026l")
         self.write("".join(out))
         self.start_read()
@@ -402,7 +408,7 @@ class Opener(pager.Pager):
             info = "Enter: open the file   Tab: open this folder"
         else:
             info = "Tab: open this folder"
-        keys = "?: keys   Esc: close"
+        keys = "F1: keys   Esc: close"
         room = self.cols - cells.width_of(left) - len(middle) - len(keys) - 5
         info = cells.cut(info, room) if room > 0 else ""
         return self.status_bar(left, middle, f"{info}   {keys}" if info else keys)
@@ -505,6 +511,9 @@ class Opener(pager.Pager):
     def handle(self, key):
         """Act on KEY. Returns False to close."""
         self.message = ""
+        if self.helping:
+            self.helping = False
+            return True
         if isinstance(key, tuple):
             return self.mouse(key)
         page = max(1, self.height - 1)
@@ -551,8 +560,8 @@ class Opener(pager.Pager):
                 self.set_query("")
             else:
                 return False
-        elif key == "?":
-            self.message = HELP
+        elif key in ("?", "f1"):
+            self.helping = True
         elif isinstance(key, str) and len(key) == 1 and key.isprintable():
             self.typed(key)
         return True

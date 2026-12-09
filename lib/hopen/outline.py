@@ -280,6 +280,7 @@ def help_box(keys, cols, rows, head, codes_key, codes_text):
     back = cells.bg(ui.UI_ROW) + ui.sgr(ui.UI_FG)
     inner = width - 2
     column = inner // 2 if wide else inner
+    keep = max(11, min(max(cells.width_of(k) for k, _ in keys) if keys else 0, column // 2))  # The width of the key column.
     out = [f"\033[{head + 2};{left}H" + back + cells.BOLD + " " + "Keys".ljust(inner) + " " + cells.RESET]
     for y in range(per):
         line = ""
@@ -287,9 +288,10 @@ def help_box(keys, cols, rows, head, codes_key, codes_text):
             at = y + part * per
             if at < len(keys):
                 key, what = keys[at]
-                text = cells.cut(what, max(0, column - 13))
-                cell = codes_key + key.ljust(11) + cells.RESET + back + " " + codes_text + text + cells.RESET + back
-                line += cell + " " * max(0, column - 12 - cells.width_of(text))
+                text = cells.cut(what, max(0, column - keep - 2))
+                cell = (codes_key + cells.cut(key, keep) + " " * max(0, keep - cells.width_of(key)) + cells.RESET + back
+                        + " " + codes_text + text + cells.RESET + back)
+                line += cell + " " * max(0, column - keep - 1 - cells.width_of(text))
             else:
                 line += " " * column
         line += " " * max(0, inner - cells.width_of(line))

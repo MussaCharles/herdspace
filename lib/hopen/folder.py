@@ -24,8 +24,11 @@ WAIT_GIT = 0.03  # The first frame waits at most this long for git, so that the 
 GLYPHS = {"add": "▎", "chg": "▎", "del": "▁"}
 MARK_STYLES = {"add": "mark_add", "chg": "mark_change", "del": "mark_delete"}
 UNITS = ("B", "K", "M", "G", "T")
-HELP = ("j k: move   Enter l →: open   h ← Backspace -: up a folder   space b: page   g G: top, end   "
-        "/ n N: search   i: ignored files   click a folder of the path at the top: go there   e: edit   r: load again   q: quit")
+HELP = (("j k", "move down, up"), ("Enter l →", "open the file or folder"), ("h ← Backspace -", "up a folder"),
+        ("space b", "page down, up"), ("d u", "half page down, up"), ("g G", "top, end"),
+        ("/", "search the names"), ("n N", "next, previous match"), ("Esc", "clear the search"),
+        ("i", "show or hide the ignored files"), ("click", "choose a row, again: open it"), ("click path", "go to a folder of the path"),
+        ("e", "edit the file"), ("r", "load again"), ("q", "quit"), ("F1 ?", "this help"))
 
 
 # The folder -----------------------------------------------------------------
@@ -137,6 +140,7 @@ def git_status(path):
 # The list -------------------------------------------------------------------
 
 class FolderView(pager.Pager):
+    HELP = HELP  # The keys of the help box (the module constant).
     WAKE_KEYS = ((b"r", "resize"), (b"g", "git"))
 
     def __init__(self, path, home, fd_in=0, fd_out=1, look="dark"):
@@ -317,6 +321,7 @@ class FolderView(pager.Pager):
             elif k == 0:
                 out.append(" " + ui.sgr(ui.UI_DIM) + "An empty folder." + cells.RESET)
         out.append(self.status())
+        out.append(self.help_over())
         out.append("\033[?2026l")
         self.write("".join(out))
 
@@ -337,7 +342,7 @@ class FolderView(pager.Pager):
                 info += f"   {hidden} ignored, i: show"
         else:
             info = ""
-        keys = "?: keys   q: quit"
+        keys = "F1: keys   q: quit"
         if cells.width_of(left) + len(middle) + len(keys) + 2 > self.cols:
             middle = ""
         room = self.cols - cells.width_of(left) - len(middle) - len(keys) - 5
@@ -430,6 +435,9 @@ class FolderView(pager.Pager):
     def handle(self, key):
         """Act on KEY. Returns False to quit."""
         self.message = ""
+        if self.helping:
+            self.helping = False
+            return True
         if isinstance(key, tuple):
             self.mouse(key)
             return True
@@ -480,8 +488,8 @@ class FolderView(pager.Pager):
             self.message = "Loaded again."
         elif key == "e":
             self.edit()
-        elif key == "?":
-            self.message = HELP
+        elif key in ("?", "f1"):
+            self.helping = True
         return True
 
     def mouse(self, key):
