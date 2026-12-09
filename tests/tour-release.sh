@@ -76,8 +76,12 @@ has "$(cd ~/code/api && $PTY 6 '\r' env TERM=dumb hopen --task 2>&1)" 'other' 'h
 
 # Find and grep, which need fzf and rg from the setup.
 if [ "$ONLY_HOPEN" -eq 0 ]; then
-has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color EDITOR='echo OPENED' hopen --find 2>&1)" 'OPENED' 'hopen --find opens a file'
-has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color EDITOR='echo OPENED' hopen --grep needle-in-code 2>&1)" 'OPENED +2 src/app.py' 'hopen --grep opens the result at its line'
+# The viewer is the default: its status line shows the position (100%) and the language (python).
+has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color hopen --find 2>&1)" '100%' 'hopen --find opens a file in the viewer'
+has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color hopen --grep needle-in-code 2>&1)" '100%' 'hopen --grep opens the result in the viewer'
+# HOPEN_CODE=editor opens the editor of the person.
+has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color HOPEN_CODE=editor EDITOR='echo OPENED' hopen --find 2>&1)" 'OPENED' 'hopen --find opens a file in the editor with HOPEN_CODE=editor'
+has "$(cd ~/code/api && $PTY 6 '\r' env TERM=xterm-256color HOPEN_CODE=editor EDITOR='echo OPENED' hopen --grep needle-in-code 2>&1)" 'OPENED src/app.py' 'hopen --grep opens the result in the editor with HOPEN_CODE=editor (echo takes no line option)'
 # The shell commands load only in a terminal, so ask a zsh in a pseudo terminal.
 has "$($PTY 15 '' zsh -i -c 'whence -w ff fif; exit' 2>&1)" 'ff: alias' 'the ff and fif shell commands exist'
 fi
