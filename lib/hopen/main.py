@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-from . import completion, convert, core, crumbs, diffview, icons, lists, mode, palette, panes, ports, prefix, quickopen, reader, scrollpast, search, sessions, tasks, templates, terminal, tree, treepane, ui, viewer
+from . import completion, convert, core, crumbs, diffview, icons, lists, mode, palette, panes, ports, prefix, quickopen, reader, scrollpast, search, sessions, syntaxstyle, tasks, templates, terminal, tree, treepane, ui, viewer
 
 USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] [--trust]
        hopen            (in a terminal: choose a list from a menu)
@@ -41,6 +41,8 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --scroll-past [0-20]
        hopen --diff [full|colors|strip]
        hopen --theme [herdr|NAME]
+       hopen --syntax-style [herdspace|neovim]
+       hopen --background [auto|on|off]
        hopen --palette
        hopen --version"""
 
@@ -57,7 +59,7 @@ class Options:
         self.action, self.attach, self.trust, self.print_only = "one", True, False, False
         self.task = self.grep = self.read = self.read_line = self.read_search = self.view = ""
         self.images, self.preview = "auto", False
-        self.icons = self.theme = self.breadcrumbs = self.scroll_past = self.diff = ""
+        self.icons = self.theme = self.breadcrumbs = self.scroll_past = self.diff = self.syntax_style = self.background = ""
         self.search_in = []
 
 
@@ -117,6 +119,14 @@ def parse(argv, version):
             o.action = "scroll-past"
             if args and not args[0].startswith("-"):
                 o.scroll_past = args.pop(0)
+        elif arg == "--syntax-style":
+            o.action = "syntax-style"
+            if args and not args[0].startswith("-"):
+                o.syntax_style = args.pop(0)
+        elif arg == "--background":
+            o.action = "background"
+            if args and not args[0].startswith("-"):
+                o.background = args.pop(0)
         elif arg == "--theme":
             o.action = "theme"
             if args and not args[0].startswith("-"):
@@ -332,6 +342,11 @@ def main(version, self_path, argv):
         return code
     if action == "scroll-past":
         text, code = scrollpast.show(home, o.scroll_past)
+        print(text, file=sys.stderr if code else sys.stdout)
+        return code
+    if action in ("syntax-style", "background"):
+        which = "style" if action == "syntax-style" else "background"
+        text, code = syntaxstyle.show(home, which, o.syntax_style if which == "style" else o.background)
         print(text, file=sys.stderr if code else sys.stdout)
         return code
     if action == "theme":

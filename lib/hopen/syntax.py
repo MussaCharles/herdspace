@@ -210,6 +210,83 @@ BLOCKS = {
 }
 LEVELS = {"json": 2, "yaml": 2}
 
+# The finer token kinds of the Neovim style (the argument "rich" of
+# Lexer.line). The herdspace style asks for the plain kinds (kw, fn, type, ...),
+# so its colors and its speed stay as they are. A word of the table "keys" is
+# one of these groups, else a plain "kw".
+CONTROL = frozenset("if else elif elsif for foreach while until switch case default break continue return goto "
+                    "try catch except finally throw throws raise rescue ensure yield match when unless loop guard "
+                    "defer fallthrough redo retry next fi esac done do then".split())
+STORAGE = frozenset("const static extern volatile register auto final mut pub public private protected internal "
+                    "abstract override virtual sealed readonly let var val lateinit open inline async export "
+                    "declare local global nonlocal constexpr mutable unsigned signed typename".split())
+FUNCTION_WORDS = frozenset("def fn func function fun lambda sub defun proc".split())
+IMPORT_WORDS = frozenset("import from use using include include_once require require_once package".split())
+TYPE_WORDS = frozenset("class struct enum interface trait protocol union record object".split())
+BOOLEANS = frozenset("true false True False YES NO".split())
+NOTHING = frozenset("null nil None NULL nullptr undefined iota".split())
+SELF_WORDS = frozenset("self this cls Self super".split())
+BUILTIN_TYPES = frozenset("int str float bool bytes string char byte long short double void u8 u16 u32 u64 u128 "
+                          "usize i8 i16 i32 i64 i128 isize f32 f64 number boolean any never unknown uint int8 "
+                          "int16 int32 int64 uint8 uint16 uint32 uint64 rune".split())
+# The languages whose parameters read "type name": the name is the last word.
+TYPE_FIRST = frozenset(("c", "java", "csharp"))
+# The languages whose definitions have no keyword, so the patterns of DEFS
+# (#544) find the name and the parameters.
+BY_DEFS = frozenset(("c", "java", "csharp"))
+PARAM_SKIP = frozenset("self cls this mut ref const final var val volatile register unsigned signed struct enum".split())
+FINE_STYLES = {"k": "prop", "a": "prop", "d": "pre", "l": "pre", "t": "tag"}
+MARKERS = re.compile(r"\b(TODO|FIXME|FIXIT|FIX|BUG|XXX|ISSUE|HACK|WARNING|WARN|NOTE|INFO|PERF|OPTIMIZE|TEST)\b:?")
+MARKER_STYLES = {"TODO": "todo", "FIXME": "fixme", "FIXIT": "fixme", "FIX": "fixme", "BUG": "fixme", "XXX": "fixme",
+                 "ISSUE": "fixme", "HACK": "hack", "WARNING": "hack", "WARN": "hack", "NOTE": "note", "INFO": "note",
+                 "PERF": "note", "OPTIMIZE": "note", "TEST": "note"}
+ESCAPE = re.compile(r"\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|u\{[0-9a-fA-F]+\}|[0-7]{1,3}|.)")
+OPERATORS = r"(?P<o>[-+*/%=<>!&|^~?]+)|(?P<q>[.,;:])|(?P<b>[()\[\]{}])"
+# Every style that the masks of symbols.py must treat as a comment or a string.
+HIDDEN = frozenset(("com", "str", "esc", "todo", "fixme", "hack", "note"))
+# A style that paints a background (a marker in a comment): it needs a reset.
+BADGES = frozenset(("todo", "fixme", "hack", "note"))
+
+
+def parameters(text, start, first_name):
+    """The (start, end) of each parameter name in the "(...)" that starts at
+    START in TEXT, on this line. FIRST_NAME: the name comes first in a
+    parameter ("x: int"), else it comes last ("int x")."""
+    depth, end = 0, len(text)
+    for i in range(start, len(text)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                end = i
+                break
+    flat, depth = [], 0
+    for c in text[start + 1:end]:
+        if c in "([{<":
+            depth += 1
+            flat.append(" ")
+        elif c in ")]}>":
+            depth = max(0, depth - 1)
+            flat.append(" ")
+        else:
+            flat.append(c if depth == 0 else " ")
+    flat = "".join(flat)
+    found, at = [], 0
+    for part in flat.split(","):
+        cut = len(part)
+        for sep in (":", "="):
+            i = part.find(sep)
+            if i >= 0:
+                cut = min(cut, i)
+        names = [m for m in re.finditer(r"[A-Za-z_]\w*", part[:cut]) if m.group() not in PARAM_SKIP]
+        if names:
+            m = names[0] if first_name else names[-1]
+            found.append((start + 1 + at + m.start(), start + 1 + at + m.end()))
+        at += len(part) + 1
+    return found
+
+
 EXTENSIONS = {
     "py": "python", "pyi": "python", "pyw": "python",
     "js": "js", "mjs": "js", "cjs": "js", "jsx": "js", "ts": "js", "tsx": "js", "mts": "js", "cts": "js",
@@ -298,6 +375,9 @@ class Lexer:
         parts.append(r"(?P<w>[A-Za-z_][\w?]*)" if name == "ruby" else
                      r"(?P<w>@?[A-Za-z_]\w*)" if name == "c" else r"(?P<w>[A-Za-z_]\w*)")
         self.regex = re.compile("|".join(parts))
+        # The rich expression also finds the operators and the punctuation, in
+        # the languages that color words.
+        self.rich_regex = re.compile("|".join(parts + [OPERATORS])) if self.color_words else self.regex
         # The smaller expression of state_after: only what can open or hide
         # a block comment or a string over many lines.
         scan = [f"(?P<ml>{multi})"] if multi else []
@@ -334,9 +414,12 @@ class Lexer:
             else:
                 pos = m.end()
 
-    def line(self, text, state):
+    def line(self, text, state, rich=False):
         """(spans, state at the end) of TEXT, a line that starts in STATE. A
-        span is (start, end, style)."""
+        span is (start, end, style). RICH asks for the finer kinds of the
+        Neovim style (rich_line)."""
+        if rich and not self.whole:
+            return self.rich_line(text, state)
         spans = []
         pos = 0
         if state:
@@ -381,6 +464,160 @@ class Lexer:
                 spans.append((start, end, STYLES[kind]))
             pos = max(end, start + 1)
         return spans, state
+
+
+    def definition(self, text):
+        """(start, end) of the name of a function that the line TEXT defines,
+        by the patterns of DEFS (#544), or None. For the languages whose
+        definitions have no keyword."""
+        if self.name not in DEFS or "(" not in text:
+            return None
+        from . import symbols
+        return symbols.match_definition(text, self.name)
+
+    def rich_line(self, text, state):
+        """line() with the finer kinds of the Neovim style: control flow,
+        storage words, keywords that define a function, the built-in types,
+        constants, booleans, the name of a definition against a call, the
+        properties after a dot, the parameters, the escapes of a string, the
+        markers (TODO, FIXME, NOTE, HACK) of a comment, and the operators and
+        the punctuation. The inside of a long string stays one kind."""
+        spans = []
+        pos = 0
+        if state:
+            closer, style = state
+            end = text.find(closer)
+            if end < 0:
+                return ([(0, len(text), style)] if text else []), state
+            end += len(closer)
+            self.comment(spans, text, 0, end) if style == "com" else spans.append((0, end, style))
+            pos, state = end, None
+        words, nocase, color_words, types = self.words, self.nocase, self.color_words, self.types
+        search = self.rich_regex.search
+        styles = {**STYLES, **FINE_STYLES}
+        if self.name in ("c", "csharp"):
+            styles["l"] = "pre"
+        names = {}  # The start of a name that this line defines or takes as a parameter, and its style.
+        pending = None  # fdef or type: the next plain word is a name that a keyword defines.
+        by_defs = self.name in BY_DEFS
+        if by_defs and "(" in text:
+            found = self.definition(text)
+            if found:
+                names[found[0]] = "fdef"
+                for a, b in parameters(text, found[1], False):
+                    names[a] = "param"
+        first_name = self.name not in TYPE_FIRST
+        while True:
+            m = search(text, pos)
+            if not m:
+                break
+            kind = m.lastgroup
+            start, end = m.span()
+            if kind == "w":
+                word = m.group()
+                low = word.lower() if nocase else word
+                if low in words:
+                    if word in BUILTIN_TYPES:
+                        style = "ktype"
+                    elif word in CONTROL:
+                        style = "ctl"
+                    elif word in STORAGE:
+                        style = "stor"
+                    elif word in FUNCTION_WORDS:
+                        style = "kwf"
+                        pending = "fdef"
+                    elif word in IMPORT_WORDS:
+                        style = "imp"
+                    elif word in BOOLEANS:
+                        style = "bool"
+                    elif word in NOTHING:
+                        style = "cb"
+                    elif word in SELF_WORDS:
+                        style = "selfv"
+                    else:
+                        style = "kw"
+                        if word in TYPE_WORDS:
+                            pending = "type"
+                    if start and text[start - 1] == "." and style == "kw":
+                        style = "prop"
+                    spans.append((start, end, style))
+                elif color_words:
+                    after = text.startswith("(", end)
+                    if start in names:
+                        style = names[start]
+                    elif start and text[start - 1] == "." and not text.startswith("..", start - 2):
+                        style = "fn" if after else "prop"
+                    elif pending:
+                        style, pending = pending, None
+                        if style == "fdef" and after and first_name:
+                            for a, b in parameters(text, end, True):
+                                names[a] = "param"
+                    elif after:
+                        style = "ctor" if types and word[0].isupper() and not word.isupper() else "fn"
+                    elif word in BUILTIN_TYPES:
+                        style = "btype"
+                    elif types and word[0].isupper() and not word.isupper():
+                        style = "type"
+                    elif types and len(word) > 1 and word.isupper():
+                        style = "const"
+                    else:
+                        style = None
+                    if style:
+                        spans.append((start, end, style))
+            elif kind == "ml":
+                closer, style = self.openers[m.group()]
+                close_at = text.find(closer, end)
+                if close_at < 0:
+                    if style == "com":
+                        self.comment(spans, text, start, len(text))
+                    else:
+                        spans.append((start, len(text), style))
+                    return spans, (closer, style)
+                end = close_at + len(closer)
+                self.comment(spans, text, start, end) if style == "com" else spans.append((start, end, style))
+            elif kind == "c":
+                self.comment(spans, text, start, end)
+            elif kind == "s":
+                self.string(spans, text, start, end)
+            elif kind == "o":
+                spans.append((start, end, "op"))
+            elif kind == "q":
+                spans.append((start, end, "pun"))
+            elif kind == "b":
+                spans.append((start, end, "br"))
+            else:
+                spans.append((start, end, styles[kind]))
+            pos = max(end, start + 1)
+        return spans, state
+
+    @staticmethod
+    def string(spans, text, start, end):
+        """Add the string TEXT[start:end] to SPANS, with its escapes."""
+        piece = text[start:end]
+        if "\\" not in piece:
+            spans.append((start, end, "str"))
+            return
+        at = start
+        for m in ESCAPE.finditer(piece):
+            if m.start() + start > at:
+                spans.append((at, start + m.start(), "str"))
+            spans.append((start + m.start(), start + m.end(), "esc"))
+            at = start + m.end()
+        if at < end:
+            spans.append((at, end, "str"))
+
+    @staticmethod
+    def comment(spans, text, start, end):
+        """Add the comment TEXT[start:end] to SPANS, with its markers."""
+        piece = text[start:end]
+        at = start
+        for m in MARKERS.finditer(piece):
+            if m.start() + start > at:
+                spans.append((at, start + m.start(), "com"))
+            spans.append((start + m.start(), start + m.end(), MARKER_STYLES[m.group(1)]))
+            at = start + m.end()
+        if at < end:
+            spans.append((at, end, "com"))
 
 
 _LEXERS = {}

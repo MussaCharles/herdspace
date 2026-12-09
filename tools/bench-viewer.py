@@ -50,13 +50,14 @@ def sample_file(folder, lines=10000):
     return path
 
 
-def fresh(path, home):
+def fresh(path, home, look="dark", rows=None, cols=None):
+    rows, cols = rows or ROWS, cols or COLS
     null = os.open(os.devnull, os.O_WRONLY)
-    v = viewer.Viewer(path, home, fd_in=0, fd_out=null)
+    v = viewer.Viewer(path, home, fd_in=0, fd_out=null, look=look)
     v.scan_due = False  # The scan of the symbols is measured on its own (symbols_section), not by chance in a later number.
     v.head = 1 if getattr(v, "crumbs", None) else 0  # The path at the top takes one row.
-    v.rows, v.cols, v.height = ROWS, COLS, ROWS - 1 - v.head
-    v.text_width = COLS - v.number_width - 2
+    v.rows, v.cols, v.height = rows, cols, rows - 1 - v.head
+    v.text_width = cols - v.number_width - 2
     return v
 
 
@@ -719,6 +720,40 @@ def outline_frames(path, home):
     return first, statistics.mean(times)
 
 
+def style_frames(path, home, style, paint, rows=50, cols=200):
+    """The time of the first frame, of a full-screen frame (ROWS x COLS, with
+    cold rows, the background painted or not), and of the frames of a scroll
+    by 3 lines, in the syntax style STYLE, for the theme tokyo-night."""
+    mode.STYLE, mode.PAINT = style, paint
+    start = time.perf_counter()
+    v = fresh(path, home, "tokyo-night", rows, cols)
+    v.draw()
+    first = (time.perf_counter() - start) * 1000
+    v.top = 200
+    v.rows_cache, v.spans_cache = {}, {}
+    start = time.perf_counter()
+    v.draw()
+    full = (time.perf_counter() - start) * 1000
+    times = []
+    for top in range(200, 200 + 300, 3):
+        start = time.perf_counter()
+        v.top = top
+        v.draw()
+        times.append((time.perf_counter() - start) * 1000)
+    return first, full, statistics.mean(times), max(times)
+
+
+def style_section(path, home):
+    """The first frame, a full-screen frame, and a scroll frame of each syntax
+    style, with the background of the terminal and with the painted one."""
+    for label, style, paint in (("herdspace", "herdspace", False), ("herdspace_painted", "herdspace", True),
+                                ("neovim", "neovim", True), ("neovim_terminal", "neovim", False)):
+        first, full, mean, worst = min((style_frames(path, home, style, paint) for _ in range(5)), key=lambda r: r[1])
+        print(f"RESULT style_{label}_ms first_frame={first:.2f} full_screen_frame={full:.2f} "
+              f"scroll_frame mean={mean:.3f} max={worst:.3f} (50 rows of 200 columns)")
+    mode.STYLE, mode.PAINT = "herdspace", False
+
+
 def symbols_section(work, home, path):
     """The numbers of the symbols, the folds, and the outline, on a file of
     100,000 lines. They run last, so that the garbage of the big file does not
@@ -755,6 +790,8 @@ def main():
         mean, worst = scroll_frame(path, home)
         print(f"RESULT scroll_frame_ms mean={mean:.3f} max={worst:.3f}")
         print(f"RESULT jump_to_end_ms={best(jump_end, path, home):.2f}")
+        if hasattr(mode, "STYLE"):
+            style_section(path, home)
         if hasattr(mode, "look"):
             took, poll = min(theme_start(home) for _ in range(5))
             print(f"RESULT theme_start_ms={took:.3f} (the look and the colors of a screen)")

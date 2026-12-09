@@ -25,6 +25,8 @@ UI_POINTER = "#ff79c6"
 # uses white, so the hits stand out in each row.
 UI_MATCH = "#ffffff"
 UI_MARK = "#50fa7b"
+# The background of the status lines. None: UI_ROW. The Neovim style sets it (StatusLine).
+UI_STATUS = None
 
 GROUP_COLORS = {
     "Projects": "#50fa7b",
@@ -55,6 +57,11 @@ def sgr(color):
         return "\033[39m"
     h = color.lstrip("#")
     return "\033[38;2;%d;%d;%dm" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+def status_bg():
+    """The background color of a status line."""
+    return UI_ROW if UI_STATUS is None else UI_STATUS
 
 
 def group_color(group):

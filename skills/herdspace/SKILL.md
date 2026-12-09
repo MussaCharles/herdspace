@@ -33,6 +33,8 @@ If `hopen --version` fails, herdspace is not installed. `hopen` needs Python 3.1
 | Go to a symbol (a function, a class, a heading) in the viewer, or show its outline | `gs`, `go`, and `]]`, `[[` for the next symbol of the top level |
 | Fold the code in the viewer | `za` toggle, `zc` close, `zo` open, `zM` close all, `zR` open all |
 | Change how many lines the viewer and the folder view scroll past the end of the file (default 3) | `hopen --scroll-past 5`, `hopen --scroll-past 0` for none |
+| Choose the syntax style of the viewer (the colors of the theme, or the look of Neovim with its color scheme and background) | `hopen --syntax-style herdspace` or `neovim` |
+| Choose whether the viewer paints its background | `hopen --background auto`, `on`, or `off` |
 | Choose how the viewer shows the git changes (backgrounds and deleted lines, backgrounds only, or the strip only) | `hopen --diff full`, `colors`, or `strip`, or `D` in the viewer |
 | Copy, select with the mouse, see the git changes, and switch to the source in the Markdown reader | `yy`, `yp`, `yl`, `ys`, `v`, a drag, and `m` in `hopen --read FILE.md`. `m` in `hopen --view FILE.md` shows it rendered. |
 | Give one project of a list its own icon in the Herdr sidebar | `icon = "🌐"` in the `[[project]]` of `herdspace.toml`, or `"hopen.icon": { "website": "🌐" }` in the settings of a `.code-workspace` file. `none` shows the name only. |
