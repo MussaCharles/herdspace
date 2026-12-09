@@ -84,7 +84,10 @@ jobs:
       - name: Uninstall
         run: tests/test-uninstall.sh
       - name: A setup that stops before its end
-        run: tests/test-partial-setup.sh
+        # A run once hung here for 13 minutes (issue 524). The step has its own
+        # limit, so that a hang fails fast and the log shows its last line.
+        timeout-minutes: 6
+        run: timeout 240 tests/test-partial-setup.sh
       - name: Optional tools
         run: tests/test-optional-tools.sh
       - name: Agent integrations
