@@ -15,7 +15,7 @@ import os
 import signal
 import time
 
-from . import cells, core, crumbs, icons, mode, pager, ui
+from . import cells, core, crumbs, icons, mode, pager, scrollpast, ui
 
 PLACES_KEPT = 200  # The list keeps the place of this many folders while it runs.
 CHECK = 1.0  # The list looks for a change of the folder or of git after this many idle seconds.
@@ -142,6 +142,7 @@ class FolderView(pager.Pager):
     def __init__(self, path, home, fd_in=0, fd_out=1, look="dark"):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "viewer"), fd_in, fd_out)
         self.home, self.look = home, look
+        self.past = scrollpast.lines(home)
         self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
         self.icons = icons.enabled(home)
         self.icon_codes = icons.codes(look) if self.icons else {}

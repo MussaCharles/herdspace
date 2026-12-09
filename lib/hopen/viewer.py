@@ -25,7 +25,7 @@ import signal
 import sys
 import time
 
-from . import cells, clipboard, core, crumbs, finder, mode, pager, previews, syntax, ui
+from . import cells, clipboard, core, crumbs, finder, mode, pager, previews, scrollpast, syntax, ui
 
 TAB = 4  # The viewer shows a tab as spaces to the next multiple of TAB.
 CAP = 5000  # The viewer colors only the first CAP characters of a line.
@@ -232,6 +232,7 @@ class Viewer(pager.Pager):
         self.registry = ""  # The registry file of a preview viewer, while it runs.
         self.next_viewer = None  # The viewer that takes the terminal when a new file arrives.
         self.path, self.home = path, home
+        self.past = scrollpast.lines(home)
         self.key = os.path.abspath(path)
         self.name = cells.CONTROL.sub("", os.path.basename(path))
         self.look = look

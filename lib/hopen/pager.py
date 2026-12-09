@@ -181,6 +181,7 @@ class Pager:
 
     head = 0  # The rows of the header at the top (crumbs.py): 0 or 1. The text starts below them.
     crumbs = None  # The header of the path, or None.
+    past = 0  # Empty rows that can show under the last line (scrollpast.py).
 
     def __init__(self, state_dir, fd_in=0, fd_out=1, pipe=None):
         self.state_dir = state_dir
@@ -284,7 +285,10 @@ class Pager:
         raise NotImplementedError
 
     def bottom(self):
-        return max(0, self.total() - self.height)
+        """The largest top. PAST empty rows show under the last line, but a
+        text that fits the screen does not scroll."""
+        fit = self.total() - self.height
+        return fit + min(self.past, self.height - 1) if fit > 0 and self.height > 1 else max(0, fit)
 
     def scroll(self, lines):
         self.top = max(0, min(self.top + lines, self.bottom()))

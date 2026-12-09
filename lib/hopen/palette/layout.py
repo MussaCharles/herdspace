@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import crumbs, icons, look, mode, panes, prefix, templates, terminal, treepane, ui
+from .. import crumbs, icons, look, mode, panes, prefix, scrollpast, templates, terminal, treepane, ui
 from . import then_wait
 
 # The text size belongs to the terminal on the computer of the person, not to
@@ -26,6 +26,8 @@ ICON_CHOICES = [
 ]
 assert tuple(value for value, _ in ICON_CHOICES) == icons.CHOICES
 # The choices of "Show or hide the path at the top of the viewer". See crumbs.py.
+PAST_CHOICES = [("0", "none, the last line sits on the bottom"), ("1", "1 line"), ("3", "3 lines (default)"),
+                ("5", "5 lines"), ("10", "10 lines")]
 CRUMB_CHOICES = [
     ("on", "Show the path at the top"),
     ("off", "Hide the path, for one more line of text"),
@@ -56,6 +58,8 @@ def items(ctx):
             "hopen --icons")
     ctx.add("breadcrumbs", "Layout", "Show or hide the path at the top of the viewer, the folder view, and the reader",
             f"hopen --breadcrumbs, now {crumbs.setting(ctx.home)}")
+    ctx.add("scroll-past", "Layout", "Choose how many lines the viewer scrolls past the end of the file",
+            f"hopen --scroll-past, now {scrollpast.lines(ctx.home)}")
     ctx.add("view-theme", "Layout", "Choose the colors of the viewer, the folder view, the tree, and the reader",
             f"now {mode.setting(ctx.home)}")
 
@@ -116,6 +120,18 @@ def file_icons(ctx, action):
     return then_wait(ctx.self_path, "--icons", pick)
 
 
+def scroll_past(ctx, action):
+    """Choose how many lines show under the end of the file, and show the result."""
+    rows = "\n".join(f"{value}\t{label}" for value, label in PAST_CHOICES)
+    try:
+        pick = ui.choose("Lines past the end", rows)
+    except ui.NoItem:
+        pick = ""
+    if not pick:
+        return 0
+    return then_wait(ctx.self_path, "--scroll-past", pick)
+
+
 def path_header(ctx, action):
     """Choose on or off for the path at the top of the viewer, and show the result."""
     rows = "\n".join(f"{value}\t{label}" for value, label in CRUMB_CHOICES)
@@ -153,5 +169,6 @@ ACTIONS = {
     "text-size": text_size,
     "icons": file_icons,
     "breadcrumbs": path_header,
+    "scroll-past": scroll_past,
     "view-theme": view_theme,
 }
