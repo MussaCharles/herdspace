@@ -94,6 +94,7 @@ Read the file before the edit. Change one release first, and look at its page.
 
 ## Lessons
 
+- Before 0.33.0, the upgrade tests (`tests/test-upgrade.sh`, `tests/run-macos.sh upgrade`) expected every old release to have its own Neovim, so an update from 0.32.0 (which installs none) failed. When a release removes a feature, the upgrade tests must run the checks of the removal only for a base release that had the feature. Run `tests/run-upgrade.sh` and `tests/run-macos.sh upgrade` from the newest release before you start the matrix.
 - In 0.32.0, the tour of the release check (`tests/tour-release.sh`) failed after the publish: a change had made the viewer the default for `hopen --find`, and the tour still expected the editor. Only the published release ran the tour. So `--preflight` now runs it on the built files before the tag, and `--publish` needs `dist/<tag>.tour-ok`. When you change a feature that a person sees, change `tests/tour-release.sh` in the same pull request.
 - The hopen archive of 0.21.0 held `__pycache__` folders: a test run of Python in the release clone made them, and `release.sh` copied all of `lib/hopen`. `release.sh` now copies only the files that git tracks. Run the Python checks in a second clone, not in the clone that makes the release, and read the job "Release files match the tag" after each release.
 - CodeQL can stop a pull request with an alert. Only the owner dismisses an alert. Write the reason, and wait.

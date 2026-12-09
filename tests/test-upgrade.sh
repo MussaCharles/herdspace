@@ -61,10 +61,15 @@ out="$(differs "$@")"
 [ "$out" = "$EDIT" ] && pass "${TAG} with no manifest: an update asks about the changed file only" || fail "${TAG} with no manifest: an update asks about the changed file only: ${out}"
 
 # The old setup installed its own Neovim. The person changes one of its files.
-[ -x "${HOME}/.local/opt/neovim/bin/nvim" ] && pass "${TAG} installed its own Neovim" || fail "${TAG} installed its own Neovim"
+# Releases from 0.32.0 install no Neovim, so there is nothing to remove from one of them. For
+# an older release, the Neovim checks below run.
+HAS_NVIM=0
+[ -x "${HOME}/.local/opt/neovim/bin/nvim" ] && HAS_NVIM=1
+if [ "$HAS_NVIM" = 1 ]; then pass "${TAG} installed its own Neovim"; else pass "${TAG} installed no Neovim, so the checks of its removal are skipped"; fi
 OPTIONS="${HOME}/.config/herdspace-nvim/lua/config/options.lua"
 [ -f "$OPTIONS" ] && echo '-- A line of the person.' >>"$OPTIONS"
 
+if [ "$HAS_NVIM" = 1 ]; then
 echo "== update to this folder with --keep-neovim, with no terminal"
 ./bootstrap.sh server "$@" --keep-neovim </dev/null >/tmp/upgrade-keep.log 2>&1 || { tail -n 20 /tmp/upgrade-keep.log; fail "the update with --keep-neovim runs"; }
 [ -x "${HOME}/.local/opt/neovim/bin/nvim" ] && "${HOME}/.local/bin/nvim" --version >/dev/null 2>&1 && pass "--keep-neovim keeps the old Neovim, and it works" || fail "--keep-neovim keeps the old Neovim, and it works"
@@ -72,10 +77,12 @@ echo "== update to this folder with --keep-neovim, with no terminal"
 grep -q 'herdspace remove neovim' /tmp/upgrade-keep.log && pass "--keep-neovim says how to remove Neovim later" || fail "--keep-neovim says how to remove Neovim later"
 ./bootstrap.sh server "$@" --keep-neovim </dev/null >/tmp/upgrade-keep2.log 2>&1 || fail "a second update with --keep-neovim runs"
 grep -q 'stays, because you asked' /tmp/upgrade-keep2.log && fail "the note about Neovim comes once" || pass "the note about Neovim comes once"
+fi
 
 echo "== update to this folder, with no terminal"
 ./bootstrap.sh server "$@" </dev/null >/tmp/upgrade-new.log 2>&1 || { tail -n 20 /tmp/upgrade-new.log; fail "the update runs"; }
 grep -q 'A line of the person' "$EDIT" && pass "the update keeps the changed file" || fail "the update keeps the changed file"
+if [ "$HAS_NVIM" = 1 ]; then
 # herdspace installed that Neovim, so the update removes it, with its configuration and data.
 grep -q 'no longer needs Neovim' /tmp/upgrade-new.log && pass "the update says that herdspace no longer needs Neovim" || fail "the update says that herdspace no longer needs Neovim"
 for gone in "${HOME}/.local/opt/neovim" "${HOME}/.local/bin/nvim" "${HOME}/.local/share/herdspace-nvim" "${HOME}/.local/state/herdspace-nvim" \
@@ -90,6 +97,7 @@ fi
 grep -q 'herdspace-nvim' "$MANIFEST" && fail "the manifest forgets the Neovim files" || pass "the manifest forgets the Neovim files"
 # The file that the person changed has a backup, and the summary names it.
 ls "${OPTIONS}".bak-* >/dev/null 2>&1 && grep -q 'options.lua.bak-' /tmp/upgrade-new.log && pass "the changed configuration file has a backup, and the summary names it" || fail "the changed configuration file has a backup, and the summary names it"
+fi
 # What is not of herdspace stays.
 [ "$(command -v nvim)" = /usr/local/bin/nvim ] && [ "$(nvim)" = NVIM-OF-THE-PERSON ] && pass "the Neovim of the person stays and works" || fail "the Neovim of the person stays and works: $(command -v nvim)"
 grep -q 'vim.o.number' "${HOME}/.config/nvim/init.lua" && pass "the own Neovim configuration stays" || fail "the own Neovim configuration stays"
