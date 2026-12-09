@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # release.sh builds the files of a hopen release in dist/<tag>.
 #
-# Usage: tools/release.sh <tag> [--repo owner/name] [--publish|--preflight]
+# Usage: tools/release.sh <tag> [--repo owner/name] [--publish|--preflight [--no-tour]]
 #
 # The files are herdspace-<tag>.tar.gz (the scripts and configuration,
 # without the tests and the media), bootstrap.sh and install.sh with the tag and
@@ -11,7 +11,11 @@
 # sure that the commit is the head of main, that the CI checks of its pull
 # request passed, that the tag has no release yet, and that the signing key is
 # in .github/release-signers. It makes a signed tag and pushes it. --preflight
-# runs only these checks. A tag with a dash,
+# runs only these checks. Then it builds the files, and runs the tour of the
+# release (tests/run-release-check.sh --dist) on them in Linux containers, so
+# that a tour that fails shows before the tag exists: the tour of 0.32.0 failed
+# after the publish. --no-tour leaves the tour out. --publish refuses a commit
+# that has no passed tour (the file dist/<tag>.tour-ok). A tag with a dash,
 # for example 0.2.0-alpha.1, becomes a pre-release. A tag has no v in front.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,16 +24,18 @@ TAG=""
 REPO=""
 PUBLISH=0
 PREFLIGHT=0
+TOUR=1
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --repo) REPO="$2"; shift 2 ;;
     --publish) PUBLISH=1; shift ;;
     --preflight) PREFLIGHT=1; shift ;;
+    --no-tour) TOUR=0; shift ;;
     -*) echo "Unknown option: $1" >&2; exit 2 ;;
     *) TAG="$1"; shift ;;
   esac
 done
-[ -n "$TAG" ] || { echo "Usage: tools/release.sh <tag> [--repo owner/name] [--publish|--preflight]" >&2; exit 2; }
+[ -n "$TAG" ] || { echo "Usage: tools/release.sh <tag> [--repo owner/name] [--publish|--preflight [--no-tour]]" >&2; exit 2; }
 case "$TAG" in
   [0-9]*) ;;
   *) echo "A tag is a version with no v in front, for example 0.1.1." >&2; exit 2 ;;
@@ -98,6 +104,23 @@ if [ "$PUBLISH" -eq 1 ] || [ "$PREFLIGHT" -eq 1 ]; then
     fi
   fi
   echo "Preflight: ${head} is the head of main, its pull request passed $(printf '%s\n' "$runs" | grep -c .) checks, and ${TAG} has no release."
+  if [ "$PREFLIGHT" -eq 1 ] && [ "$TOUR" -eq 1 ]; then
+    # Build the files, and try the tour on them, in fresh containers. The tour
+    # reads the files of dist/<tag>, as the Quick start reads a published release.
+    rm -f "dist/${TAG}.tour-ok"
+    tools/release.sh "$TAG" --repo "$REPO" >/dev/null || exit 1
+    if tests/run-release-check.sh --dist "dist/${TAG}" --version "$TAG" server both hopen; then
+      printf '%s\n' "$head" >"dist/${TAG}.tour-ok"
+      echo "Tour: the release files of ${TAG} passed the tour in Linux containers."
+    else
+      echo "The tour failed on the release files of ${TAG}. Find the cause in tests/.work/release-check-*.log, and fix it before the release." >&2
+      exit 1
+    fi
+  fi
+  if [ "$PUBLISH" -eq 1 ] && [ "$(cat "dist/${TAG}.tour-ok" 2>/dev/null)" != "$head" ]; then
+    echo "The tour of the release files has not passed for ${head}. Run tools/release.sh ${TAG} --preflight first." >&2
+    exit 1
+  fi
   [ "$PREFLIGHT" -eq 0 ] || exit 0
 fi
 

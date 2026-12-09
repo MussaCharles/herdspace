@@ -323,7 +323,7 @@ Then follow [Make a release](updating.md#make-a-release).
 tests/run-release-check.sh --version 0.5.0
 ```
 
-To run some options only, name them, for example `tests/run-release-check.sh client hopen`. `--only linux` or `--only macos` runs one kind of sandbox. The check prints a `SKIP` line for each sandbox that the machine cannot run. The macOS part needs Tart and the `tahoe-base` image. See [macOS: a Tart VM](#macos-a-tart-vm). The VMs and the containers are deleted at the end.
+To run some options only, name them, for example `tests/run-release-check.sh client hopen`. `--only linux` or `--only macos` runs one kind of sandbox. The check prints a `SKIP` line for each sandbox that the machine cannot run. The macOS part needs Tart and the `tahoe-base` image. See [macOS: a Tart VM](#macos-a-tart-vm). The VMs and the containers are deleted at the end. Before a release, `--dist dist/<tag> --version <tag>` runs the Linux options on the files that `tools/release.sh <tag>` built, in place of a published release, so that a tour that fails shows before the tag exists. `tools/release.sh <tag> --preflight` does this. See [Make a release](updating.md#make-a-release).
 
 The test adds options for a sandbox after the command of the README: `--yes`, and in a container `--skip-login-service`. A container has no display, so the client parts use `--no-ghostty`. The client test of CI presses the real keys of Ghostty.
 

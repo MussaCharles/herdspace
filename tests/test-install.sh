@@ -178,5 +178,13 @@ done
 out="$(env -i HOME="${cut}/home" PATH=/usr/bin:/bin /bin/bash -s -- --help <"${dist}/bootstrap.sh" 2>&1)"
 contains "$out" 'Usage' 'the whole bootstrap.sh runs from stdin'
 
+# The release check reads the files of a built release with --dist, and refuses a call that cannot work.
+out="$(tests/run-release-check.sh --dist "$dist" 2>&1)" && rc=0 || rc=$?
+if [ "$rc" -eq 2 ]; then contains "$out" '--dist needs --version' 'run-release-check.sh --dist needs --version'; else fail "run-release-check.sh --dist with no --version exits ${rc}, not 2"; fi
+out="$(tests/run-release-check.sh --dist "${tmp}/none" --version 9.9.9 2>&1)" && rc=0 || rc=$?
+if [ "$rc" -eq 2 ]; then contains "$out" 'No release files' 'run-release-check.sh --dist names a folder with no release files'; else fail "run-release-check.sh --dist with no files exits ${rc}, not 2"; fi
+out="$(tools/release.sh 9.9.9 --repo o/r --publish 2>&1)" && rc=0 || rc=$?
+if [ "$rc" -ne 0 ]; then pass 'tools/release.sh --publish stops with no clean head of main'; else fail 'tools/release.sh --publish went on'; fi
+
 printf 'RESULT failures=%s\n' "$failures"
 [ "$failures" -eq 0 ]

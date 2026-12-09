@@ -13,6 +13,9 @@
 #
 # Usage: tests/run-release-check.sh [--version TAG] [--only linux|macos] [option ...]
 #   --version TAG   Install this release. The default is the latest release.
+#   --dist DIR      Install the files of DIR, which tools/release.sh built, in place of the
+#                   published release, so that the tour can fail before the tag exists. It needs
+#                   --version, and it runs only the Linux options server, both, hopen, and client.
 #   option          server, client, both, or hopen. The default is all four.
 #   IMAGES          Linux images for the server option. Default: "ubuntu:24.04 debian:12".
 #                   The other options use the first image.
@@ -26,12 +29,14 @@ cd "$(dirname "$0")/.." || exit 1
 mkdir -p tests/.work
 
 TAG=""
+DIST=""
 ONLY=""
 HERE_OPTION=""
 OPTIONS=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --version) TAG="$2"; shift 2 ;;
+    --dist) DIST="$2"; shift 2 ;;
     --only) ONLY="$2"; shift 2 ;;
     --here) HERE_OPTION="$2"; shift 2 ;;
     server | client | both | hopen) OPTIONS+=("$1"); shift ;;
@@ -39,6 +44,13 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 [ "${#OPTIONS[@]}" -gt 0 ] || OPTIONS=(server client both hopen)
+if [ -n "$DIST" ]; then
+  [ -n "$TAG" ] || { echo "--dist needs --version." >&2; exit 2; }
+  [ -f "$DIST/bootstrap.sh" ] && [ -f "$DIST/install.sh" ] || { echo "No release files in ${DIST}. Run tools/release.sh ${TAG} first." >&2; exit 2; }
+  DIST="$(cd "$DIST" && pwd)"
+  [ -z "$HERE_OPTION" ] || { echo "--dist does not work with --here." >&2; exit 2; }
+  ONLY=linux
+fi
 read -r -a IMAGE_LIST <<<"${IMAGES:-ubuntu:24.04 debian:12}"
 TART_BASE="${TART_BASE:-tahoe-base}"
 VM_DNS="${VM_DNS-1.1.1.1}"
@@ -62,6 +74,17 @@ CMD_SERVER="$(readme_command "Server machine")" || exit 1
 CMD_CLIENT="$(readme_command "Client machine")" || exit 1
 CMD_BOTH="$(readme_command "One machine as both")" || exit 1
 CMD_HOPEN="$(readme_command "Only hopen")" || exit 1
+# With --dist, the command of the README reads the files of the folder /dist of the
+# container, which holds the built release, and not the files of the published release.
+DIST_MOUNT=()
+DIST_ENV=""
+if [ -n "$DIST" ]; then
+  DIST_MOUNT=(-v "${DIST}:/dist:ro")
+  DIST_ENV="export HS_BASE_URL=file:///dist HOPEN_BASE_URL=file:///dist; "
+  for name in CMD_SERVER CMD_CLIENT CMD_BOTH CMD_HOPEN; do
+    printf -v "$name" '%s' "$(printf '%s' "${!name}" | sed 's|https://github.com/[^ ]*/releases/[^ ]*/download/|file:///dist/|; s|https://github.com/[^ ]*/releases/download/[^ /]*/|file:///dist/|')"
+  done
+fi
 # Options of the test, after the command of the README: no question, and no
 # slow download of the language tools. A container also has no login service.
 version_flag=""
@@ -95,12 +118,12 @@ apt-get update -qq && apt-get install -y -qq --no-install-recommends sudo ca-cer
 id tester >/dev/null 2>&1 || { useradd -m -s /bin/bash tester && echo 'tester ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/tester; }"
 
 # as_tester COMMAND prints a command that runs COMMAND as the user tester.
-as_tester() { printf 'su - tester -c %q' "export LANG=C.UTF-8; $1"; }
+as_tester() { printf 'su - tester -c %q' "export LANG=C.UTF-8; ${DIST_ENV}$1"; }
 
 # linux_run NAME IMAGE SCRIPT runs SCRIPT as root in a fresh container.
 linux_run() {
   local log="tests/.work/release-check-$1.log"
-  docker run --rm --name "hs-release-check-$1-$$" -v "$PWD/tests:/check:ro" "$2" bash -c "set -e
+  docker run --rm --name "hs-release-check-$1-$$" -v "$PWD/tests:/check:ro" ${DIST_MOUNT[@]+"${DIST_MOUNT[@]}"} "$2" bash -c "set -e
 $LINUX_PREP
 $3" >"$log" 2>&1
   report "linux $1" "$log" "$?"
@@ -134,8 +157,8 @@ linux_options() {
 linux_client() {
   local image="$1" net="hs-rc-net-$$" srv="hs-rc-srv-$$" cli="hs-rc-cli-$$" log="tests/.work/release-check-client.log" rc=0 key cmd c
   docker network create "$net" >/dev/null
-  docker run -d --rm --name "$srv" --network "$net" --network-alias my-server "$image" sleep 7200 >/dev/null
-  docker run -d --rm --name "$cli" --network "$net" "$image" sleep 7200 >/dev/null
+  docker run -d --rm --name "$srv" --network "$net" --network-alias my-server ${DIST_MOUNT[@]+"${DIST_MOUNT[@]}"} "$image" sleep 7200 >/dev/null
+  docker run -d --rm --name "$cli" --network "$net" ${DIST_MOUNT[@]+"${DIST_MOUNT[@]}"} "$image" sleep 7200 >/dev/null
   {
     for c in "$srv" "$cli"; do docker exec "$c" bash -c "$LINUX_PREP" || rc=1; done
     docker exec "$srv" bash -c "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-server >/dev/null && mkdir -p /run/sshd && chmod 755 /run/sshd && /usr/sbin/sshd" || rc=1
