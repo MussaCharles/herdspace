@@ -31,6 +31,7 @@ The Linux tests use throwaway Docker containers. The macOS test runs on a Mac wi
 | `tests/test-sandbox-herdr.sh` | `tests/sandbox-herdr.sh`, which runs a Herdr command against a sandbox server only, and the part of `tests/sandbox-guard.sh` that removes the inherited `HERDR_*` variables. A stub stands in for Herdr. |
 | `tests/test-lib-docker.sh` | `log_summary` of `tests/lib-docker.sh`, which the sandbox tests use for their output: each `FAIL` line in full, with the next lines of its message, and no passed checks. It needs no Docker and no network. |
 | `tests/test-wait-release-files.sh` | `tools/wait-release-files.sh` with a stub `curl`: files that answer at once or after errors, a late `releases/latest` link, and a file that never answers. It needs no network. |
+| `tests/test-plugin-stop.sh` | The stop of the plugin programs of Herdr (Auto Title) when the setup stops its own server, with stub programs that have a plugin path as their name: the plugins of the socket stop, and a plugin of another socket of the same home keeps running. It skips on a bash that macOS protects, because `ps` cannot show its environment. It needs no network and never starts Herdr. `tests/run-macos.sh` also fails when a process of its sandbox home is still running at the end. |
 | `tests/test-agents.sh` | The agents that get the Herdr integration in the server setup, with stub `herdr` and agent commands: the command names of the Herdr registry, the folder of each integration, and an experimental status line. It needs no network. |
 | `tests/test-linux-packages.sh` | The packages that the Linux server setup asks apt for, with stub commands: a tool that works from another source (NodeSource, nvm, a GitHub `.deb`, cargo) gets no package, an installed or held package stays, and a missing tool gets its package. It needs bash, and no apt and no network. |
 | `tests/test-known-hashes.sh` | `tools/known-hashes.sh` in a temporary repository: each older version of a file is in the list, also a version that only a merge commit made, and the version of HEAD is not. It needs git and Python 3, and no network. |
@@ -104,6 +105,10 @@ tests/test-linux-packages.sh
 
 ```bash
 tests/test-agents.sh
+```
+
+```bash
+tests/test-plugin-stop.sh
 ```
 
 ```bash

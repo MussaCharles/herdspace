@@ -33,6 +33,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
+- The setup no longer leaves the Auto Title plugin of Herdr running after it stops its own Herdr server. Herdr starts a plugin once and does not stop it with the server, and Auto Title leaves only when a new server takes over the same socket, so each stopped server left one `herdr-auto-title` process (the macOS test runs left dozens). The setup now stops the plugin programs of that server only, found by the plugin folder next to its socket and the socket in their environment, so the plugins of another session of the same home keep running.
 - The viewer no longer loads `threading` at start on Python 3.12. The loader of `hopen` used `importlib.util`, which imports `threading` there. It now uses `importlib.machinery`, so the viewer starts a little faster, and the unit test `test_the_viewer_loads_only_its_modules` passes in a clean `ubuntu:24.04` container.
 
 ## [0.31.0] - 2026-12-08

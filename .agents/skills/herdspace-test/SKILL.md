@@ -135,6 +135,9 @@ tests/run-release-check.sh --version 0.5.0
 - Find the real cause of a failed test before you add code. Code that answers the terminal queries of fzf did not fix a fzf test, because the cause was a race. The code was removed again.
 - A test that starts a process in its own group, sends it a signal, and runs `wait` must bound each wait: wait for the ready mark with a limit, and after the signal poll `kill -0` with a limit, then `kill -KILL` the group and fail with a message. `tests/test-partial-setup.sh` once hung a CI job for 13 minutes in a bare `wait` (issue 524); I could not reproduce it in 300 rounds at 1 CPU or at 0.08 CPU, so the bound is also the diagnosis.
 
+- A test that starts the setup or a Herdr server in a sandbox home must leave no process of that home. `tests/run-macos.sh` checks that at its end (`stop_sandbox`) and fails on a leftover. A plugin program of Herdr is one: it outlives its server. A check of the command line only finds a plugin by its path, and a Herdr server only by its environment, so use `ps eww -ax`, which adds the environment (macOS hides it for a program that the system protects, for example `/bin/bash`).
+- A `pty` read loop with no time limit can hang a job. Read with `select` and a deadline, and print a line for each case.
+
 ## Rules
 
 - Do not run a test against the Herdr server of the person, and do not close their panes. The tests make their own sessions in a sandbox.

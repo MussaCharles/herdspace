@@ -112,14 +112,68 @@ ensure_server() {
   die "The Herdr server did not start."
 }
 
+# plugin_pids SOCKET prints the process ids of the programs that plugins of the
+# Herdr server on SOCKET started, for example Auto Title. Herdr starts a plugin
+# once and forgets it: a server that stops leaves its plugin running, and the
+# plugin only leaves when a new server takes over the same socket. So the
+# match is exact: the program lives in the plugin folder next to the socket,
+# and its environment names that socket. Another session of the same home has
+# the same plugin folder and another socket, so its plugins never match.
+plugin_pids() {
+  local _socket="$1" _real _dir _pid _env
+  [ -n "$_socket" ] || return 0
+  # Herdr shows a program of a plugin with the real path of its folder, and a
+  # folder can be a link (on macOS, /tmp is a link to /private/tmp), so match
+  # both forms of the path.
+  _dir="$(dirname "$_socket")"
+  _real="$(cd "$_dir" 2>/dev/null && pwd -P)"
+  [ -n "$_real" ] || _real="$_dir"
+  ps -axo pid=,command= 2>/dev/null |
+    awk -v a="${_dir}/plugins/" -v b="${_real}/plugins/" '{ c = $0; sub(/^ *[0-9]+ +/, "", c); if (index(c, a) == 1 || index(c, b) == 1) print $1 }' |
+    while read -r _pid; do
+      if [ -r "/proc/${_pid}/environ" ]; then
+        _env="$(tr '\0' '\n' <"/proc/${_pid}/environ" 2>/dev/null)"
+      else
+        _env="$(ps eww -p "$_pid" 2>/dev/null | tr ' ' '\n')"
+      fi
+      case "
+${_env}
+" in
+        *"
+HERDR_SOCKET_PATH=${_socket}
+"* | *"
+HERDR_SOCKET_PATH=${_real}/${_socket##*/}
+"*) echo "$_pid" ;;
+      esac
+    done
+}
+
+# stop_plugin_programs SOCKET stops the plugin programs that plugin_pids finds:
+# a stop signal first, and a kill for one that is still there after 5 seconds.
+stop_plugin_programs() {
+  local _pids _pid _try
+  _pids="$(plugin_pids "$1")"
+  [ -n "$_pids" ] || return 0
+  for _pid in $_pids; do kill "$_pid" 2>/dev/null || true; done
+  for _try in $(seq 1 20); do
+    _pids="$(plugin_pids "$1")"
+    [ -n "$_pids" ] || return 0
+    sleep 0.25
+  done
+  for _pid in $_pids; do kill -KILL "$_pid" 2>/dev/null || true; done
+}
+
 stop_setup_server() {
   [ "$STARTED_SERVER" = "1" ] || return 0
+  local _socket
+  _socket="$(herdr status 2>/dev/null | sed -n 's/^ *socket: //p' | head -1)"
   herdr server stop >/dev/null 2>&1 || true
   local _try
   for _try in $(seq 1 40); do
     server_answers || break
     sleep 0.25
   done
+  stop_plugin_programs "$_socket"
   STARTED_SERVER=0
 }
 

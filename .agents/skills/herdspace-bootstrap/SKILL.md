@@ -111,6 +111,7 @@ Each of these mistakes broke the setup one time:
 - zsh 5.8 (Ubuntu 22.04) refuses `unset "arr[key]"` for a key with `[` in it, and the error stops the rest of the file. In `config/shell/extras.zsh`, avoid such an unset, and run the extras tests in an `ubuntu:22.04` container.
 - zsh reads a whole block before it runs it. So an alias such as the `ls` of Oh My Zsh changes a later `ls() {` definition in the same block. Use `function ls {`.
 - `ls` and `ll` are functions that run eza only for flags that mean the same in eza. If you change them, run `tests/test-extras-ls.sh` and the real eza with each flag.
+- Herdr starts a plugin program (Auto Title, `herdr-auto-title`) once and forgets it: `herdr server stop` does not stop it, and it leaves only when a new server takes over the same socket. A server that the setup starts and stops itself must also stop its plugin programs (`stop_plugin_programs` in `bootstrap/lib/server.sh`), or each run leaves one process (issue 519). Match them by the plugin folder next to the socket and `HERDR_SOCKET_PATH` in their environment, never by the plugin path alone: another session of the same home has the same plugin folder.
 
 ## Rules
 
