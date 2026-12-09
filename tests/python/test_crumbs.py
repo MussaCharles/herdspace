@@ -33,7 +33,8 @@ def git(where, *args):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        env = mock.patch.dict(os.environ, {"HOPEN_ICONS": "off", "HOPEN_BREADCRUMBS": "on", "HOPEN_THEME": ""})
+        env = mock.patch.dict(os.environ, {"HOPEN_ICONS": "off", "HOPEN_BREADCRUMBS": "on", "HOPEN_THEME": "",
+                                           "XDG_CONFIG_HOME": ""})  # The setting lives in the home folder of the test.
         env.start()
         self.addCleanup(env.stop)
         self.dir = os.path.realpath(tempfile.mkdtemp())
