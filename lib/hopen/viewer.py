@@ -19,13 +19,14 @@ It is built to start at once, also for a large file:
 
 When the output is not a terminal, the viewer prints the file, as cat does.
 """
+import itertools
 import os
 import re
 import signal
 import sys
 import time
 
-from . import cells, clipboard, core, crumbs, finder, mode, pager, previews, scrollpast, syntax, ui
+from . import cells, clipboard, core, crumbs, diffview, finder, mode, pager, previews, scrollpast, syntax, ui
 
 TAB = 4  # The viewer shows a tab as spaces to the next multiple of TAB.
 CAP = 5000  # The viewer colors only the first CAP characters of a line.
@@ -49,9 +50,9 @@ BAT_THEMES = {"dark": "Dracula", "light": "OneHalfLight", "auto": "ansi"}
 FG_RESET = "\033[39m"
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
 SGR = re.compile(r"\033\[([0-9;]*)m")
-HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   "
-        "c: other changes   / ?: search   n N: next match   : or Ctrl+G: go to a line   Backspace: back   click: a line, or a folder of the path   "
-        "yp yl yy: copy path, path:line, line   v: select lines   drag: copy text (Shift+drag: terminal)   p: own pane   "
+HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left, right   ] [: next change   D: diff colors   "
+        "c: other changes   / ?: search   n N: next match   : go to a line   Backspace: back   click: line or path folder   "
+        "yp yl yy: copy path, path:line, line   v: select lines   drag: copy (Shift: terminal)   p: own pane   "
         "e: edit at the line   r: load again   F1 g?: this help   q: quit")
 USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"
 
@@ -161,7 +162,9 @@ def git_marks(path, changes="head"):
     out = git(*args, "--", name)
     if not out or out.returncode != 0:
         return {}, git_dir
-    return parse_diff(out.stdout), git_dir
+    marks = diffview.Marks(parse_diff(out.stdout))
+    marks.hunks = diffview.parse_hunks(out.stdout)
+    return marks, git_dir
 
 
 def git_staged(path):
@@ -247,6 +250,9 @@ class Viewer(pager.Pager):
         self.line = 0  # The chosen line: a jump or a click chooses it, and e opens the editor there.
         self.back, self.forward = [], []
         self.marks, self.starts, self.in_repo = {}, [], False
+        self.diff = diffview.setting(home)  # full, colors, or strip (diffview.py).
+        self.dels, self.pairs, self.dels_on = {}, {}, False  # The deleted lines before a line, and the old text of a changed one.
+        self.intra, self.bgs = {}, None  # The changed characters of the lines seen, and the background colors.
         self.git_dir, self.git_seen = "", None
         self.git_busy = self.git_again = False
         self.git_result = None
@@ -360,6 +366,7 @@ class Viewer(pager.Pager):
         out = [gutter, number_code, f"{k + 1:>{self.number_width}}", cells.RESET, " "]
         text = self.lines[k]
         first, end = self.window(text)
+        back = self.line_back(kind)
         body, pos = [], first
         for start, stop, style in self.spans(k):
             if stop <= first:
@@ -374,6 +381,8 @@ class Viewer(pager.Pager):
         if pos < end:
             body.append(text[pos:end])
         line = "".join(body)
+        if back:
+            line = self.paint_back(line, back, k, text, first, end)
         if self.query and self.finder.count:
             spans = [(max(s, first) - first, min(e, end) - first) for s, e in self.finder.on_line(k)
                      if e > first and s < end]
@@ -385,8 +394,9 @@ class Viewer(pager.Pager):
         if self.sel or self.select:
             span = self.sel_span(k, len(text))
             if span and min(span[1], end) > max(span[0], first):
-                line = pager.mark(line, [(max(span[0], first) - first, min(span[1], end) - first)], None,
-                                  *self.select_codes)
+                on, off = self.select_codes
+                line = pager.mark(line, [(max(span[0], first) - first, min(span[1], end) - first)], None, on,
+                                  back if back and off == "\033[49m" else off)
         out.append(line)
         if end < len(text):
             out.append(cells.RESET + codes["number"] + "›")
@@ -396,6 +406,95 @@ class Viewer(pager.Pager):
             self.rows_cache.clear()
         self.rows_cache[k] = found
         return found
+
+    def line_back(self, kind):
+        """The background code of a line with the mark KIND, or "" when the
+        changes show as the strip only."""
+        if self.diff == "strip" or not self.bgs or kind not in ("add", "chg"):
+            return ""
+        return self.bgs["add"]
+
+    def pad_back(self, line, back, text, first, end):
+        """LINE (the text from FIRST to END) with the background BACK to the
+        right edge of the text. A line that the window cuts needs no padding."""
+        if end < len(text):
+            return back + line
+        used = end - first if text.isascii() else cells.width_of(text[first:end])
+        return back + line + " " * max(0, self.text_width - used)
+
+    def paint_back(self, line, back, k, text, first, end):
+        """The line K with its background, and the stronger background on the
+        characters that changed from the old line that pairs with it."""
+        old = self.pairs.get(k) if self.diff != "strip" else None
+        if old is not None:
+            found = self.intra.get(k)
+            if found is None:
+                found = self.intra[k] = diffview.change_range(old, text)[1]
+            a, b = max(found[0], first), min(found[1], end)
+            if b > a:
+                line = pager.mark(line, [(a - first, b - first)], None, self.bgs["add_strong"], back)
+        return self.pad_back(line, back, text, first, end)
+
+    def del_row(self, at, i):
+        """The row of the deleted line I of the block before the line AT: the
+        mark - in the gutter, no number, and the old text on a red background,
+        with a stronger red on the characters that changed."""
+        old, partner = self.dels[at][i]
+        codes = self.codes
+        out = [codes[MARK_STYLES["del"]] + "-" + cells.RESET, " " * self.number_width, "  "]
+        first, end = self.window(old)
+        line = old[first:end]
+        back = self.bgs["del"] if self.bgs else ""
+        if back:
+            if partner is not None and partner < len(self.lines):
+                found = diffview.change_range(old, self.lines[partner])[0]
+                a, b = max(found[0], first), min(found[1], end)
+                if b > a:
+                    line = pager.mark(line, [(a - first, b - first)], None, self.bgs["del_strong"], back)
+            line = self.pad_back(line, back, old, first, end)
+        out.append(line)
+        if end < len(old):
+            out.append(cells.RESET + codes["number"] + "›")
+        out.append(cells.RESET)
+        return "".join(out)
+
+    def screen_rows(self):
+        """The rows of the screen, from the top: ("line", K) for a line of the
+        file, and ("del", AT, I) for a deleted line of git. Deleted lines show
+        before the line AT, and the ones after the last line show at the end."""
+        total, y, k, dels = len(self.lines), 0, self.top, self.dels if self.dels_on else {}
+        while y < self.height:
+            for i in range(len(dels.get(k, ()))):
+                if y >= self.height:
+                    return
+                yield ("del", k, i)
+                y += 1
+            if k >= total or y >= self.height:
+                return
+            yield ("line", k)
+            y += 1
+            k += 1
+
+    def shown(self):
+        """The number of lines of the file that the screen holds from the top."""
+        if not self.dels_on:
+            return self.height
+        return sum(1 for row in self.screen_rows() if row[0] == "line")
+
+    def bottom(self):
+        """The largest top. The deleted lines take rows too, so the last line
+        sits PAST rows above the bottom, as the pager says, counting them."""
+        if not self.dels_on:
+            return super().bottom()
+        total, dels = len(self.lines), self.dels
+        if total + sum(len(block) for block in dels.values()) <= self.height:
+            return 0
+        budget = self.height - min(self.past, self.height - 1)
+        rows, k = len(dels.get(total, ())), total
+        while k > 0 and rows + 1 + len(dels.get(k - 1, ())) <= budget:
+            k -= 1
+            rows += 1 + len(dels.get(k, ()))
+        return k
 
     def file_icon(self, look):
         """(glyph, color code) of the icon in front of the file name in the
@@ -436,20 +535,27 @@ class Viewer(pager.Pager):
         head = self.head
         if head:
             out.append(self.header())
-        for y in range(self.height):
-            k = self.top + y
-            out.append(f"\033[{y + 1 + head};1H\033[2K")
-            if k < total:
-                out.append(self.row(k))
+        if self.dels_on:
+            for y in range(self.height):
+                out.append(f"\033[{y + 1 + head};1H\033[2K")
+            for y, item in enumerate(self.screen_rows()):
+                out.append(f"\033[{y + 1 + head};1H")
+                out.append(self.row(item[1]) if item[0] == "line" else self.del_row(item[1], item[2]))
+        else:
+            for y in range(self.height):
+                k = self.top + y
+                out.append(f"\033[{y + 1 + head};1H\033[2K")
+                if k < total:
+                    out.append(self.row(k))
         out.append(self.status())
         out.append("\033[?2026l")
         self.write("".join(out))
 
     def status(self):
         total = len(self.lines)
-        shown = min(total, self.top + self.height)
+        shown = min(total, self.top + self.shown())
         share = 100 if self.top >= self.bottom() else int(100 * shown / max(1, total))
-        here = self.line if self.top < self.line <= self.top + self.height else self.top + 1
+        here = self.line if self.top < self.line <= self.top + self.shown() else self.top + 1
         left = f" {self.name} "
         middle = f" {here}/{total}  {share}% " + (f" {self.lang} " if self.lang else "")
         if self.message:
@@ -533,8 +639,9 @@ class Viewer(pager.Pager):
         if key in ("v", "esc"):
             self.select = 0
         elif key in ("j", "down", "k", "up", " ", "pgdn", "b", "pgup", "d", "u", "g", "G", "home", "end"):
-            step = {"j": 1, "down": 1, "k": -1, "up": -1, " ": self.height - 2, "pgdn": self.height - 2,
-                    "b": 2 - self.height, "pgup": 2 - self.height, "d": self.height // 2, "u": -(self.height // 2)}
+            page = self.shown()
+            step = {"j": 1, "down": 1, "k": -1, "up": -1, " ": page - 2, "pgdn": page - 2,
+                    "b": 2 - page, "pgup": 2 - page, "d": page // 2, "u": -(page // 2)}
             if key in ("g", "home"):
                 end = 1
             elif key in ("G", "end"):
@@ -544,8 +651,8 @@ class Viewer(pager.Pager):
             self.choose(max(1, min(end, len(self.lines))))
             if self.line <= self.top:
                 self.top = self.line - 1
-            elif self.line > self.top + self.height:
-                self.top = self.line - self.height
+            elif self.line > self.top + self.shown():
+                self.top = self.line - self.shown()
             self.top = max(0, min(self.top, self.bottom()))
         elif key == "y":
             self.yank_key("y")
@@ -578,7 +685,7 @@ class Viewer(pager.Pager):
     def current(self):
         """The chosen line when it is on the screen, else the line MARGIN rows
         below the top."""
-        if self.line and self.top < self.line <= self.top + self.height:
+        if self.line and self.top < self.line <= self.top + self.shown():
             return self.line
         return self.top + 1 + MARGIN
 
@@ -604,7 +711,7 @@ class Viewer(pager.Pager):
         the line MARGIN rows below the top). Also says if a search starts
         after the place (a match there was seen already)."""
         f = self.finder
-        if self.hit and self.top <= self.hit[0] < self.top + self.height:
+        if self.hit and self.top <= self.hit[0] < self.top + self.shown():
             return f.offset(*self.hit), True
         return f.offset(min(self.current(), len(self.lines)) - 1), False
 
@@ -718,7 +825,7 @@ class Viewer(pager.Pager):
         self.jump(max(1, min(line, len(self.lines))))
 
     def move_left(self, cells_count):
-        widest = max((len(self.lines[k]) for k in range(self.top, min(self.top + self.height, len(self.lines)))),
+        widest = max((len(self.lines[k]) for k in range(self.top, min(self.top + self.shown(), len(self.lines)))),
                      default=0)
         new = max(0, min(self.left + cells_count, max(0, widest - self.text_width + HSTEP)))
         if new != self.left:
@@ -799,6 +906,14 @@ class Viewer(pager.Pager):
             self.save_settings()
             self.message = f"The marks show the changes {CHANGES[self.changes]}."
             self.start_git()
+        elif key == "D":
+            self.diff = diffview.after(self.diff)
+            try:
+                diffview.save(self.home, self.diff)
+            except OSError:
+                pass
+            self.message = f"Git changes: {self.diff} ({diffview.LABELS[self.diff]})."
+            self.apply_diff_mode()
         elif key in (":", "\x07"):
             self.go_to_line(self.ask("Go to line: "))
         elif key == "/":
@@ -915,6 +1030,14 @@ class Viewer(pager.Pager):
             return text, f"{count} lines"
         return text, "1 character" if len(text) == 1 else f"{len(text)} characters"
 
+    def on_deleted(self, row):
+        """True when the screen row ROW shows a deleted line of git."""
+        y = row - 1 - self.head
+        if not self.dels_on or not 0 <= y < self.height:
+            return False
+        item = next(itertools.islice(self.screen_rows(), y, None), None)
+        return item is not None and item[0] == "del"
+
     def point(self, row, col, clamp):
         """(line, character, edge) at the screen position: EDGE is -1 above
         the text, 1 below it, and 0 inside. With CLAMP, a position past the
@@ -924,8 +1047,18 @@ class Viewer(pager.Pager):
         edge = -1 if y < 0 else 1 if y >= self.height else 0
         if edge and not clamp:
             return None
-        shown = min(self.top + self.height, len(self.lines)) - 1
-        k = self.top if edge < 0 else shown if edge > 0 else self.top + y
+        shown = min(self.top + self.shown(), len(self.lines)) - 1
+        if not self.dels_on:
+            k = self.top if edge < 0 else shown if edge > 0 else self.top + y
+        elif edge:
+            k = self.top if edge < 0 else shown
+        else:
+            item = next(itertools.islice(self.screen_rows(), y, None), None)
+            if item is not None and item[0] == "del":
+                # A deleted line is no text of the file: the point is the end of the line above.
+                k = min(item[1], len(self.lines)) - 1
+                return (k, len(self.lines[k]), 0) if k >= 0 else (0, 0, 0)
+            k = item[1] if item else shown + 1
         if k > shown:
             return (shown, len(self.lines[shown]), 1) if clamp else None
         return k, self.char_at(k, col), edge
@@ -937,7 +1070,7 @@ class Viewer(pager.Pager):
         if self.head and row == 1:
             self.click_header(col)
             return
-        found = self.point(row, col, False)
+        found = None if self.on_deleted(row) else self.point(row, col, False)
         self.set_sel(None)
         self.dragging = False
         if not found:
@@ -1026,9 +1159,51 @@ class Viewer(pager.Pager):
         if marks == "untracked":
             marks = {n: "add" for n in range(1, len(self.lines) + 1)}
         self.marks = marks or {}
+        self.build_dels(getattr(marks, "hunks", ()))
         self.starts = [n for n in sorted(self.marks) if self.marks.get(n - 1) != self.marks[n]]
         self.git_seen = self.git_stamp()
         self.rows_cache = {}
+
+    def build_dels(self, hunks):
+        """Find the deleted lines of the hunks, and where they show: a removal
+        shows before the line that follows it, and the old lines of a changed
+        hunk show before the new ones, as VS Code does. Also the old text that
+        pairs with each changed line, for the changed characters."""
+        dels, pairs = {}, {}
+
+        def clean(text):
+            return cells.CONTROL.sub(REPLACEMENT, text.expandtabs(TAB) if "\t" in text else text)
+
+        for _, start, new_n, minus in hunks:
+            if not minus:
+                continue
+            at = start if new_n == 0 else start - 1  # The index of the line that the block shows before.
+            block = dels.setdefault(at, [])
+            for i, text in enumerate(minus):
+                partner = at + i if i < new_n else None
+                block.append((clean(text), partner))
+                if partner is not None:
+                    pairs[partner] = block[-1][0]
+        self.dels, self.pairs, self.intra = dels, pairs, {}
+        self.dels_on = self.diff == "full" and bool(dels)
+        if self.diff != "strip" and self.bgs is None:
+            self.bgs = self.diff_codes(self.look)
+        self.top = max(0, min(self.top, self.bottom()))
+
+    def apply_diff_mode(self):
+        """Show the changes in the mode self.diff: draw all rows again."""
+        self.bgs = self.diff_codes(self.look) if self.diff != "strip" else None
+        self.dels_on = self.diff == "full" and bool(self.dels)
+        self.top = max(0, min(self.top, self.bottom()))
+        self.target = None
+        self.rows_cache = {}
+
+    def diff_codes(self, look):
+        """The background codes of the changes in LOOK: add, add_strong, del,
+        del_strong."""
+        p = mode.palette(look)
+        found = diffview.colors(p, diffview.text_colors(p, mode.syntax_colors(look)))
+        return {name: cells.bg(color) for name, color in found.items()}
 
     def git_stamp(self):
         """The times of the index and HEAD of git: a commit or git add changes
@@ -1052,6 +1227,7 @@ class Viewer(pager.Pager):
         self.codes = {style: ui.sgr(color) for style, color in mode.tree_colors(look).items()}
         self.icon = self.file_icon(look)
         self.select_codes = self.selection_codes(look)
+        self.bgs = self.diff_codes(look) if self.diff != "strip" and self.marks else None
         if self.crumbs:
             self.crumbs.forget()
         self.rows_cache = {}
@@ -1107,7 +1283,7 @@ class Viewer(pager.Pager):
             before = self.top
             self.scroll(self.edge)
             if self.top != before and self.sel:
-                shown = min(self.top + self.height, len(self.lines)) - 1
+                shown = min(self.top + self.shown(), len(self.lines)) - 1
                 k = self.top if self.edge < 0 else shown
                 self.set_sel((self.sel[0], (k, len(self.lines[k]) if self.edge > 0 else 0)))
             return self.top != before

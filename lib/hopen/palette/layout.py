@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import crumbs, icons, look, mode, panes, prefix, scrollpast, templates, terminal, treepane, ui
+from .. import crumbs, diffview, icons, look, mode, panes, prefix, scrollpast, templates, terminal, treepane, ui
 from . import then_wait
 
 # The text size belongs to the terminal on the computer of the person, not to
@@ -60,6 +60,8 @@ def items(ctx):
             f"hopen --breadcrumbs, now {crumbs.setting(ctx.home)}")
     ctx.add("scroll-past", "Layout", "Choose how many lines the viewer scrolls past the end of the file",
             f"hopen --scroll-past, now {scrollpast.lines(ctx.home)}")
+    ctx.add("diff-colors", "Layout", "Choose how the viewer shows the git changes: with the deleted lines, as colors, or as a strip",
+            f"hopen --diff, D in the viewer, now {diffview.setting(ctx.home)}")
     ctx.add("view-theme", "Layout", "Choose the colors of the viewer, the folder view, the tree, and the reader",
             f"now {mode.setting(ctx.home)}")
 
@@ -120,6 +122,18 @@ def file_icons(ctx, action):
     return then_wait(ctx.self_path, "--icons", pick)
 
 
+def diff_colors(ctx, action):
+    """Choose full, colors, or strip for the git changes of the viewer, and show the result."""
+    rows = "\n".join(f"{value}\t{label}" for value, label in diffview.LABELS.items())
+    try:
+        pick = ui.choose("Git changes in the viewer", rows)
+    except ui.NoItem:
+        pick = ""
+    if not pick:
+        return 0
+    return then_wait(ctx.self_path, "--diff", pick)
+
+
 def scroll_past(ctx, action):
     """Choose how many lines show under the end of the file, and show the result."""
     rows = "\n".join(f"{value}\t{label}" for value, label in PAST_CHOICES)
@@ -170,5 +184,6 @@ ACTIONS = {
     "icons": file_icons,
     "breadcrumbs": path_header,
     "scroll-past": scroll_past,
+    "diff-colors": diff_colors,
     "view-theme": view_theme,
 }

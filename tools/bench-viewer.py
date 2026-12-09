@@ -199,6 +199,57 @@ def select_drag(path, home):
         del os.environ["SSH_CONNECTION"]
 
 
+def changed_repo(work, changed=2000, removed=500):
+    """A repository with a file of 10,000 lines, then CHANGED lines of it
+    changed and REMOVED lines removed in the working tree. Returns the path."""
+    repo = os.path.join(work, "changed")
+    os.makedirs(repo)
+    path = sample_file(repo)
+    git = lambda *a: subprocess.run(["git", "-C", repo, "-c", "user.name=b", "-c", "user.email=b@example.invalid",
+                                     "-c", "commit.gpgsign=false", *a], check=True, capture_output=True)
+    git("init", "-q")
+    git("add", "sample.py")
+    git("commit", "-q", "-m", "bench")
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+    for n in range(0, changed * 4, 4):  # Every 4th line.
+        lines[n] = lines[n] + "  # changed"
+    for n in range(2, removed * 15, 15):  # Every 15th line goes.
+        lines[n] = None
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(x for x in lines if x is not None))
+    return path
+
+
+def changed_file(path, home):
+    """(git ms, apply_marks ms, first frame after it, scroll mean, scroll max) of a file with many changes. git
+    runs in the background, and apply_marks and the frame run in the loop."""
+    start = time.perf_counter()
+    result = viewer.git_marks(path)
+    git_ms = (time.perf_counter() - start) * 1000
+    v = fresh(path, home)
+    v.draw()
+    v.git_result = result
+    start = time.perf_counter()
+    v.apply_marks()
+    apply_ms = (time.perf_counter() - start) * 1000
+    start = time.perf_counter()
+    v.draw()
+    frame = (time.perf_counter() - start) * 1000
+    times = []
+    for top in range(0, v.bottom(), 3):
+        start = time.perf_counter()
+        v.top = top
+        v.draw()
+        times.append((time.perf_counter() - start) * 1000)
+    return git_ms, apply_ms, frame, statistics.mean(times), max(times)
+
+
+def changed_first_screen(path, home):
+    """The first frame of the file with many changes: git has not answered, so it is the plain first frame."""
+    return first_screen(path, home)
+
+
 def search_big(work, home):
     """Search in a file of 100,000 lines: the first / (count, first match),
     n to the next match, and the frame that marks the matches. The best of 3
@@ -497,6 +548,13 @@ def main():
             print(f"RESULT search_100k_{label}_ms first={first:.2f} typed={typed:.2f} next={nxt:.2f} frame={frame:.2f} (/ with the count and the first match, n, and a frame with marks)")
         print(f"RESULT viewer_idle_poll_ms={best(viewer_idle_poll, path, home):.4f} (each {viewer.CHECK} s while idle)")
         print(f"RESULT viewer_reload_ms={best(viewer_reload, path, home):.2f} (a changed file of 10,000 lines, to the redraw)")
+        if shutil.which("git"):
+            many = changed_repo(work)
+            print(f"RESULT changed_first_screen_ms={best(changed_first_screen, many, home):.2f} "
+                  "(10,000 lines with 2,000 changed and 500 removed lines: git has not answered yet)")
+            git_ms, apply_ms, frame, mean, worst = min((changed_file(many, home) for _ in range(5)), key=lambda r: r[2])
+            print(f"RESULT changed_git_ms={git_ms:.1f} (git diff, in the background) changed_apply_marks_ms={apply_ms:.2f} "
+                  f"changed_frame_ms={frame:.3f} changed_scroll_frame_ms mean={mean:.3f} max={worst:.3f}")
         drag = select_drag(path, home)
         print(f"RESULT select_drag_frame_ms mean={drag[0]:.3f} max={drag[1]:.3f} release_copy_ms={drag[2]:.3f} "
               "(one drag event and its frame, in a file of 10,000 lines)")
