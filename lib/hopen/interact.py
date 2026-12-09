@@ -48,6 +48,17 @@ class Interact:
         """The text that y copies for the lines FIRST to LAST (from 0, the last one included)."""
         return "\n".join(self.text_at(k) for k in range(first, last + 1))
 
+    def yank_other(self, key, first, last):
+        """The copy keys that a screen adds (the lines FIRST to LAST, from 0). Returns True when it handled KEY."""
+        return False
+
+    def selection_codes(self, look):
+        """(on, off): the codes that show selected text, with the selection
+        color of the theme. The auto mode has none: it uses reverse video."""
+        from . import mode, pager
+        color = mode.palette(look).get("row")
+        return (cells.bg(color), "\033[49m") if color else (pager.MATCH, pager.NO_MATCH)
+
     def forget_rows(self, low, high):
         """Draw the lines LOW to HIGH (from 0) again: a screen that keeps its rows drops them."""
 
@@ -113,6 +124,8 @@ class Interact:
             self.copy(self.copy_lines(first - 1, last - 1), f"line {at}" if first == last else f"lines {at}")
             self.select = 0
             self.forget_all_rows()
+        elif self.yank_other(key, first - 1, last - 1):
+            pass
         elif key != "esc":
             self.message = COPY_HELP
 

@@ -50,6 +50,8 @@ HELP = ("j k: line   space b: page   d u: half page   g G: top, end   h l: left,
         "c: other changes   / ?: search   n N: next match   : go to a line   Backspace: back   click: line or path folder   "
         "yp yl yy: copy path, path:line, line   v: select lines   drag: copy (Shift: terminal)   p: own pane   "
         "e: edit at the line   r: load again   F1 g?: this help   q: quit")
+MARKDOWN = (".md", ".markdown", ".mdx")
+MARKDOWN_HELP = "   m: the rendered Markdown"
 USAGE = "Usage: hopen --view FILE[:LINE] | FOLDER [--line N] [--search TEXT] [--preview]"
 
 
@@ -450,12 +452,6 @@ class Viewer(Interact, pager.Pager):
             state.append(("reloaded", codes["head"]))
         return "\033[1;1H\033[2K" + self.crumbs.build(self.cols, self.icon, tuple(state))
 
-    def selection_codes(self, look):
-        """(on, off): the codes that show selected text, with the selection
-        color of the theme. The auto mode has none: it uses reverse video."""
-        color = mode.palette(look).get("row")
-        return (cells.bg(color), "\033[49m") if color else (pager.MATCH, pager.NO_MATCH)
-
     def draw(self):
         out = ["\033[?2026h"]
         total = len(self.lines)
@@ -726,7 +722,7 @@ class Viewer(Interact, pager.Pager):
             # top already, so put the place back.
             self.top = undo[0]
             del self.back[undo[1]:]
-            self.message = HELP
+            self.message = self.help_text()
             return True
         if key == "g":
             self.g_undo = (self.top, len(self.back))
@@ -752,6 +748,8 @@ class Viewer(Interact, pager.Pager):
             self.save_settings()
             self.message = f"The marks show the changes {CHANGES[self.changes]}."
             self.start_git()
+        elif key == "m":
+            return self.show_rendered()
         elif key == "D":
             self.diff = diffview.after(self.diff)
             try:
@@ -786,7 +784,7 @@ class Viewer(Interact, pager.Pager):
         elif key == "p":
             self.pin()
         elif key == "f1":
-            self.message = HELP
+            self.message = self.help_text()
         return True
 
     def mouse(self, key):
@@ -927,6 +925,31 @@ class Viewer(Interact, pager.Pager):
         if self.diff != "strip" and self.bgs is None:
             self.bgs = self.diff_codes(self.look)
         self.top = max(0, min(self.top, self.bottom()))
+
+    def help_text(self):
+        """The help of the status line: a Markdown file also has m."""
+        return HELP + MARKDOWN_HELP if self.path.lower().endswith(MARKDOWN) else HELP
+
+    def show_rendered(self):
+        """m: show a Markdown file rendered, in the reader, at the same place.
+        q or m there come back here, at the line where the person stopped. In a
+        file that is not Markdown, m does nothing. Returns False to quit."""
+        if self.from_reader:
+            return False  # The reader started this viewer: go back to it.
+        if not self.path.lower().endswith(MARKDOWN):
+            self.message = "m shows a Markdown file rendered: this file is not Markdown."
+            return True
+        from . import reader
+        view = reader.Reader(self.path, self.home, "auto", self.fd_in, self.fd_out)
+        view.from_viewer = True
+        view.look = self.look or view.look
+        view.saved = getattr(self, "saved", None)
+        self.nest(view, self.current())
+        self.reload()
+        if view.exit_source:
+            self.top = max(0, min(view.exit_source - 1, self.bottom()))
+        self.rows_cache = {}
+        return True
 
     def apply_diff_mode(self):
         """Show the changes in the mode self.diff: draw all rows again."""
@@ -1177,6 +1200,7 @@ class Viewer(Interact, pager.Pager):
     settling = 0.0  # When a change was first seen, while the viewer waits for the file to stay the same.
     settling_stamp = None
     gone = False
+    from_reader = False  # The reader started this viewer: m and q go back to it.
     from_list = False  # True when the folder list shows the file: Backspace at the first place goes back to it.
 
 

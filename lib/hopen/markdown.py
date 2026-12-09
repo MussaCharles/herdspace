@@ -65,7 +65,8 @@ class Page:
     def line_of(self, source):
         """The first rendered line (from 0) that stands for the line SOURCE of the file or a later one."""
         import bisect
-        return min(bisect.bisect_left(self.source, source), max(0, len(self.lines) - 1)) if self.source else max(0, source - 1)
+        last = max(0, len(self.lines) - 1)
+        return min(bisect.bisect_left(self.source, source), last) if self.source else min(max(0, source - 1), last)
 
     def add(self, line=""):
         """Add LINE. Record the place of each link, and keep the OSC 8 code
