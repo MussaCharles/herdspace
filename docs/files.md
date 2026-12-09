@@ -118,6 +118,10 @@ Quick open and the search of the palette open a file of code in the viewer: in t
 
 The copy keys put text on the clipboard with the terminal escape OSC 52, so that they work over SSH too (the terminal must allow it: Ghostty and iTerm2 do, and Herdr passes it on). On the computer that you sit at, not over SSH, the viewer also runs `pbcopy` (Mac), `wl-copy` (Wayland), `xclip`, or `xsel`, for a terminal that blocks OSC 52, and for text longer than 100,000 bytes, which the escape does not carry. Over SSH, only the escape runs, because a clipboard command would fill the clipboard of the server. The message on the status line says what was copied, and by which way. The text of the lines is as the viewer shows it: tabs are spaces, and a control character is a replacement character.
 
+You can also select text with the mouse. Press the left button on a cell, drag to another cell, and let go. The viewer copies the text from the first cell to the last cell, across lines, and says `Copied 3 lines` (or `Copied 12 characters`). The text is the text of the file, with no line numbers, git marks, or header. The selected cells show in the selection color of the [theme](look.md#the-colors-of-the-viewer-the-tree-and-the-reader) while you drag, and stay until a click or `Esc`. The copy works as the copy keys do. The `v` selection of lines uses the same color. Hold `Shift` while you drag if you want the terminal to select the text instead: Ghostty then selects with its own selection, and the viewer sees nothing.
+
+Herdr passes the mouse to the program in a pane when the program asks for it, and the viewer asks for it. See [what Herdr 0.9.5 passes on](#the-mouse-in-herdr). A drag redraws the selected rows from a cache and takes about 0.16 ms for each event in a file of 10,000 lines.
+
 The viewer keeps the place where you stopped in each file, and the choice of `c`, in `~/.cache/herdspace/viewer/settings.json`.
 
 | Action | Keys |
@@ -138,6 +142,7 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 | Copy the path of the file | `yp` (absolute) or `yP` (relative to the folder where the viewer runs) |
 | Copy `path:line` of the chosen line (with no chosen line, the fourth line of the screen, where a jump puts its line) | `yl` (absolute) or `yL` (relative) |
 | Copy the text of the chosen line | `yy` |
+| Select text with the mouse, and copy it | Drag with the left button. The text copies when you let go of the button. A double click selects a word, and a triple click selects a line. Drag past the top or the bottom to scroll. `Esc`, or a click with no drag, clears the selection. `Shift` with the drag leaves the selection to the terminal. |
 | Select lines, and copy them | `v` starts at the chosen line, `j`, `k`, `Space`, `b`, `d`, `u`, `g`, `G`, or a click move the end, `y` copies the text, `l` or `L` copy `path:first-last`, and `Esc` or `v` stop |
 | Open the file in the editor, at the chosen line | `e` |
 | Load the file again | `r` |
@@ -145,6 +150,10 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 | Quit | `q` |
 
 A long line goes past the right side of the window, and a `›` at its end shows that it goes on. The viewer colors at most the first 5,000 characters of a line, so that a file with one very long line, such as minified JavaScript, stays fast. It does not open a file larger than 256 MB. When the output is a pipe or a file, `hopen --view FILE` prints the file with no pager, as `cat` does.
+
+#### The mouse in Herdr
+
+A test in a throwaway Herdr 0.9.5 server (a program in a pane that asked for each mouse mode, and a client that sent SGR mouse reports) showed this. A program that asks for no mouse mode gets no mouse report: Herdr keeps the mouse for itself. Mode `1000` (with `1006`, the SGR form) passes the press and the release of a button. Mode `1002` adds the drag, a report with the button and the move. Mode `1003` adds the move with no button. Herdr changes the column and the row to the position inside the pane, so the program sees `1;1` at its own top left cell. A button with a modifier key passes on with the modifier bits (`4` for `Shift`). In Ghostty, `Shift` makes the terminal select the text itself, and no report leaves the terminal. The viewer asks for `1000`, `1002`, and `1006`.
 
 ### View a folder
 

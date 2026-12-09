@@ -173,6 +173,32 @@ def copy_lines(path, home):
         return (time.perf_counter() - start) * 1000
     finally:
         del os.environ["SSH_CONNECTION"]
+def select_drag(path, home):
+    """The time of one drag event with the left button down, and the frame that
+    shows the selection: the pointer sweeps down and up over the screen, from
+    a press on the first row. Then the release, which copies the text (the
+    escape only: SSH is set, so no clipboard command runs)."""
+    os.environ["SSH_CONNECTION"] = "bench"
+    try:
+        v = fresh(path, home)
+        v.draw()
+        first = 1 + v.head
+        v.handle(("click", first, v.number_width + 3))
+        times = []
+        for n in range(1000):
+            sweep = n % (2 * v.height)
+            row = first + (sweep if sweep < v.height else 2 * v.height - sweep - 1)
+            start = time.perf_counter()
+            v.handle(("drag", row, v.number_width + 3 + n % 40))
+            v.draw()
+            times.append((time.perf_counter() - start) * 1000)
+        start = time.perf_counter()
+        v.handle(("release", first, 5))
+        return statistics.mean(times), max(times), (time.perf_counter() - start) * 1000
+    finally:
+        del os.environ["SSH_CONNECTION"]
+
+
 def search_big(work, home):
     """Search in a file of 100,000 lines: the first / (count, first match),
     n to the next match, and the frame that marks the matches. The best of 3
@@ -471,6 +497,9 @@ def main():
             print(f"RESULT search_100k_{label}_ms first={first:.2f} typed={typed:.2f} next={nxt:.2f} frame={frame:.2f} (/ with the count and the first match, n, and a frame with marks)")
         print(f"RESULT viewer_idle_poll_ms={best(viewer_idle_poll, path, home):.4f} (each {viewer.CHECK} s while idle)")
         print(f"RESULT viewer_reload_ms={best(viewer_reload, path, home):.2f} (a changed file of 10,000 lines, to the redraw)")
+        drag = select_drag(path, home)
+        print(f"RESULT select_drag_frame_ms mean={drag[0]:.3f} max={drag[1]:.3f} release_copy_ms={drag[2]:.3f} "
+              "(one drag event and its frame, in a file of 10,000 lines)")
         print(f"RESULT copy_1000_lines_ms={best(copy_lines, path, home):.2f} (select and copy 1,000 lines, with the escape)")
         hopen = os.path.join(ROOT, "bin", "hopen")
         process_start(path, home, [hopen, "--view", path])  # The first start writes the bytecode cache.

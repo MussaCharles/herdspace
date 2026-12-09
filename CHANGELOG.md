@@ -6,6 +6,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Added
 
+- Select text in the code viewer with the mouse, and copy it when you let go of the button. Drag with the left button from one cell to another, across lines. The selected cells show in the selection color of the theme. The viewer copies the text of the file, with no line numbers, git marks, or header, and says `Copied 3 lines`. A double click selects a word, a triple click selects a line, a drag past the top or the bottom scrolls, and `Esc` or a click with no drag clears the selection. The copy uses OSC 52 and the clipboard commands, as the copy keys do. `Shift` with the drag leaves the selection to the terminal. The `v` selection of lines uses the same color. A drag event and its frame take about 0.16 ms in a file of 10,000 lines. See docs/files.md, which also says what Herdr 0.9.5 passes on to a program.
+
+### Added
+
 - The path of the file at the top of the code viewer, the folder view, and the Markdown reader, as the breadcrumbs of VS Code: `src › app › models › user.py`, with the folders dim, the file name bright, and its file icon. The path starts at the root of the git repository, or at the folder of the pane when there is no repository. When it does not fit, the folders in the middle shrink to `…` first. The viewer also shows the state of the file at the right end (`changed`, `new`, `staged`, and `reloaded` after a change on disk), with the colors of the project tree. A click on a folder of the path shows that folder in the folder view. The row costs about 0.1 ms in the first frame and starts no git command. `hopen --breadcrumbs off` (or the palette action "Layout: Show or hide the path at the top of the viewer, the folder view, and the reader") gives the line back. See docs/files.md.
 
 ## [0.32.0] - 2026-12-09
