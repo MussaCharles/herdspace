@@ -86,7 +86,7 @@ shot viewer-path-shrunk
 WAIT=2 key q
 WAIT=3 type_text 'hopen --read docs/files.md'
 shot reader-path
-drag 520 200 900 258
+drag 560 180 760 198
 shot reader-select
 WAIT=2 key Escape
 WAIT=3 key m
