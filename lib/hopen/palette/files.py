@@ -16,6 +16,8 @@ VIEWER_KEYS = {
     "view-outline": ("go", "Show or hide the outline of the viewer"),
     "view-fold-all": ("zM", "Close all folds in the viewer"),
     "view-unfold-all": ("zR", "Open all folds in the viewer"),
+    "view-blame": ("gb", "Show or hide the git blame of the line in the viewer"),
+    "view-blame-commit": ("gB", "Show the commit of the line in the viewer"),
 }
 
 
