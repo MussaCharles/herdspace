@@ -34,6 +34,8 @@ Follow these steps only when the person asks for a release.
    tools/release.sh 0.1.2 --preflight
    ```
 
+   `--preflight` also builds the files and runs the tour on them (`tests/run-release-check.sh --dist dist/<tag> --version <tag> server both hopen`) in Linux containers, and writes `dist/<tag>.tour-ok`. If the tour fails, find the cause and fix it before the tag exists. `--publish` refuses a commit with no passed tour. It needs Docker, and it takes a while, so run it in the background with a log.
+
 8. When the person agrees, publish:
 
    ```bash
@@ -92,6 +94,7 @@ Read the file before the edit. Change one release first, and look at its page.
 
 ## Lessons
 
+- In 0.32.0, the tour of the release check (`tests/tour-release.sh`) failed after the publish: a change had made the viewer the default for `hopen --find`, and the tour still expected the editor. Only the published release ran the tour. So `--preflight` now runs it on the built files before the tag, and `--publish` needs `dist/<tag>.tour-ok`. When you change a feature that a person sees, change `tests/tour-release.sh` in the same pull request.
 - The hopen archive of 0.21.0 held `__pycache__` folders: a test run of Python in the release clone made them, and `release.sh` copied all of `lib/hopen`. `release.sh` now copies only the files that git tracks. Run the Python checks in a second clone, not in the clone that makes the release, and read the job "Release files match the tag" after each release.
 - CodeQL can stop a pull request with an alert. Only the owner dismisses an alert. Write the reason, and wait.
 

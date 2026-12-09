@@ -151,7 +151,9 @@ The script reads the repository name from `gh`, and it writes the name into `boo
 - `bootstrap/known-hashes.tsv` is not up to date.
 - The signing key is not in `.github/release-signers`.
 
-To run only these checks, and publish nothing, use `tools/release.sh <tag> --preflight`.
+- The tour of the release files has not passed for this commit. `--preflight` builds the files, and runs `tests/run-release-check.sh --dist dist/<tag> --version <tag> server both hopen` on them in Linux containers. The Quick start commands read the built files in place of a published release. If the tour passes, the script writes `dist/<tag>.tour-ok` with the commit, and `--publish` needs that file. The tour of 0.32.0 failed after the publish, because a test still expected an old behavior. Now it fails before the tag exists. `--no-tour` leaves the tour out of `--preflight`, but then `--publish` refuses.
+
+To run only these checks, and publish nothing, use `tools/release.sh <tag> --preflight`. It needs Docker, and it takes as long as the Linux part of the release check.
 
 If the preflight says `No merged pull request has the commit`, GitHub did not link the merge commit to its pull request. This can happen when the merge gets an error from GitHub, for example `502 Bad Gateway`, even though the merge worked. Do not publish from that commit. Merge a small pull request after it, for example a fix in the docs, and run the preflight again.
 
