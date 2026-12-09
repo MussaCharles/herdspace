@@ -13,7 +13,17 @@ herdspace reads files in its own programs, and your editor edits them. The readi
 - [The folder view](#view-a-folder) and [the project tree](#the-project-tree), with [file icons](#file-icons).
 - [The path at the top](#the-path-at-the-top) and [scroll past the end](#scroll-past-the-end).
 - [The syntax style](#the-neovim-style): the herdspace colors, or a look like Neovim with LazyVim. It is a choice of colors only, and herdspace installs no Neovim.
-- [The editor that you choose](#edit-a-file), for changes.
+- [The editor that you choose](#edit-a-file), for changes. [Why a viewer and not an editor](#why-a-viewer-and-not-an-editor) gives the reason.
+
+## Why a viewer and not an editor
+
+In this workflow, coding agents write most of the code. A person reads it, reviews it, and steers the agents. That work needs different tools from typing code by hand.
+
+An editor carries a lot of tooling for a person who types: language servers (programs that analyze code for completion and errors), a plugin manager, completion, snippets, refactor menus, and a configuration to keep in step. That tooling costs setup time, memory, and start time, and it needs upgrades. A reviewer uses very little of it.
+
+A reviewer needs a reader that opens at once. The [code viewer](#view-a-file-of-code) shows the [git changes](#git-changes-as-colors) of a file, the [symbols and the outline](#symbols-the-outline-and-folds), the blame of a line, and the search. It copies an exact `path:line` reference that you can give back to an agent. On 2026-12-10, `tools/bench-viewer.py` measured these numbers on an Apple M4 Pro: the process starts in 39 ms (Python alone takes 9.7 ms), and the first screen of a file of 10,000 lines takes 1.7 ms. Run the tool on your machine to get your own numbers.
+
+When you want to type, press `e`. herdspace opens the file in the editor that you choose, at the chosen line. See [Edit a file](#edit-a-file) for the editor setting.
 
 ## Quick open, find, and search
 
@@ -127,6 +137,8 @@ When the output is a pipe or a file, `hopen --read FILE` prints the rendered tex
 
 ### View a file of code
 
+![The code viewer: syntax colors, and the git changes as colors, with a removed line in red](media/viewer.png)
+
 `hopen --view FILE` shows a file of code in the terminal, with syntax colors, line numbers, and the git changes of the file. It is a viewer: it never changes the file, and it opens at once, also for a file of many thousand lines. To check what an agent changed, it is faster than an editor. `hopen --view FILE:120` or `--line 120` opens the file at line 120, and `--search TEXT` marks each match of TEXT.
 
 Search: `/` searches forward and `?` searches back, and it ignores case unless the text has a capital letter (smart case). While you type, the viewer already goes to the first match and marks all matches; `Esc` goes back to where you were, and `Enter` keeps the place (`Backspace` goes back to it). The current match is bold and underlined, the other matches are in reverse colors, and the status line shows `[3/17] /text`: the number of the current match, and the number of all matches. A search that reaches an end of the file goes on at the other end, and says so. A match far to the right moves the text sideways. The viewer searches one joined copy of the text, so in a file of 100,000 lines the first search takes about 10 ms, each letter that you type after that takes 1 to 4 ms, and `n` takes no measurable time. Because `?` is the search back, the viewer shows its keys with `F1` or `g?`. The project tree shows its keys with `?`, `F1`, and `g?`.
@@ -145,6 +157,10 @@ Herdr passes the mouse to the program in a pane when the program asks for it, an
 
 #### Symbols, the outline, and folds
 
+![Go to a symbol: type to filter the symbols of the file](media/viewer-symbols.png)
+
+![The outline pane at the right, with the symbols of the file](media/viewer-outline.png)
+
 The viewer finds the symbols of a file with no language server, from a few patterns for each language in the table `DEFS` of `lib/hopen/syntax.py`: `def` and `class` in Python, `func` and `type` in Go, `fn`, `struct`, `enum`, `trait`, and `impl` in Rust, `function`, `class`, and a constant with an arrow function in JavaScript and TypeScript, `class`, `struct`, `enum`, `protocol`, `func`, and `extension` in Swift, and also C and C++, Java, Kotlin, C#, PHP, Ruby, Lua, shell, SQL, and Makefiles. In Markdown, the headings are the symbols. In YAML and JSON, the keys of the top two levels are, and in TOML and INI the tables. The tokenizer knows the comments and the strings, so a `def` in a comment or in a string does not count. The indentation (Python, YAML, Ruby, Lua, and shell scripts), the braces (the C family, Go, Rust, Swift, JavaScript, and JSON), or the headings (Markdown and TOML) give the body of each symbol, so a method shows under its class in the list and in the outline.
 
 The scan runs once in a thread after the first frame, and again after the file changes on disk, so the first frame and the scroll never wait for it. In a file of 100,000 lines, it takes about 0.13 seconds. Before it ends, `gs` says that it is still looking.
@@ -153,9 +169,13 @@ The same scan gives the folds: the body of a symbol, and each block of a deeper 
 
 The outline pane needs a window of 70 columns or more. It takes a quarter of the width (22 to 40 cells). The choice (shown or hidden) is kept in `~/.cache/herdspace/viewer/settings.json`. The icons of the kinds are Nerd Font glyphs when the [file icons](#file-icons) are on, and a letter for each kind when they are off.
 
+![Closed folds: the first line of each fold, and the number of the hidden lines](media/viewer-folds.png)
+
 The viewer keeps the place where you stopped in each file, and the choice of `c`, in `~/.cache/herdspace/viewer/settings.json`.
 
 #### The keys of the viewer
+
+![The inline git blame of the chosen line: the author, the age, and the subject of the commit](media/viewer-blame.png)
 
 | Action | Keys |
 |--------|------|
@@ -273,6 +293,12 @@ git runs in the background, so the first frame never waits for it: the backgroun
 
 `hopen --syntax-style neovim` gives the viewer, the folder list, the project tree, and the Markdown reader the look of Neovim with LazyVim, for people who are used to it. It is a set of colors that herdspace draws itself. It needs no Neovim, and herdspace installs none. The palette action "Layout: Choose the syntax colors of the viewer: the herdspace style or the Neovim style" shows a sample of each style. `HOPEN_SYNTAX_STYLE` in the environment wins over the saved choice, which lives in `~/.config/hopen/syntax-style`. The default is `herdspace`, the colors of the theme on the background of the terminal, as before.
 
+The herdspace style, and the Neovim style, in the same theme and on the same file:
+
+![The viewer in the herdspace style](media/viewer-style-herdspace.png)
+
+![The viewer in the Neovim style](media/viewer-style-neovim.png)
+
 The Neovim style changes four things:
 
 - The token kinds. The tokenizer tells control flow (`if`, `return`) from other keywords, storage words (`const`, `static`, `pub`) and the words that define a function (`def`, `fn`, `func`). It tells the name at a definition from a call, a constructor from a call, a property after a dot from a method call, a constant (`MAX_SIZE`) from a type, the built-in types (`int`, `str`, `u32`), booleans, `null` and `None`, `self` and `this`, the escapes inside a string (`\n`), and the markers `TODO`, `FIXME`, `NOTE`, and `HACK` in a comment, which show as badges. It also colors the operators and the punctuation. A parameter has its own color: the tokenizer finds the parameters of a definition on its line, from the `def` or `fn` keyword, or, for C, Java, and C#, from the definition patterns that find the symbols (see [Symbols, the outline, and folds](#symbols-the-outline-and-folds)). A name that the tokenizer cannot tie to a definition on the same line, such as a parameter that a later line uses, keeps the plain color.
@@ -299,6 +325,8 @@ A click on a folder of the path shows that folder in the [folder view](#view-a-f
 The row takes one line of the window. To get the line back, run `hopen --breadcrumbs off` (or `on`), or choose "Layout: Show or hide the path at the top of the viewer, the folder view, and the reader" in the palette. `hopen --breadcrumbs` with no value shows the choice. The variable `HOPEN_BREADCRUMBS` wins over the saved choice. The choice is the file `~/.config/hopen/breadcrumbs`. A screen that is open keeps its choice until you start it again. A window with fewer than 6 rows has no path row.
 
 ### File icons
+
+![The project tree with a file icon before each file and folder, and the git marks at the right](media/tree-icons.png)
 
 The tree, the folder list of the viewer (`hopen --view FOLDER`), and the results of quick open and `hopen --find` show an icon before each file and folder, as the file trees of editors do. A herdspace.toml gets a layers icon and a `.code-workspace` file gets the icon of VS Code (see [Workspace icons](hopen.md#workspace-icons)). A folder gets a closed or an open folder, and a few folders have their own icon: `.git`, `.github`, `.vscode`, `node_modules`, `src`, `lib`, `tests`, `docs`, and `bin`. A file gets its icon from its name first (`Dockerfile`, `Makefile`, `package.json`, `README.md`, `.gitignore`), and then from its extension. The icons are Nerd Font glyphs. Ghostty draws them with no patched font, because it ships the Nerd Font symbols. The colors come from the palette of the theme (see [the colors of the viewer](look.md#the-colors-of-the-viewer-the-tree-and-the-reader)), so they stay readable in a light theme.
 

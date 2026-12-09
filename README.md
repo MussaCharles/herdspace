@@ -19,6 +19,7 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
   <tr>
     <td align="center" width="33%"><a href="docs/media/reader.png"><img src="docs/media/reader.png" alt="The Markdown reader: the images of a README in a grid"></a><br><sub>The Markdown reader: the images of a README in a grid</sub></td>
     <td align="center" width="33%"><a href="docs/media/reader-contents.png"><img src="docs/media/reader-contents.png" alt="The Markdown reader: the contents on the left"></a><br><sub>The Markdown reader: the contents on the left</sub></td>
+    <td align="center" width="33%"><a href="docs/media/viewer.png"><img src="docs/media/viewer.png" alt="The code viewer: the git changes as colors"></a><br><sub>The code viewer: the git changes as colors</sub></td>
   </tr>
   <tr>
     <td align="center" width="33%"><a href="docs/media/lazygit.png"><img src="docs/media/lazygit.png" alt="lazygit with delta: what an agent changed"></a><br><sub>lazygit with delta: what an agent changed</sub></td>
@@ -30,7 +31,7 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
 - Open: `hopen` opens each project of a list as a Herdr workspace, with named panes for the agents, the tests, and a shell. A list is a `herdspace.toml` file or a VS Code workspace file.
 - Find: the command palette has every action in groups (`Cmd+Shift+P`). Quick open finds a file (`Cmd+P`), and the search finds text in the files.
 - Read: `hopen --read` shows a Markdown file as it looks, with its images, a table of contents, and search. It is fast, because the terminal gets each image only once. `m` switches between the rendered file and its source.
-- View code: `hopen --view` shows a file of code with syntax colors, line numbers, and the git changes as colors. It has search, a list of symbols (`gs`), an outline pane (`go`), folds, the git blame of a line (`gb`), copy keys, and mouse selection. It never changes the file. `Enter` on a file in the project tree (`Cmd+B`) shows it there. See [View a file of code](docs/files.md#view-a-file-of-code).
+- View code: `hopen --view` shows a file of code with syntax colors, line numbers, and the git changes as colors. It has search, a list of symbols (`gs`), an outline pane (`go`), folds, the git blame of a line (`gb`), copy keys, and mouse selection. It never changes the file. `Enter` on a file in the project tree (`Cmd+B`) shows it there. See [View a file of code](docs/files.md#view-a-file-of-code). See also [Why a viewer and not an editor](docs/files.md#why-a-viewer-and-not-an-editor).
 - Edit: herdspace installs no editor. Press `e` in the viewer to open the file in your own editor at the chosen line. See [Edit a file](docs/files.md#edit-a-file).
 - Review: lazygit with delta shows what an agent changed (`Cmd+Shift+G`). The review template puts lazygit and the folder view side by side.
 - Watch the machine: the Docker and System groups of the palette show the containers, the disks, the memory, the CPU, and the ports, with colors for the state. Green is good, yellow is a warning, and red is a problem. Safe cleanups free the space of Docker, and keep the volumes and the containers.

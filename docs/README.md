@@ -17,7 +17,7 @@ Scope: each guide of herdspace, in groups. herdspace helps you stay in the loop 
 
 - [Move around](navigation.md): workspaces, tabs, the focus between panes, the Goto picker and the keys of the lists, folder jumps, and the mouse.
 - [Panes and layout](layout.md): split, swap, resize, zoom, and close panes, templates, and scroll, search, and copy.
-- [Files and the editor](files.md): quick open, find and search, and the editor that you choose. It also covers reading: the [Markdown reader](files.md#read-a-markdown-file), the [code viewer](files.md#view-a-file-of-code) with its [symbols, outline, and folds](files.md#symbols-the-outline-and-folds), the [folder view](files.md#view-a-folder), the [project tree](files.md#the-project-tree), and [file icons](files.md#file-icons).
+- [Files and the editor](files.md): quick open, find and search, and the editor that you choose. It also covers reading: the [Markdown reader](files.md#read-a-markdown-file), the [code viewer](files.md#view-a-file-of-code) with its [symbols, outline, and folds](files.md#symbols-the-outline-and-folds), the [folder view](files.md#view-a-folder), the [project tree](files.md#the-project-tree), and [file icons](files.md#file-icons). It also explains [why herdspace has a viewer and not an editor](files.md#why-a-viewer-and-not-an-editor).
 - [Git and worktrees](git.md): lazygit, and one worktree for each agent.
 - [Sessions](sessions.md): open all projects, start, leave, return, stop, and delete.
 - [Agents](agents.md): agents in panes.

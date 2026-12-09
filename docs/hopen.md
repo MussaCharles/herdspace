@@ -89,6 +89,8 @@ hopen .
 
 The picker starts in the folder of the pane. It lists the folders first, then the files, with their icons. The first row, `..`, goes up.
 
+![The Open picker: the folders of a project folder, with their icons](media/open-picker.png)
+
 | Key | What it does |
 |-----|--------------|
 | Type | Filter the list. A name that starts with your letters comes first, then a name that has them, then a name that has them in order. |
@@ -153,6 +155,8 @@ The picker draws its first frame with the first 400 entries of the folder. A lar
 | `hopen --version` | Show the installed release. |
 
 ## Workspace icons
+
+![The Herdr sidebar: an icon before the name of each workspace that hopen opened](media/workspace-icons.png)
 
 A workspace that `hopen` opens has an icon before its name in the Herdr sidebar, so that you see at once how it opened. A project of a `herdspace.toml` gets a layers icon, a project of a VS Code workspace file gets the icon of VS Code, and one folder (`hopen .` or the Open picker) gets a folder icon. `hopen --list`, the list menu, the palette, and the picker show the same icons before each list.
 

@@ -13,7 +13,6 @@
 #        SHOTS=folder tests/shot-viewer.sh   Only the folder list.
 #        SHOTS=symbols tests/shot-viewer.sh  Only the symbols, the outline, and the folds.
 #        SHOTS=blame tests/shot-viewer.sh    Only the inline blame, on a repository with made-up authors.
-#        SHOTS=blame tests/shot-viewer.sh    Only the inline blame, on a repository with made-up authors.
 #        SHOTS=style tests/shot-viewer.sh    Only the two syntax styles, in a dark and a light theme.
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
