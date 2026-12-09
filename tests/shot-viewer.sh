@@ -5,6 +5,7 @@
 # mode. Then the folder list of hopen --view FOLDER: the marks of the changes,
 # a file shown from the list, and the ignored entries. The files go to
 # tests/.work/shots, and their names start with viewer, reader, or folder.
+# D in the viewer shows the three modes of the git changes (viewer-diff-colors, viewer-diff-strip).
 # It also drags the mouse in the viewer, and takes the screenshots viewer-select and viewer-select-word.
 # Usage: tests/shot-viewer.sh           All the screenshots.
 #        SHOTS=folder tests/shot-viewer.sh   Only the folder list.
@@ -23,9 +24,9 @@ srv_user bash -c '
   git add app.py && git -c user.name=demo -c user.email=demo@example.invalid commit -qm first
   python3 - <<PY
 lines = open("app.py").read().split("\n")
-lines[252] = lines[252].replace("start + lines", "start + lines * 2")
+lines[273] = lines[273].replace("settings.get", "settings.pop")
 lines[266:266] = ["        # A short glide still moves one row each frame.", "        steps = max(1, abs(left) // 2)"]
-del lines[282:285]
+del lines[276:278]
 open("app.py", "w").write("\n".join(lines))
 PY
   printf "def hello(name):\n    return f\"Hello, {name}!\"\n" > new.py
@@ -46,6 +47,11 @@ WAIT=6 type_text 'herdr'
 if [ "${SHOTS:-all}" = all ]; then
 WAIT=4 type_text 'cd ~/sample && hopen --view app.py:248'
 shot viewer-dark
+WAIT=2 key shift+d
+shot viewer-diff-colors
+WAIT=2 key shift+d
+shot viewer-diff-strip
+WAIT=2 key shift+d
 # A drag with the left button selects text, and the release copies it. The mouse
 # goes through Ghostty and Herdr to the viewer, as it does for a person.
 drag() { # FROM_X FROM_Y TO_X TO_Y: pixels in the window (a screenshot of the window can be smaller)
