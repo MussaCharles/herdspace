@@ -27,7 +27,7 @@ import signal
 import sys
 import time
 
-from . import cells, core, crumbs, diffview, finder, mode, outline, pager, previews, scrollpast, syntax, ui
+from . import blame, cells, core, crumbs, diffview, finder, mode, outline, pager, previews, scrollpast, syntax, ui
 from .gitmarks import GIT_TIME, GLYPHS, HUNK, MARK_STYLES, git_marks, git_staged, parse_diff  # noqa: F401  (viewer.X)
 from .interact import EDGE, MULTI, Interact  # noqa: F401  (MULTI: used as viewer.MULTI)
 
@@ -57,6 +57,7 @@ HELP = (("j k", "line down, up"), ("space b", "page down, up"), ("d u", "half pa
         ("zM zR", "close, open all folds"), ("yp yl yy", "copy the path, path:line, the line"),
         ("v", "select lines"), ("drag", "copy (Shift: terminal)"), ("click", "a line, or a folder of the path"),
         ("Backspace", "back"), ("p", "keep in its own pane"), ("e", "edit at the line"), ("r", "load again"),
+        ("gb gB", "blame of the line after its text, the commit of the line"),
         ("palette", "syntax style (herdspace, neovim) and background"), ("q", "quit"), ("F1 g?", "this help"))
 MARKDOWN = (".md", ".markdown", ".mdx")
 MARKDOWN_HELP = (("m", "the rendered Markdown"),)
@@ -164,7 +165,7 @@ def bat_spans(path, theme, lines):
 # The viewer -----------------------------------------------------------------
 
 class Viewer(Interact, outline.Navigate, pager.Pager):
-    WAKE_KEYS = ((b"r", "resize"), (b"g", "git"), (b"b", "bat"), (b"o", "open"), (b"s", "symbols"))
+    WAKE_KEYS = ((b"r", "resize"), (b"g", "git"), (b"b", "bat"), (b"o", "open"), (b"s", "symbols"), (b"l", "blame"))
 
     def __init__(self, path, home, fd_in=0, fd_out=1, line=0, query="", look="dark", preview=False, pipe=None):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "viewer"), fd_in, fd_out, pipe)
@@ -200,6 +201,11 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         self.outline_on = bool(self.settings.get("outline"))
         self.outline_focus, self.outline_sel, self.outline_first, self.side = False, -1, 0, 0
         self.zpending, self.bracket, self.helping = False, None, False
+        self.blame_on = bool(self.settings.get("blame"))  # gb: the blame of the chosen line, after its text.
+        self.blame, self.blame_why = None, ""  # The commits of the lines (blame.py), or why there are none.
+        self.blame_busy = self.blame_again = False
+        self.blame_result = None
+        self.blame_shown = 0  # The line that shows its blame.
         self.load()
 
     # The file ----------------------------------------------------------------
@@ -355,6 +361,9 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
                 self.rows_cache.clear()
             self.rows_cache[k] = found
             return found
+        tail, tail_width = "", 0
+        if k + 1 == self.blame_shown and end >= len(text) and k not in self.closed:
+            tail, tail_width = self.blame_tail(text, first, end)
         body, pos = [], first
         for start, stop, style in self.spans(k):
             if stop <= first:
@@ -371,9 +380,9 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             pos = stop
         if pos < end:
             body.append(text[pos:end])
-        line = "".join(body)
+        line = "".join(body) + tail
         if back:
-            line = self.paint_back(line, back, k, text, first, end)
+            line = self.paint_back(line, back, k, text, first, end, tail_width)
         if self.query and self.finder.count:
             spans = [(max(s, first) - first, min(e, end) - first) for s, e in self.finder.on_line(k)
                      if e > first and s < end]
@@ -408,6 +417,122 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
                               back if back and off == "\033[49m" else off)
         return line
 
+    def blame_line(self):
+        """The line that shows its blame: the chosen line, or the line a few
+        rows below the top when none is chosen or it is out of sight. 0 when
+        the blame is off."""
+        return self.current() if self.blame_on and self.lines else 0
+
+    def sync_blame(self):
+        """Before a frame: draw again the row that lost the blame and the row
+        that gets it."""
+        now = self.blame_line()
+        if now != self.blame_shown:
+            self.rows_cache.pop(self.blame_shown - 1, None)
+            self.rows_cache.pop(now - 1, None)
+            self.blame_shown = now
+
+    def blame_text(self, line):
+        """The words of the blame of LINE (from 1), or "" before git has
+        answered, or when the file has no blame."""
+        if self.untracked:
+            return blame.NOT_COMMITTED
+        return self.blame.text(line) if self.blame else ""
+
+    def blame_tail(self, text, first, end):
+        """(text with its color, width) of the blame after the line TEXT, in
+        the comment color: two spaces, and as much of the words as fit."""
+        words = self.blame_text(self.blame_shown)
+        if not words:
+            return "", 0
+        used = end - first if text.isascii() else cells.width_of(text[first:end])
+        room = self.text_width - used - 3
+        if room < 8:
+            return "", 0
+        words = cells.cut(cells.CONTROL.sub(REPLACEMENT, words), room)
+        return "  " + self.codes["com"] + "\033[3m" + words + "\033[23m" + FG_RESET, 2 + cells.width_of(words)
+
+    def toggle_blame(self):
+        """gb: show or hide the blame of the chosen line. The choice is kept."""
+        self.blame_on = not self.blame_on
+        self.settings["blame"] = self.blame_on
+        self.save_settings()
+        if not self.blame_on:
+            self.message = "Blame off."
+            return
+        if self.git_result is not None and not self.in_repo:
+            self.message = "Not in a git repository: there is no blame."
+        elif self.untracked:
+            self.message = "A file that git does not know: no line has a commit yet."
+        else:
+            self.message = "Blame on: gb hides it, gB shows the commit of the line."
+            if self.blame is None and not self.blame_busy:
+                self.start_blame()
+
+    def start_blame(self):
+        """Run git blame in a thread, after the first frame. A change while it
+        runs starts it again when it is done."""
+        if self.blame_busy:
+            self.blame_again = True
+            return
+        import threading
+        self.blame_busy, self.blame_again = True, False
+        seen = self.seen
+
+        def job():
+            try:
+                self.blame_result = (*blame.run(self.path), seen)
+            except Exception:  # The viewer must keep running.
+                self.blame_result = (None, "git failed", seen)
+            self.blame_busy = False
+            self.wake(b"l")
+
+        threading.Thread(target=job, daemon=True).start()
+
+    def apply_blame(self):
+        """The thread of git is done: use its answer, unless the file changed
+        since it started."""
+        found, why, seen = self.blame_result or (None, "", None)
+        self.blame_result = None
+        if self.blame_again or seen != self.seen:
+            self.start_blame()
+            return True
+        self.blame, self.blame_why = found, why
+        self.rows_cache.pop(self.blame_shown - 1, None)
+        return True
+
+    def show_commit(self):
+        """gB: the commit of the chosen line, with its message and the diff
+        for this file, in the viewer, as a diff. q comes back."""
+        line = self.current()
+        found = self.blame.at(line) if self.blame else None
+        if not found and not self.untracked:
+            self.message = ("Turn the blame on with gb first." if not self.blame_on else
+                            "Waiting for git." if self.blame_busy else "No commit for this line.")
+            return
+        sha = found[0] if found else "0" * 40
+        text = blame.commit_text(self.path, sha)
+        if not text:
+            self.message = "git gave no commit for this line."
+            return
+        os.makedirs(self.state_dir, exist_ok=True)
+        path = os.path.join(self.state_dir, f"commit-{sha[:7]}.diff")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        try:
+            view = Viewer(path, self.home, self.fd_in, self.fd_out, look=self.look or "dark")
+            view.crumbs, view.head = None, 0
+            view.name = "uncommitted changes" if blame.is_uncommitted(sha) else f"commit {sha[:7]}"
+            view.keep_place = lambda: None
+            view.saved = getattr(self, "saved", None)
+            self.nest(view)
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        self.layout()
+
     def line_back(self, kind):
         """The background code of a line with the mark KIND, or "" when the
         changes show as the strip only."""
@@ -415,15 +540,16 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             return ""
         return self.bgs["chg"] if kind == "chg" and "chg" in self.bgs else self.bgs["add"]
 
-    def pad_back(self, line, back, text, first, end):
+    def pad_back(self, line, back, text, first, end, extra=0):
         """LINE (the text from FIRST to END) with the background BACK to the
-        right edge of the text. A line that the window cuts needs no padding."""
+        right edge of the text. A line that the window cuts needs no padding.
+        EXTRA is the width of what follows the text in LINE (the blame)."""
         if end < len(text):
             return back + line
         used = end - first if text.isascii() else cells.width_of(text[first:end])
-        return back + line + " " * max(0, self.text_width - used)
+        return back + line + " " * max(0, self.text_width - used - extra)
 
-    def paint_back(self, line, back, k, text, first, end):
+    def paint_back(self, line, back, k, text, first, end, extra=0):
         """The line K with its background, and the stronger background on the
         characters that changed from the old line that pairs with it."""
         old = self.pairs.get(k) if self.diff != "strip" else None
@@ -434,7 +560,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             a, b = max(found[0], first), min(found[1], end)
             if b > a:
                 line = pager.mark(line, [(a - first, b - first)], None, self.bgs["add_strong"], back)
-        return self.pad_back(line, back, text, first, end)
+        return self.pad_back(line, back, text, first, end, extra)
 
     def del_row(self, at, i):
         """The row of the deleted line I of the block before the line AT: the
@@ -900,6 +1026,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         return "\033[1;1H\033[2K" + line
 
     def draw(self):
+        self.sync_blame()
         out = ["\033[?2026h"]
         total = len(self.lines)
         head = self.head
@@ -1201,7 +1328,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             return True
         undo, self.g_undo = self.g_undo, None
         bracket, self.bracket = self.bracket, None
-        if key in ("?", "s", "o") and undo:
+        if key in ("?", "s", "o", "b", "B") and undo:
             # g? is the help key of file plugins in Neovim, gs goes to a
             # symbol, and go shows the outline: g has moved to the top
             # already, so put the place back.
@@ -1211,6 +1338,10 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
                 self.helping = True
             elif key == "s":
                 self.open_symbols()
+            elif key == "b":
+                self.toggle_blame()
+            elif key == "B":
+                self.show_commit()
             else:
                 self.toggle_outline()
             return True
@@ -1541,6 +1672,9 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         self.line = min(self.line, len(self.lines))
         self.start_git()
         self.start_bat()
+        if self.blame_on:
+            self.blame, self.blame_why = None, ""  # The lines moved: the old answer is wrong for them.
+            self.start_blame()
         return changed_lines(before, self.lines)
 
     def idle_timeout(self):
@@ -1584,6 +1718,10 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         self.ensure_scan()  # Nothing changed: this is the idle moment for the scan.
         if self.in_repo and not self.git_busy and self.git_stamp() != self.git_seen:
             self.start_git()
+            if self.blame_on:
+                self.start_blame()  # A commit changes who wrote a line.
+        elif self.blame_on and self.blame is None and not self.blame_busy and not self.blame_why:
+            self.start_blame()  # The first idle moment: git runs after the first frame.
         return False
 
     def event(self, key):
@@ -1600,6 +1738,8 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             return True
         if key == "symbols":
             return self.apply_scan() or True
+        if key == "blame":
+            return self.apply_blame()
         if key == "bat":
             lines, spans = getattr(self, "bat_result", (None, None))
             if spans is not None and lines is self.lines:

@@ -12,6 +12,8 @@
 # Usage: tests/shot-viewer.sh           All the screenshots.
 #        SHOTS=folder tests/shot-viewer.sh   Only the folder list.
 #        SHOTS=symbols tests/shot-viewer.sh  Only the symbols, the outline, and the folds.
+#        SHOTS=blame tests/shot-viewer.sh    Only the inline blame, on a repository with made-up authors.
+#        SHOTS=blame tests/shot-viewer.sh    Only the inline blame, on a repository with made-up authors.
 #        SHOTS=style tests/shot-viewer.sh    Only the two syntax styles, in a dark and a light theme.
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
@@ -45,7 +47,15 @@ PY
   git add .gitignore README.md lib docs && git -c user.name=demo -c user.email=demo@example.invalid commit -qm more
   echo "# A new line." >> lib/ui.py
   : > build/out.o
-  echo log > run.log'
+  echo log > run.log
+  # A second repository with commits of made-up authors, for the inline blame.
+  mkdir -p ~/blamed && cd ~/blamed && git init -q
+  commit() { GIT_AUTHOR_NAME="$1" GIT_AUTHOR_EMAIL="$2" GIT_AUTHOR_DATE="$4" GIT_COMMITTER_NAME="$1" GIT_COMMITTER_EMAIL="$2" GIT_COMMITTER_DATE="$4" git commit -qam "$3"; }
+  cp ~/repo/lib/hopen/cells.py app.py && git add app.py
+  GIT_AUTHOR_NAME="Jane Doe" GIT_AUTHOR_EMAIL=jane@example.com GIT_AUTHOR_DATE="2026-06-01T10:00:00" GIT_COMMITTER_NAME="Jane Doe" GIT_COMMITTER_EMAIL=jane@example.com GIT_COMMITTER_DATE="2026-06-01T10:00:00" git commit -qm "Add the cell helpers"
+  sed -i "41s/one character/a single character/" app.py && commit "Sam Roe" sam@example.com "Fix the timeout of the width check" "2026-11-20T10:00:00"
+  sed -i "48s/that TEXT takes/that TEXT needs/" app.py && commit "Alex Lee" alex@example.com "Handle wide characters" "2026-12-07T10:00:00"
+  sed -i "56s/start of plain/start of the plain/" app.py'
 open_ghostty
 WAIT=6 type_text 'herdr'
 if [ "${SHOTS:-all}" = all ]; then
@@ -120,6 +130,26 @@ WAIT=2 key shift+m
 shot viewer-folds
 WAIT=2 key q
 fi
+if [ "${SHOTS:-all}" = all ] || [ "${SHOTS:-all}" = blame ]; then
+# The viewer opens on a line, which is the chosen line, so each shot opens on its own line.
+WAIT=4 type_text 'clear; cd ~/blamed && hopen --view app.py:40'
+WAIT=2 key g
+WAIT=3 key b
+shot viewer-blame
+WAIT=2 key g
+WAIT=3 key shift+b
+shot viewer-blame-commit
+WAIT=2 key q
+WAIT=2 key q
+WAIT=4 type_text 'clear; hopen --view app.py:48'
+shot viewer-blame-second
+WAIT=2 key q
+WAIT=4 type_text 'clear; hopen --view app.py:56'
+shot viewer-blame-uncommitted
+WAIT=2 key g
+WAIT=2 key b
+WAIT=2 key q
+fi
 if [ "${SHOTS:-all}" = all ] || [ "${SHOTS:-all}" = style ]; then
 for theme in tokyo-night tokyo-night-day; do
   WAIT=4 type_text "clear; cd ~/sample && hopen --theme $theme >/dev/null && hopen --syntax-style herdspace >/dev/null && hopen --view app.py:248"
@@ -147,7 +177,7 @@ shot tree-style-neovim
 WAIT=2 key q
 WAIT=4 type_text "clear; hopen --syntax-style herdspace >/dev/null; hopen --theme herdr >/dev/null"
 fi
-if [ "${SHOTS:-all}" != symbols ] && [ "${SHOTS:-all}" != style ]; then
+if [ "${SHOTS:-all}" != symbols ] && [ "${SHOTS:-all}" != style ] && [ "${SHOTS:-all}" != blame ]; then
 WAIT=4 type_text 'clear; cd ~/sample && hopen --view .'
 shot folder-list
 WAIT=1 key j

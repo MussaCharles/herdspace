@@ -754,6 +754,79 @@ def style_section(path, home):
     mode.STYLE, mode.PAINT = "herdspace", False
 
 
+def blame_repo(work, lines=5000, commits=1000):
+    """A repository with one file of LINES lines and COMMITS commits, made by
+    git fast-import: the commit n changes 5 lines (so each line has one of the
+    COMMITS commits, or the first one). Returns the path of the file."""
+    import subprocess
+    repo = os.path.join(work, "blame-repo")
+    os.makedirs(repo)
+    subprocess.run(["git", "init", "-q", repo], check=True)
+    text = [f"line {n} of the file" for n in range(lines)]
+    out = []
+    for c in range(commits):
+        if c:
+            for n in range(5):
+                text[(c * 5 + n) % lines] = f"line {(c * 5 + n) % lines} changed in commit {c}"
+        data = ("\n".join(text) + "\n").encode()
+        message = f"Change {c}: a short subject".encode()
+        out.append(b"commit refs/heads/main\ncommitter Jane Doe <jane@example.com> %d +0000\ndata %d\n%s\n"
+                   % (1600000000 + c * 3600, len(message), message))
+        out.append(b"M 100644 inline big.py\ndata %d\n%s\n" % (len(data), data))
+    subprocess.run(["git", "-C", repo, "fast-import", "--quiet"], input=b"".join(out), check=True)
+    subprocess.run(["git", "-C", repo, "checkout", "-q", "-f", "main"], check=True)
+    return os.path.join(repo, "big.py")
+
+
+def blame_section(work, home):
+    """The blame of a file of 5,000 lines and 1,000 commits: git blame, the
+    parser, the first frame with the blame on (git has not answered), a frame
+    with the words after the chosen line, and the frames of a scroll with the
+    blame on and off."""
+    from hopen import blame
+    path = blame_repo(work)
+    start = time.perf_counter()
+    found, why = blame.run(path)
+    git_ms = (time.perf_counter() - start) * 1000
+    import subprocess
+    out = subprocess.run(["git", "-C", os.path.dirname(path), "blame", "--porcelain", "--", "big.py"], capture_output=True,
+                         text=True).stdout
+    parse_ms = min(_timed(lambda: blame.parse(out)) for _ in range(5))
+    print(f"RESULT blame_git_ms={git_ms:.1f} blame_parse_ms={parse_ms:.2f} commits={len(found.commits)} lines={len(found.lines)} "
+          "(git blame --porcelain in the background, and the parser)")
+    results = {}
+    for on in (False, True):
+        times, firsts = [], []
+        for _ in range(5):
+            start = time.perf_counter()
+            v = fresh(path, home)
+            v.blame_on = on
+            v.draw()
+            firsts.append((time.perf_counter() - start) * 1000)
+            if on:
+                v.blame = found
+            v.choose(2500)
+            v.top = 2490
+            v.draw()
+            round_times = []
+            for top in range(2490, 2490 + 300, 3):
+                v.choose(top + 10)
+                start = time.perf_counter()
+                v.top = top
+                v.draw()
+                round_times.append((time.perf_counter() - start) * 1000)
+            times.append(statistics.mean(round_times))
+        results[on] = (min(firsts), min(times))
+    print(f"RESULT blame_first_frame_ms off={results[False][0]:.2f} on={results[True][0]:.2f} "
+          f"blame_scroll_frame_ms off={results[False][1]:.3f} on={results[True][1]:.3f} (the chosen line moves with each frame)")
+
+
+def _timed(fn):
+    start = time.perf_counter()
+    fn()
+    return (time.perf_counter() - start) * 1000
+
+
 def symbols_section(work, home, path):
     """The numbers of the symbols, the folds, and the outline, on a file of
     100,000 lines. They run last, so that the garbage of the big file does not
@@ -813,6 +886,8 @@ def main():
         if only_viewer:
             if symbols is not None:
                 symbols_section(work, home, path)
+            if shutil.which("git") and hasattr(viewer.Viewer, "start_blame"):
+                blame_section(work, home)
             return
         md = sample_markdown(work)
         print(f"RESULT markdown={len(open(md, encoding='utf-8').read().splitlines())} source lines")
