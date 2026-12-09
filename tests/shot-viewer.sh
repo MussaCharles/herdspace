@@ -5,6 +5,7 @@
 # mode. Then the folder list of hopen --view FOLDER: the marks of the changes,
 # a file shown from the list, and the ignored entries. The files go to
 # tests/.work/shots, and their names start with viewer, reader, or folder.
+# It also drags the mouse in the viewer, and takes the screenshots viewer-select and viewer-select-word.
 # Usage: tests/shot-viewer.sh           All the screenshots.
 #        SHOTS=folder tests/shot-viewer.sh   Only the folder list.
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
@@ -45,6 +46,19 @@ WAIT=6 type_text 'herdr'
 if [ "${SHOTS:-all}" = all ]; then
 WAIT=4 type_text 'cd ~/sample && hopen --view app.py:248'
 shot viewer-dark
+# A drag with the left button selects text, and the release copies it. The mouse
+# goes through Ghostty and Herdr to the viewer, as it does for a person.
+drag() { # FROM_X FROM_Y TO_X TO_Y: pixels in the window (a screenshot of the window can be smaller)
+  cli_user xdotool mousemove --window "$win" "$1" "$2" mousedown 1; sleep 0.4
+  cli_user xdotool mousemove --window "$win" "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"; sleep 0.4
+  cli_user xdotool mousemove --window "$win" "$3" "$4"; sleep 0.4
+  cli_user xdotool mouseup 1; sleep 1.5
+}
+drag 406 208 644 250
+shot viewer-select
+cli_user xdotool mousemove --window "$win" 575 331 click --repeat 2 --delay 120 1; sleep 1.5
+shot viewer-select-word
+key Escape
 WAIT=2 key bracketright
 WAIT=2 key bracketright
 shot viewer-next-change

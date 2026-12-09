@@ -25,7 +25,8 @@ LINES = ["def first(a, b):", "    return a + b", "", "name = 'ÄÖ日本語 x'",
 class Base(test_viewer.Base):
     def setUp(self):
         super().setUp()
-        env = mock.patch.dict(os.environ, {"SSH_CONNECTION": "x", "HOPEN_ICONS": "off", "HOPEN_BREADCRUMBS": "on"})
+        env = mock.patch.dict(os.environ, {"SSH_CONNECTION": "x", "HOPEN_ICONS": "off", "HOPEN_BREADCRUMBS": "on",
+                                           "XDG_CONFIG_HOME": ""})
         env.start()
         self.addCleanup(env.stop)
         self.writes = []
