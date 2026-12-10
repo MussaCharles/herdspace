@@ -292,7 +292,7 @@ docker volume ls -q --filter name=herdspace-test-apt- | xargs docker volume rm
 
 ## Make the screenshots and videos again
 
-`tests/capture-media.sh` records the images and videos in `docs/media` with real Ghostty and real key presses. The files go to `tests/.work/media`. Look at them, and then copy the ones that you want to `docs/media`.
+`tests/capture-media.sh` records the images and videos in `docs/media` with real Ghostty and real key presses. The files go to `tests/.work/media`. `tests/lib-pair.sh` starts Ghostty, and `start_herdr` starts it again when it crashes right after the first frame of Herdr (the exit code of Ghostty is in `/tmp/ghostty.exit` in the client container). Look at them, and then copy the ones that you want to `docs/media`.
 
 ```bash
 tests/capture-media.sh

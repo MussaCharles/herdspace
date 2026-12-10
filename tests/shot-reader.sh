@@ -17,7 +17,7 @@ if [ "${WIDE:-0}" = 1 ]; then
 fi
 pair_setup
 open_ghostty
-WAIT=6 type_text 'herdr'
+WAIT=6 start_herdr
 WAIT=6 type_text 'cd ~/repo && hopen --read README.md'
 shot $P-readme
 WAIT=3 key space

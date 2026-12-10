@@ -29,7 +29,7 @@ path = "~/projects/docs"
 icon = "none"
 TOML'
 open_ghostty
-WAIT=6 type_text 'herdr'
+WAIT=6 start_herdr
 WAIT=2 type_text 'hopen team --no-attach'
 WAIT=4 type_text 'hopen my-projects --no-attach'
 # One folder, opened through the Open picker: `hopen .` refuses to run in a Herdr pane.

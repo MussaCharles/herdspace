@@ -54,7 +54,7 @@ PY
   : > build/out.o
   echo log > run.log'
 open_ghostty
-WAIT=6 type_text 'herdr'
+WAIT=6 start_herdr
 if [ "$theme" = live ]; then
   WAIT=4 type_text "herdspace theme $from"
   WAIT=4 type_text 'clear; cd ~/sample && hopen --view app.py:248'

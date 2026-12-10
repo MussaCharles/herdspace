@@ -56,7 +56,7 @@ PY
   sed -i "48s/that TEXT takes/that TEXT needs/" app.py && commit "Alex Lee" alex@example.com "Handle wide characters" "2026-12-07T10:00:00"
   sed -i "56s/start of plain/start of the plain/" app.py'
 open_ghostty
-WAIT=6 type_text 'herdr'
+WAIT=6 start_herdr
 if [ "${SHOTS:-all}" = all ]; then
 WAIT=4 type_text 'cd ~/sample && hopen --view app.py:248'
 shot viewer-dark
