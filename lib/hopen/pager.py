@@ -41,6 +41,11 @@ FOCUS_ON, FOCUS_OFF = "\033[?1004h", "\033[?1004l"  # Focus reporting: the termi
 LEAVE = "\033[?1002l\033[?1000l\033[?1006l\033[?25h\033[?1049l"
 
 
+FRAME_MIN = (8, 24)  # The rows and columns that a pane needs for the frame of the lazygit look.
+POSITION = re.compile(r"\033\[(\d+);(\d+)H")
+SYNC_END = "\033[?2026l"
+
+
 def terminal_size(fd):
     """(rows, cols, cell) of the terminal. CELL is the size of a cell in
     pixels, or None."""
@@ -214,6 +219,84 @@ class Pager:
         from . import mode
         return mode.canvas(self.look)
 
+    # The frame of the lazygit look ---------------------------------------------
+    #
+    # In the lazygit look (ui.FRAME), a screen draws a rounded border around
+    # itself, with its title in the top border and its place in the bottom
+    # border. The border takes one row and one column on each side, so a
+    # screen measures itself with measure(), which takes them away, and write()
+    # moves each cursor position by one row and one column and draws the border
+    # again after the text. The screen does not know about the frame. The
+    # border is green and bold while the pane has the focus (the terminal
+    # reports it, mode 1004), and dim else. A pane that is too small has none.
+
+    framed = True  # False for a screen that is a menu, not a pane.
+    frame = False  # True while this screen draws the frame.
+    focused = True  # The pane has the focus. A pane starts with it.
+    reports_focus = False  # The screen handles the keys focusin and focusout itself.
+    side_cache = None
+
+    def fit(self, rows, cols, cell=None):
+        """(rows, cols, cell) for the text of this screen, from the size of the
+        terminal: less the frame, when the lazygit look is on."""
+        self.frame = ui.FRAME and self.framed and rows >= FRAME_MIN[0] and cols >= FRAME_MIN[1]
+        return (rows - 2, cols - 2, cell) if self.frame else (rows, cols, cell)
+
+    def frame_title(self):
+        """The title in the top border."""
+        return ""
+
+    def frame_hint(self):
+        """The text at the right of the bottom border: the place, for example
+        "3 of 40"."""
+        total = self.total()
+        return f"{min(self.top + 1, total)} of {total}" if total else ""
+
+    def border(self):
+        """The codes that draw the border, and put the cursor back."""
+        rows, cols = self.rows + 2, self.cols + 2
+        color = (cells.BOLD + ui.sgr(ui.UI_FOCUS)) if self.focused else ui.sgr(ui.UI_DIM)
+        title = cells.cut(cells.CONTROL.sub("?", self.frame_title()), max(1, cols - 8))
+        title = f" {title} " if title else ""
+        hint = cells.cut(cells.CONTROL.sub("?", self.frame_hint()), max(1, cols - 8))
+        hint = f" {hint} " if hint else ""
+        top = "\u256d\u2500" + title + "\u2500" * max(0, cols - 3 - cells.width_of(title)) + "\u256e"
+        bottom = ("\u2570" + "\u2500" * max(0, cols - 3 - cells.width_of(hint)) + hint + "\u2500\u256f")
+        key = (rows, cols)
+        if not self.side_cache or self.side_cache[0] != key:
+            self.side_cache = (key, "".join(f"\033[{r};1H\u2502\033[{r};{cols}H\u2502" for r in range(2, rows)))
+        return ("\0337" + color + "\033[1;1H" + top + f"\033[{rows};1H" + bottom + self.side_cache[1]
+                + cells.RESET + "\0338")
+
+    def framed_text(self, text):
+        """TEXT for the screen, in the frame: each cursor position moves by one
+        row and one column, and the border is drawn again at the end, before the
+        end of a synchronized update."""
+        if not POSITION.search(text):
+            return text
+        text = POSITION.sub(lambda m: "\033[%d;%dH" % (int(m.group(1)) + 1, int(m.group(2)) + 1), text)
+        border = self.border()
+        code, fore = self.canvas
+        if code:
+            border = cells.paint(border, code, fore)
+        if text.endswith(SYNC_END):
+            return text[:-len(SYNC_END)] + border + SYNC_END
+        return text + border
+
+    def inside(self, keys):
+        """The keys with the mouse places of the pane: a click, a drag, or a
+        release on the border is dropped, and a place inside goes one row and
+        one column up and left."""
+        out = []
+        for key in keys:
+            if isinstance(key, tuple) and key[0] in ("click", "drag", "release"):
+                row, col = key[1] - 1, key[2] - 1
+                if not (1 <= row <= self.rows and 1 <= col <= self.cols):
+                    continue
+                key = (key[0], row, col)
+            out.append(key)
+        return out
+
     def write(self, text):
         """Write TEXT to the terminal. With a painted background, each reset,
         each erase, and each end of a background color goes back to the
@@ -222,6 +305,8 @@ class Pager:
         code, fore = self.canvas
         if code:
             text = cells.paint(text, code, fore)
+        if self.frame:
+            text = self.framed_text(text)
         self.send(text)
 
     def send(self, text):
@@ -468,7 +553,8 @@ class Pager:
                 if not more:
                     break
                 data += more
-            return keys_of(data)
+            keys = keys_of(data)
+            return self.inside(keys) if self.frame else keys
 
     # The terminal and the loop -------------------------------------------------
 
@@ -476,10 +562,10 @@ class Pager:
         """Raw keys, the other screen, no cursor, and the mouse."""
         self.saved = termios.tcgetattr(self.fd_in)
         tty.setraw(self.fd_in)
-        self.write(ENTER)
+        self.write(ENTER + (FOCUS_ON if ui.FRAME and self.framed else ""))
 
     def leave(self):
-        self.send(cells.RESET + LEAVE)  # The colors of the terminal come back.
+        self.send(cells.RESET + (FOCUS_OFF if ui.FRAME and self.framed else "") + LEAVE)  # The colors of the terminal come back.
         termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self.saved)
 
     def close(self):
@@ -575,6 +661,12 @@ class Pager:
                 if self.watch_reply(key[1]):
                     dirty = True
                 continue
+            if key in ("focusin", "focusout"):
+                if self.frame and (key == "focusin") != self.focused:
+                    self.focused = key == "focusin"
+                    dirty = True
+                if not self.reports_focus:
+                    continue
             result = self.event(key)
             if result is False:
                 return

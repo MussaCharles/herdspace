@@ -368,8 +368,59 @@ class Watch:
         return self.changed()
 
 
+def mix(top, base, share):
+    """The color that is SHARE (0 to 1) of TOP over BASE, as #rrggbb."""
+    a, b = top.lstrip("#"), base.lstrip("#")
+    return "#" + "".join("%02x" % round(int(a[i:i + 2], 16) * share + int(b[i:i + 2], 16) * (1 - share))
+                         for i in (0, 2, 4))
+
+
+def lazygit_row(p):
+    """The background of the chosen row in the lazygit look: the blue of the
+    theme over its background, as the blue line of lazygit. The share of the
+    blue is the largest (up to one half) that keeps the text of the theme at
+    a contrast of 4.5, and its green and red at 3, so that the git codes can be
+    read on the row. A theme with no background (auto) gets a middle blue."""
+    base = p.get("bg")
+    if not base:
+        return "#2f5ea8"
+    from . import diffview
+    share = 0.5
+    while share > 0.10:
+        row = mix(p["blue"], base, share)
+        if (diffview.contrast(p["fg"], row) >= 4.5
+                and min(diffview.contrast(p["green"], row), diffview.contrast(p["red"], row)) >= 3.0):
+            break
+        share -= 0.02
+    return mix(p["blue"], base, share)
+
+
+def lazy_colors(look):
+    """The colors of the git codes in the lazygit look: green for a change in
+    the index (staged), red for a change that is not staged, and dim for an
+    ignored entry."""
+    p = palette(look)
+    return {"staged": ui.sgr(p["green"]), "unstaged": ui.sgr(p["red"]), "ignored": ui.sgr(p["dim"])}
+
+
+def lazy_code(code, colors):
+    """The two-letter code of git (for example " M", "A ", "??", "UU") in the
+    colors of lazygit: the first letter is the index, the second the work tree.
+    An untracked file and a conflict are red in both places, as lazygit draws
+    them, and an ignored entry is dim."""
+    reset = "\033[0m"
+    if code == "!!":
+        return colors["ignored"] + code + reset
+    if code == "??" or code in ("DD", "AU", "UD", "UA", "DU", "AA", "UU"):
+        return colors["unstaged"] + code + reset
+    first = (colors["staged"] + code[0] + reset) if code[0] != " " else " "
+    second = (colors["unstaged"] + code[1] + reset) if code[1] != " " else " "
+    return first + second
+
+
 def apply_ui(look):
     """Use the colors of LOOK in the menus and the status lines."""
+    ui.FRAME = STYLE == "lazygit"
     if STYLE == "neovim":
         from . import neovim
         neovim.apply_ui(look)
@@ -377,6 +428,10 @@ def apply_ui(look):
     ui.UI_STATUS = None
     p = palette(look)
     ui.UI_BG, ui.UI_ROW, ui.UI_FG, ui.UI_DIM = p["bg"], p["row"], p["fg"], p["dim"]
+    ui.UI_FOCUS = p["green"]
+    if STYLE == "lazygit":
+        ui.UI_STATUS = p["row"]  # The status line keeps the row color; the chosen row is blue.
+        ui.UI_ROW = lazygit_row(p)
     ui.UI_ACCENT, ui.UI_POINTER, ui.UI_MATCH, ui.UI_MARK = p["accent"], p["pointer"], p["match"], p["mark"]
     ui.GROUP_COLORS = dict(p["groups"])
 

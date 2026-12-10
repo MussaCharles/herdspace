@@ -130,6 +130,7 @@ def order(entries):
 
 
 class Opener(pager.Pager):
+    framed = False  # The picker is a menu, like the popups of Herdr, not a pane.
     HELP = HELP  # The keys of the help box (the module constant).
     WAKE_KEYS = ((b"r", "resize"), (b"d", "read"))
 

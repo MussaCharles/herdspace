@@ -116,6 +116,8 @@ def style_sample(style, look):
     """A line of code in the syntax style STYLE (herdspace or neovim), in the
     colors of the look LOOK, on the background that the style paints."""
     from . import cells, mode, syntax
+    if style == "lazygit":
+        return lazy_sample(look)
     before = mode.STYLE
     mode.STYLE = style
     try:
@@ -132,6 +134,26 @@ def style_sample(style, look):
     out.append(SAMPLE[pos:])
     back = cells.bg(background)
     return back + " " + "".join(out).replace("\033[22;39m", "\033[22;39m" + back) + " " + cells.RESET
+
+
+def lazy_sample(look):
+    """A sample of the lazygit look in the colors of LOOK: a green frame with
+    its title, a chosen row on blue with git codes, and the colors of an added
+    and a removed line."""
+    from . import cells, mode
+    before = mode.STYLE
+    mode.STYLE = "lazygit"  # The colors of the theme, not of the Neovim scheme.
+    try:
+        p = mode.palette(look)
+        colors = mode.lazy_colors(look)
+        row = cells.bg(mode.lazygit_row(p))
+    finally:
+        mode.STYLE = before
+    reset = cells.RESET
+    frame = ui.sgr(p["green"]) + cells.BOLD + "\u256d Files \u2500\u256e" + reset
+    chosen = row + " " + mode.lazy_code("M ", colors) + row + " main.py " + reset
+    other = " " + mode.lazy_code(" M", colors) + " util.py " + reset
+    return (frame + " " + chosen + other + ui.sgr(p["green"]) + "+ added " + ui.sgr(p["red"]) + "- removed" + reset)
 
 
 def style_rows(now, look, colors):

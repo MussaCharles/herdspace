@@ -1,8 +1,9 @@
 """The two settings of the look of the code viewer, as the setting of the
 theme (mode.py):
 
-- the syntax style: "herdspace" (the colors of the theme, the default) or
-  "neovim" (the look of LazyVim with a color scheme of Neovim, neovim.py);
+- the syntax style: "herdspace" (the colors of the theme, the default),
+  "neovim" (the look of LazyVim with a color scheme of Neovim, neovim.py), or
+  "lazygit" (the herdspace colors with the frame and the lists of lazygit);
 - the background: "auto" (painted in the Neovim style, the background of the
   terminal in the herdspace style), "on" (always painted), or "off" (never).
 
@@ -13,9 +14,10 @@ module imports only os, so that the viewer can read the settings at start.
 """
 import os
 
-STYLES = ("herdspace", "neovim")
+STYLES = ("herdspace", "neovim", "lazygit")
 LABELS = {"herdspace": "the colors of the theme, the background of the terminal",
-          "neovim": "the look of LazyVim: its token kinds, its color scheme, and its background"}
+          "neovim": "the look of LazyVim: its token kinds, its color scheme, and its background",
+          "lazygit": "the look of lazygit: rounded borders with titles, a green focus, a blue chosen row, and git codes"}
 BACKGROUNDS = ("auto", "on", "off")
 BACKGROUND_LABELS = {"auto": "painted in the neovim style, the background of the terminal in the herdspace style",
                      "on": "always painted with the background of the theme",

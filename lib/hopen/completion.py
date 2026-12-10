@@ -19,7 +19,7 @@ _hopen() {
     --breadcrumbs|--auto-reveal) compadd on off; return ;;
     --scroll-past) compadd 0 1 3 5 10; return ;;
     --diff) compadd full colors strip; return ;;
-    --syntax-style) compadd herdspace neovim; return ;;
+    --syntax-style) compadd herdspace neovim lazygit; return ;;
     --background) compadd auto on off; return ;;
     --theme) compadd -- ${(f)"$(hopen --complete themes 2>/dev/null)"}; return ;;
   esac
@@ -44,7 +44,7 @@ _hopen() {
     --breadcrumbs|--auto-reveal) words=$'on\noff' ;;
     --scroll-past) words=$'0\n1\n3\n5\n10' ;;
     --diff) words=$'full\ncolors\nstrip' ;;
-    --syntax-style) words=$'herdspace\nneovim' ;;
+    --syntax-style) words=$'herdspace\nneovim\nlazygit' ;;
     --background) words=$'auto\non\noff' ;;
     --theme) words="$(hopen --complete themes 2>/dev/null)" ;;
     --file | --read | --view | --edit) COMPREPLY=($(compgen -f -- "$cur")); return ;;

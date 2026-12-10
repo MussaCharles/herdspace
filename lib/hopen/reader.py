@@ -110,6 +110,7 @@ def slug(title):
 class Reader(Interact, outline.Navigate, pager.Pager):
     HELP = HELP  # The keys of the help box (the module constant).
     WAKE_KEYS = ((b"r", "resize"), (b"d", "diagram"), (b"i", "image"), (b"g", "git"))
+    reports_focus = True
 
     def __init__(self, path, home, image_mode="auto", fd_in=0, fd_out=1, line="", query=""):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "reader"), fd_in, fd_out)
@@ -195,7 +196,7 @@ class Reader(Interact, outline.Navigate, pager.Pager):
         """Render the file for the size of the terminal, and keep the place."""
         old_total = len(getattr(self, "page", markdown.Page()).lines) or 1
         old_top = self.top
-        self.rows, self.cols, cell = terminal_size(self.fd_out)
+        self.rows, self.cols, cell = self.fit(*terminal_size(self.fd_out))
         if cell:
             self.cell = cell
         self.term.cell = self.cell
@@ -601,6 +602,9 @@ class Reader(Interact, outline.Navigate, pager.Pager):
             pos = col + image.cols
         line = self.page.lines[k]
         return "".join(out) if not markdown.CODES.sub("", line).strip() else line
+
+    def frame_title(self):
+        return os.path.basename(self.path)
 
     def status(self):
         total = len(self.page.lines)

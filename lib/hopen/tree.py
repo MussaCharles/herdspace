@@ -273,6 +273,8 @@ def join(rel, name):
 
 class Tree(pager.Pager):
     HELP = HELP  # The keys of the help box (the module constant).
+    lazy = False  # The lazygit look: the rows show the two-letter code of git.
+    lazy_codes = {}
     yank = False  # y was pressed: the next key says what to copy.
     g_undo = None  # The row before g, so that g? can put the cursor back.
     WAKE_KEYS = ((b"r", "resize"), (b"g", "git"))
@@ -283,6 +285,8 @@ class Tree(pager.Pager):
         self.codes = {style: ui.sgr(color) for style, color in mode.tree_colors(look).items()}
         self.icons = icons.enabled(home)
         self.icon_codes = icons.codes(look) if self.icons else {}
+        self.lazy = mode.STYLE == "lazygit"
+        self.lazy_codes = mode.lazy_colors(look) if self.lazy else {}
         self.start = os.path.abspath(start)
         self.root = find_root(self.start)
         self.git = None  # What load_git returned, when it is done.
@@ -513,7 +517,7 @@ class Tree(pager.Pager):
     # Drawing ----------------------------------------------------------------------
 
     def layout(self):
-        self.rows, self.cols, _ = pager.terminal_size(self.fd_out)
+        self.rows, self.cols, _ = self.fit(*pager.terminal_size(self.fd_out))
         self.height = max(1, self.rows - 1)
         self.top = max(0, min(self.top, self.bottom()))
         self.keep_cursor()
@@ -543,6 +547,10 @@ class Tree(pager.Pager):
                                                      "\u2212%d" % found[1] if found[1] else "") if text)
         opened = self.is_open(node.rel)
         lead = "  " * node.depth + ((UP if opened else CLOSED) if node.is_dir else "  ")
+        if self.lazy:
+            # The lazygit look: the git code stands before the name, and the letter is not at the right.
+            lead = mode.lazy_code(self.lazy_status(node), self.lazy_codes) + " " + lead
+            letter = ""
         room = self.cols - 2 - cells.width_of(lead)
         if self.icons:
             glyph, family = icons.icon(node.name, node.is_dir, opened)
@@ -562,6 +570,19 @@ class Tree(pager.Pager):
         if chosen:
             return cells.bg(ui.UI_ROW) + text.replace(cells.RESET, cells.RESET + cells.bg(ui.UI_ROW)) + cells.RESET
         return text
+
+    def lazy_status(self, node):
+        """The two-letter code of git for NODE: its status, or two spaces."""
+        g = self.git
+        if not g or node.is_dir:
+            return "  "
+        if self.branch_mode and g["branch"]:
+            found = g["branch"]["paths"].get(node.rel)
+            return {"A": "A ", "M": "M ", "D": "D ", "?": "??", "U": "UU"}.get(found, "M " if found else "  ")
+        code = g["status"].get(node.rel) or g["status"].get(node.rel + "/") or ""
+        if not code and node.rel in g["ignored"]:
+            return "!!"
+        return code if len(code) == 2 else "  "
 
     def counts_of(self, rel):
         g = self.git
@@ -585,6 +606,13 @@ class Tree(pager.Pager):
         out.append(self.help_over())
         out.append("\033[?2026l")
         self.write("".join(out))
+
+    def frame_title(self):
+        return "Files"
+
+    def frame_hint(self):
+        total = len(self.rows_list)
+        return f"{self.cursor + 1} of {total}" if total else ""
 
     def status(self):
         total = len(self.rows_list)

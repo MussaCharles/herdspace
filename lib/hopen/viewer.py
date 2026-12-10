@@ -169,6 +169,7 @@ def bat_spans(path, theme, lines):
 
 class Viewer(Interact, outline.Navigate, pager.Pager):
     WAKE_KEYS = ((b"r", "resize"), (b"g", "git"), (b"b", "bat"), (b"o", "open"), (b"s", "symbols"), (b"l", "blame"))
+    reports_focus = True
 
     def __init__(self, path, home, fd_in=0, fd_out=1, line=0, query="", look="dark", preview=False, pipe=None):
         super().__init__(os.path.join(home or "/tmp", ".cache", "herdspace", "viewer"), fd_in, fd_out, pipe)
@@ -280,7 +281,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
     # Drawing -----------------------------------------------------------------
 
     def layout(self):
-        self.rows, self.cols, _ = pager.terminal_size(self.fd_out)
+        self.rows, self.cols, _ = self.fit(*pager.terminal_size(self.fd_out))
         self.head = 1 if self.crumbs and self.rows >= crumbs.MIN_ROWS else 0
         self.height = max(1, self.rows - 1 - self.head)
         self.side = self.pane_width()
@@ -1060,6 +1061,9 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         out.append("\033[?2026l")
         self.write("".join(out))
 
+    def frame_title(self):
+        return os.path.basename(self.path)
+
     def status(self):
         total = len(self.lines)
         shown = min(total, self.top + self.shown())
@@ -1608,7 +1612,9 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         del_strong."""
         p = mode.palette(look)
         scheme = p.get("ui")
-        if scheme:  # DiffAdd, DiffChange, DiffDelete, and DiffText.
+        if mode.STYLE == "lazygit":  # The colors of delta, as in lazygit.
+            found = diffview.LAZYGIT["light" if mode.kind(look) == "light" else "dark"]
+        elif scheme:  # DiffAdd, DiffChange, DiffDelete, and DiffText.
             found = {"add": scheme["add"], "chg": scheme["change"], "del": scheme["delete"],
                      "add_strong": scheme["text"], "del_strong": scheme["text"]}
         else:

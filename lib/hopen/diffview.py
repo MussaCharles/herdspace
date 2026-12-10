@@ -148,6 +148,11 @@ def contrast(a, b):
 # The backgrounds of an auto theme, which has no known background: a middle tone that
 # keeps the text of a dark or of a light terminal readable.
 AUTO = {"add": "#357a45", "add_strong": "#47965a", "del": "#a8444d", "del_strong": "#c4505a"}
+# The diff colors of the lazygit look: the colors that delta, the pager of
+# lazygit, uses for an added and a removed line, and for the changed characters
+# (plus-style, minus-style, and their emph styles), for a dark and a light terminal.
+LAZYGIT = {"dark": {"add": "#012800", "add_strong": "#006000", "del": "#340001", "del_strong": "#901011"},
+           "light": {"add": "#d0ffd0", "add_strong": "#a0efa0", "del": "#ffe0e0", "del_strong": "#ffc0c0"}}
 LINE, STRONG, LEAST, LEAST_DIM = 0.20, 0.38, 3.0, 2.2
 DIM_STYLES = ("com", "number")  # The quiet colors: comments and line numbers.
 

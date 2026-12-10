@@ -70,12 +70,14 @@ def human_size(size):
 
 # git ------------------------------------------------------------------------
 
-def parse_status(out, prefix):
+def parse_status(out, prefix, codes=None):
     """(marks, ignored) of the entries of a folder from the output of git
     status --porcelain=v1 -z --ignored=matching. PREFIX is the path of the
     folder in the repository, with "/" at the end, or "". MARKS is {name:
     "add" | "chg" | "del"}: a folder gets "chg" when a file inside changed.
-    IGNORED is the set of the names that .gitignore names."""
+    IGNORED is the set of the names that .gitignore names. When CODES is a
+    dict, it gets {name: two-letter code of git} for each entry that has a
+    status of its own, for the git codes of the lazygit look."""
     marks, ignored = {}, set()
     items = out.split("\0")
     i = 0
@@ -107,12 +109,14 @@ def parse_status(out, prefix):
             kind = "del"
         else:
             kind = "chg"
+        if codes is not None and not inside:
+            codes[name] = code
         if marks.get(name) != "chg":
             marks[name] = kind if name not in marks else "chg"
     return marks, ignored
 
 
-def git_status(path):
+def git_status(path, codes=None):
     """(marks, ignored, git_dir) of the folder PATH, as parse_status returns
     them, or (None, set(), "") outside a repository."""
     import subprocess  # Only in the thread of git, after the folder is read.
@@ -133,7 +137,7 @@ def git_status(path):
     out = git("status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=normal", "--", ".")
     if not out or out.returncode != 0:
         return {}, set(), git_dir
-    marks, ignored = parse_status(out.stdout, prefix)
+    marks, ignored = parse_status(out.stdout, prefix, codes)
     return marks, ignored, git_dir
 
 
@@ -141,6 +145,8 @@ def git_status(path):
 
 class FolderView(pager.Pager):
     HELP = HELP  # The keys of the help box (the module constant).
+    lazy = False  # The lazygit look: the rows show the two-letter code of git.
+    lazy_colors = {}
     WAKE_KEYS = ((b"r", "resize"), (b"g", "git"))
 
     def __init__(self, path, home, fd_in=0, fd_out=1, look="dark"):
@@ -150,6 +156,8 @@ class FolderView(pager.Pager):
         self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
         self.icons = icons.enabled(home)
         self.icon_codes = icons.codes(look) if self.icons else {}
+        self.lazy = mode.STYLE == "lazygit"
+        self.lazy_colors = mode.lazy_colors(look) if self.lazy else {}
         self.show_crumbs = crumbs.enabled(home)
         self.show_ignored = False
         self.places = {}  # {folder: (top, chosen name)} while the list runs.
@@ -164,6 +172,8 @@ class FolderView(pager.Pager):
         mode.apply_ui(look)
         self.codes = {style: ui.sgr(color) for style, color in mode.syntax_colors(look).items()}
         self.icon_codes = icons.codes(look) if self.icons else {}
+        self.lazy = mode.STYLE == "lazygit"
+        self.lazy_colors = mode.lazy_colors(look) if self.lazy else {}
         if self.crumbs:
             self.crumbs.forget()
         self.rows_cache = {}
@@ -178,6 +188,7 @@ class FolderView(pager.Pager):
         self.all = read_folder(path)
         self.seen = self.stamp()
         self.marks, self.ignored, self.in_repo, self.git_dir, self.git_seen = {}, set(), False, "", None
+        self.git_codes = {}  # {name: two-letter code of git}, for the lazygit look.
         self.git_result = None
         self.filter()
         top, name = self.places.get(path, (0, ""))
@@ -227,7 +238,7 @@ class FolderView(pager.Pager):
     # Drawing -----------------------------------------------------------------
 
     def layout(self):
-        self.rows, self.cols, _ = pager.terminal_size(self.fd_out)
+        self.rows, self.cols, _ = self.fit(*pager.terminal_size(self.fd_out))
         self.head = 1 if self.crumbs and self.rows >= crumbs.MIN_ROWS else 0
         self.height = max(1, self.rows - 1 - self.head)
         self.top = max(0, min(self.top, self.bottom()))
@@ -263,6 +274,12 @@ class FolderView(pager.Pager):
         codes, entry = self.codes, self.entries[k]
         kind = self.marks.get(entry.name)
         gutter = codes[MARK_STYLES[kind]] + GLYPHS[kind] + cells.RESET if kind else " "
+        extra = 0
+        if self.lazy:
+            # The lazygit look: the two-letter code of git, as in the file list of lazygit.
+            code = self.git_codes.get(entry.name) or ("!!" if entry.name in self.ignored else "  ")
+            gutter = mode.lazy_code(code, self.lazy_colors) + " "
+            extra = 2
         size = self.size_of(entry)
         lead, lead_width = "", 0
         if self.icons:
@@ -270,7 +287,7 @@ class FolderView(pager.Pager):
             lead = (ui.sgr(ui.UI_DIM) if entry.name in self.ignored else self.icon_codes[family]) + glyph + \
                 cells.RESET + " "
             lead_width = 2
-        room = max(1, self.cols - 2 - len(size) - 2 - lead_width)
+        room = max(1, self.cols - 2 - len(size) - 2 - lead_width - extra)
         name = cells.cut(entry.shown, room)
         if self.query and self.query_folded in entry.name.casefold():
             name = pager.mark(name, [(i, i + len(self.query)) for i in self.found_in(name)])
@@ -280,7 +297,7 @@ class FolderView(pager.Pager):
             color = codes["head"] + cells.BOLD
         else:
             color = ""
-        gap = " " * max(1, self.cols - 2 - lead_width - cells.width_of(entry.shown[:len(name)]) - len(size) - 1)
+        gap = " " * max(1, self.cols - 2 - lead_width - extra - cells.width_of(entry.shown[:len(name)]) - len(size) - 1)
         text = lead + color + name + cells.RESET + gap + codes["number"] + size + cells.RESET
         if chosen:
             return gutter + cells.bg(ui.UI_ROW) + text.replace(cells.RESET, cells.RESET + cells.bg(ui.UI_ROW)) + \
@@ -324,6 +341,13 @@ class FolderView(pager.Pager):
         out.append(self.help_over())
         out.append("\033[?2026l")
         self.write("".join(out))
+
+    def frame_title(self):
+        return os.path.basename(self.path.rstrip("/")) or self.path
+
+    def frame_hint(self):
+        total = len(self.entries)
+        return f"{self.cursor + 1} of {total}" if total else ""
 
     def status(self):
         total = len(self.entries)
@@ -529,10 +553,12 @@ class FolderView(pager.Pager):
         path = self.path
 
         def job():
+            codes = {}
             try:
-                result = git_status(path)
+                result = git_status(path, codes)
             except Exception:  # The list must keep running.
                 result = (None, set(), "")
+            self.git_codes = codes
             self.git_result = (path, result)
             self.git_busy = False
             self.wake(b"g")
