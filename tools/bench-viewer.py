@@ -611,6 +611,25 @@ def tree_key(path, home):
     return statistics.mean(times), max(times)
 
 
+def tree_click(path, home):
+    """The time of one click on a closed folder, and on the same folder
+    again (it closes), each with its frame. In the tree, a click opens the
+    folder at once, as Enter does."""
+    t = tree_fresh(path, home)
+    t.start_git = lambda: None
+    t.draw()
+    node = biggest(t)
+    row = t.rows_list.index(node) + 1
+    start = time.perf_counter()
+    t.mouse(("click", row, 1))
+    t.draw()
+    opened = (time.perf_counter() - start) * 1000
+    start = time.perf_counter()
+    t.mouse(("click", row, 1))
+    t.draw()
+    return opened, (time.perf_counter() - start) * 1000
+
+
 def tree_search_start():
     """The time to load what the key / of the tree needs, in a new process: it
     is loaded when the key is pressed, never before the first frame."""
@@ -964,6 +983,8 @@ def main():
         print(f"RESULT tree_expand_biggest_folder_ms={best(tree_expand, repo, home):.2f}")
         mean, worst = min((tree_key(repo, home) for _ in range(3)), key=lambda r: r[0])
         print(f"RESULT tree_key_ms mean={mean:.3f} max={worst:.3f} (a key and its frame)")
+        opened, closed = min((tree_click(repo, home) for _ in range(3)), key=lambda r: r[0])
+        print(f"RESULT tree_click_open_ms={opened:.2f} tree_click_close_ms={closed:.2f} (the biggest folder, with the frame)")
         print(f"RESULT tree_search_load_ms={min(tree_search_start() for _ in range(5)):.1f} (the key /, once, after the first frame)")
         refresh = min((tree_refresh(repo, home) for _ in range(5)), key=lambda r: r[0])
         print(f"RESULT tree_refresh_ms={refresh[0]:.2f}")

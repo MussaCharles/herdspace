@@ -4,6 +4,7 @@
 # viewer, and the search (/) of the tree. It presses the real keys: Ctrl+Shift+B
 # opens the tree. The files go to tests/.work/shots, and their names start with
 # tree-. Run it in the background with a log, and look at each file.
+# SHOTS=search or SHOTS=click takes only that part.
 # Usage: tests/shot-tree.sh
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
@@ -20,10 +21,25 @@ WAIT=6 type_text 'herdr'
 WAIT=2 type_text 'cd ~/projects/website'
 WAIT=4 key ctrl+shift+b
 shot tree-open
+if [ "${SHOTS:-all}" = all ] || [ "${SHOTS:-all}" = search ]; then
 WAIT=2 key slash
 type_only 'menu'
 shot tree-search
 WAIT=2 key Escape
 shot tree-search-closed
+fi
+# click_row ROW clicks once on a row of the tree. The first row of the tree is at the top of the window, 18 pixels apart.
+click_row() { cli_user xdotool mousemove --window "$win" 340 $((108 + 18 * ($1 - 1))) click 1; sleep 3; }
+if [ "${SHOTS:-all}" = all ] || [ "${SHOTS:-all}" = click ]; then
+  # One click opens a folder: the tree shows its entries at once.
+  click_row 2
+  shot tree-click-folder
+  # One click on a file shows it in the viewer next to the tree.
+  click_row 5
+  shot tree-click-file
+  # One click on an open folder closes it.
+  click_row 2
+  shot tree-click-close
+fi
 echo "RESULT exit=${status:-0}"
 exit "${status:-0}"

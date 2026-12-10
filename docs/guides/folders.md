@@ -21,7 +21,7 @@ The tree starts at the top of the git repository that holds your folder. If the 
 | Job | Keys |
 |-----|------|
 | Move down and up | `j` and `k`, or the arrow keys, or the mouse wheel |
-| Open a folder, or close it | `l` or the right arrow, `h` or the left arrow |
+| Open a folder, or close it | `l` or the right arrow, `h` or the left arrow, or one click on the folder |
 | Jump to the top or the end | `g`, `G` |
 | Find a file by name | `/` (quick open: the tree pane gets wider while you search) |
 | Copy the path of a row | `yp` (full path) or `yP` (from the top of the tree) |
@@ -29,7 +29,7 @@ The tree starts at the top of the git repository that holds your folder. If the 
 
 ## Open a file from the tree
 
-1. Move to a file, and press `Enter` (or click the row).
+1. Move to a file, and press `Enter`, or click the row once.
 2. The file opens in the [code viewer](viewer.md) in a pane next to the tree. A Markdown file opens in the [reader](markdown.md).
 3. Press `Enter` on another file. It shows in the same pane, like the preview tab of VS Code, so panes do not pile up.
 4. To keep a file in its own pane, press `p` on it in the tree, or press `p` in the viewer. The next `Enter` then opens a new viewer.
@@ -48,7 +48,7 @@ Press `q` in the tree. The tree key is a switch. With no tree, it opens one. Wit
 
 ## View one folder as a list
 
-For a flat list of one folder, with its git marks, press `Cmd+Shift+O` on a Mac or `Ctrl+Shift+O` on Linux. Choose a folder, and then choose "view it". The list shows files and folders, and `Enter` opens a file in the viewer. `q` or `Backspace` in the viewer comes back to the list. In the shell, `hopen --view FOLDER` does the same.
+For a flat list of one folder, with its git marks, press `Cmd+Shift+O` on a Mac or `Ctrl+Shift+O` on Linux. Choose a folder, and then choose "view it". The list shows files and folders, and `Enter`, or one click, opens a file in the viewer or goes into a folder. `q` or `Backspace` in the viewer comes back to the list. In the shell, `hopen --view FOLDER` does the same.
 
 ## Go further
 

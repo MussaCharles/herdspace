@@ -231,7 +231,7 @@ Quick open for folders shows the chosen folder in this list by default. See [Qui
 | Move the cursor | `j`, `k`, the arrow keys, or the mouse wheel |
 | Move a page, or half a page | `Space` and `b`, or `d` and `u` |
 | Go to the first, or the last entry | `g`, `G` |
-| Show a file, or go into a folder | `Enter`, `l`, the right arrow key, or a click on the chosen entry |
+| Show a file, or go into a folder | `Enter`, `l`, the right arrow key, or a click on the entry |
 | Go to a folder of the path at the top | Click the folder |
 | Go up to the folder above | `h`, `Backspace`, `-`, the left arrow key, or the back button of a mouse |
 | Search the names, and go to the next or the previous match | `/`, then `n` or `N`. `Esc` clears the search. |
@@ -270,7 +270,7 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 | Go to the first, or the last row | `g`, `G` |
 | Open a folder, or go into an open folder | `l`, or the right arrow key |
 | Close a folder, or go to the folder above | `h`, or the left arrow key |
-| Open a file, or open or close a folder | `Enter`, or a click on the chosen row |
+| Open a file, or open or close a folder | `Enter`, or one click on the row |
 | Open the file in a pane of its own, that later `Enter` keys do not reuse | `p` |
 | Copy the path of the row, or the path from the top of the tree | `yp`, `yP` |
 | Open the file in a pane that you choose | `o` |
