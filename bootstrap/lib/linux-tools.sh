@@ -66,13 +66,32 @@ apt_install() {
     run_root env DEBIAN_FRONTEND=noninteractive dpkg --configure -a >"$log" 2>&1 || apt_errors "$log"
   fi
   info "Installing: $*"
-  if ! run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -q --no-install-recommends --no-upgrade "$@" 2>&1 |
-    tee "$log" | awk '/^Setting up / { print "Set up " $3; fflush() }' | ui_indent; then
+  if ! apt_install_run "$log" "$@"; then
+    # A mirror in the middle of a sync can answer 404 for a package that its
+    # lists still name (a CI job failed so, with no other cause). New lists
+    # name the new files, so read them again once, and try once more.
+    if grep -q 'Failed to fetch\|Unable to fetch some archives' "$log"; then
+      apt_errors "$log"
+      warn "A package did not download. The package mirror can be in the middle of a sync. Reading the package lists again, and trying once more."
+      sleep "${HS_APT_RETRY_WAIT:-10}"
+      wait_for_apt
+      run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get update -q >"$log" 2>&1 || apt_errors "$log"
+      apt_install_run "$log" "$@" && { rm -f "$log"; return 0; }
+    fi
     apt_errors "$log"
     rm -f "$log"
     die "apt-get could not install the packages. Fix or turn off the package source in the errors above, and run the setup again."
   fi
   rm -f "$log"
+}
+
+# apt_install_run LOG NAME... runs apt-get install, shows each package as apt
+# sets it up, and keeps the whole output in LOG.
+apt_install_run() {
+  local log="$1"
+  shift
+  run_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -q --no-install-recommends --no-upgrade "$@" 2>&1 |
+    tee "$log" | awk '/^Setting up / { print "Set up " $3; fflush() }' | ui_indent
 }
 
 # link_debian_tools adds the usual names of two tools. Debian names them batcat and fdfind.

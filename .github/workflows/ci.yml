@@ -73,6 +73,10 @@ jobs:
         run: tests/test-guides.sh
       - name: Setup output and questions
         run: tests/test-ui.sh
+      - name: Retry of apt-get in the tests
+        run: tests/test-apt-retry.sh
+      - name: The report of the release check
+        run: tests/test-release-report.sh
       - name: The Python of hopen with an older python3 on PATH
         run: tests/test-python-path.sh
       - name: Ghostty file of the client
@@ -141,7 +145,7 @@ jobs:
         timeout-minutes: 8
         run: >-
           docker run --rm -v "$PWD:/src:ro" ubuntu:22.04 sh -c
-          'apt-get -qq update >/dev/null && apt-get -qq install -y zsh python3 >/dev/null && echo "zsh: $(zsh --version)" && timeout 120 /src/tests/test-extras-keys.sh && timeout 120 /src/tests/test-extras-ls.sh'
+          '/src/tests/apt-retry.sh update && /src/tests/apt-retry.sh install -y zsh python3 && echo "zsh: $(zsh --version)" && timeout 120 /src/tests/test-extras-keys.sh && timeout 120 /src/tests/test-extras-ls.sh'
       - name: Exports from the bash files
         run: tests/test-bash-env.sh
       - name: Logs of the shell tests

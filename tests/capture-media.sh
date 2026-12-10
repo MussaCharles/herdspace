@@ -14,7 +14,7 @@ source "$(dirname "$0")/lib-pair.sh"
 out=tests/.work/media
 mkdir -p "$out"
 
-docker exec -u root "$cli" sh -c 'apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg screenkey >/dev/null 2>&1' || fail 'media tools'
+docker exec -u root "$cli" sh -c '/home/tester/repo/tests/apt-retry.sh update; DEBIAN_FRONTEND=noninteractive /home/tester/repo/tests/apt-retry.sh install -y --no-install-recommends ffmpeg screenkey' || fail 'media tools'
 
 # The Docker group needs a Docker daemon. A throwaway docker:dind container on
 # the same network runs it, so the screenshots show only sample containers,
