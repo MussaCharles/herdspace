@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 import helpers
-from hopen import cells, mode, pager, syntax, viewer
+from hopen import cells, mode, outline, pager, syntax, viewer
 
 PLAIN = re.compile(r"\033\[[0-9;?]*[A-Za-z]")
 GIT = shutil.which("git")
@@ -376,6 +376,37 @@ class ViewerTest(Base):
         with mock.patch.dict(os.environ, {"PATH": stub + os.pathsep + os.environ.get("PATH", "")}):
             spans = viewer.bat_spans("x", "Dracula", ["key = 1", "different"])
         self.assertEqual(spans, [[(0, 3, "\033[38;2;1;2;3m")], []], "a line that does not match gets no colors")
+
+    def test_the_help_box_has_two_columns_at_80_columns_and_pages_in_a_short_window(self):
+        v = self.viewer("a\n" * 100)
+        screen(v, 24, 80)
+        v.handle("f1")
+        text = PLAIN.sub("", v.help_over())
+        keys = v.help_keys()
+        for _, what in keys:
+            self.assertIn(what[:12], text, "every key shows in 80x24")
+        self.assertNotIn("page 1 of", text)
+        screen(v, 12, 50)
+        v.handle("x")
+        v.handle("f1")
+        first = PLAIN.sub("", v.help_over())
+        self.assertIn("page 1 of", first)
+        v.handle(" ")
+        self.assertTrue(v.helping, "Space shows the next page")
+        second = PLAIN.sub("", v.help_over())
+        self.assertIn("page 2 of", second)
+        self.assertNotEqual(first, second)
+        v.handle("b")
+        self.assertIn("page 1 of", PLAIN.sub("", v.help_over()))
+        seen = set()
+        pages = outline.help_layout(len(keys), 50, 12, 0)[2]
+        for _ in range(pages):
+            seen.update(what for _, what in keys if what[:12] in PLAIN.sub("", v.help_over()))
+            v.handle(" ")
+        self.assertEqual(len(seen), len({what for _, what in keys}), "the pages together show every key")
+        v.handle("x")
+        self.assertFalse(v.helping)
+        self.assertEqual(v.help_page, 0)
 
     def test_the_status_line(self):
         v = self.viewer("a\n" * 100)

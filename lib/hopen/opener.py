@@ -513,8 +513,7 @@ class Opener(pager.Pager):
         """Act on KEY. Returns False to close."""
         self.message = ""
         if self.helping:
-            self.helping = False
-            return True
+            return self.help_key(key)
         if isinstance(key, tuple):
             return self.mouse(key)
         page = max(1, self.height - 1)

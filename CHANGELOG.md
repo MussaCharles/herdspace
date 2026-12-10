@@ -6,6 +6,9 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Changed
 
+- The Herdr configuration moves the scrollback in `$EDITOR` to `Alt+Space`, then `Shift+E` (`edit_scrollback`). A test showed that the key `Alt+Space`, then `E`, already ran the project tree, because a command key of the configuration wins over a default key of Herdr. The docs said the opposite. `docs/layout.md` and `docs/keyboard-shortcuts.md` now agree with the configuration.
+- The help box (`F1`) has two columns in a window of 80 columns or more, and pages in a pane that is too small for every key: `Space` shows the next page, `b` the page before, and any other key closes the box. Before, a pane narrower than 96 columns showed only the rows that fit.
+- The key tables of the viewer, the folder view, the reader, and the tree are only in `docs/keyboard-shortcuts.md`. `docs/files.md` links to them. The page also lists the moving keys that all four screens share (`Ctrl+F`, `Ctrl+B`, `Ctrl+D`, `Ctrl+U`), and why the other keys in conflict stay as they are.
 - The Linux setup tries `apt-get install` one more time, after it reads the package lists again, when a package does not download. A package mirror in the middle of a sync can answer 404 for a package that its lists still name. The Release check of 0.34.0 failed so, with only `pass=0 exit=1` in its output.
 - A failed run of the Release check prints the step that failed and the end of its log, and each Release check job keeps its full logs as an artifact (`release-check-logs-*`, 14 days). The test images and the test containers run `apt-get` through `tests/apt-retry.sh`: the progress stays quiet, the errors show, and a failed run is tried again up to 3 times, with a line that says so.
 

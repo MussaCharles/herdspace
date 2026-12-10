@@ -268,26 +268,42 @@ def pane_rows(entries, current, selected, width, height, first, codes, plain, le
     return rows, first
 
 
-def help_box(keys, cols, rows, head, codes_key, codes_text):
+def help_layout(count, cols, rows, head):
+    """How the help box lays out COUNT keys in a window of COLS by ROWS, with
+    HEAD rows above it. Returns (columns, rows in a column, pages). A window
+    of 80 columns or more has two columns, and a narrower one has one. A window
+    that is too short for every key has more than one page."""
+    columns = 2 if cols >= 80 else 1
+    fit = max(1, rows - head - 4)
+    per = max(1, min(-(-count // columns), fit))
+    pages = max(1, -(-count // (per * columns)))
+    return columns, per, pages
+
+
+def help_box(keys, cols, rows, head, codes_key, codes_text, page=0):
     """The help as terminal text: a box over the screen with one line for each
-    of KEYS, a list of (keys, what they do). It has two columns in a wide
-    window. CODES_KEY and CODES_TEXT are the color codes of the two parts."""
-    wide = cols >= 96
-    width = min(cols - 2, 100 if wide else 52)
-    per = (len(keys) + 1) // 2 if wide else len(keys)
-    per = max(1, min(per, rows - head - 4))
+    of KEYS, a list of (keys, what they do). It has two columns in a window of
+    80 columns or more. When the keys do not fit, it has pages, and PAGE (from
+    0) is the one to show. CODES_KEY and CODES_TEXT are the color codes of the
+    two parts."""
+    columns, per, pages = help_layout(len(keys), cols, rows, head)
+    wide = columns == 2
+    width = min(cols - 2, 100 if cols >= 96 else (cols - 2 if wide else 52))
+    page = max(0, min(page, pages - 1))
+    shown = keys[page * per * columns:(page + 1) * per * columns]
     left = max(1, (cols - width) // 2 + 1)
     back = cells.bg(ui.UI_ROW) + ui.sgr(ui.UI_FG)
     inner = width - 2
     column = inner // 2 if wide else inner
     keep = max(11, min(max(cells.width_of(k) for k, _ in keys) if keys else 0, column // 2))  # The width of the key column.
-    out = [f"\033[{head + 2};{left}H" + back + cells.BOLD + " " + "Keys".ljust(inner) + " " + cells.RESET]
+    title = "Keys" if pages == 1 else f"Keys, page {page + 1} of {pages}"
+    out = [f"\033[{head + 2};{left}H" + back + cells.BOLD + " " + title.ljust(inner) + " " + cells.RESET]
     for y in range(per):
         line = ""
         for part in (0, 1) if wide else (0,):
             at = y + part * per
-            if at < len(keys):
-                key, what = keys[at]
+            if at < len(shown):
+                key, what = shown[at]
                 text = cells.cut(what, max(0, column - keep - 2))
                 cell = (codes_key + cells.cut(key, keep) + " " * max(0, keep - cells.width_of(key)) + cells.RESET + back
                         + " " + codes_text + text + cells.RESET + back)
@@ -296,6 +312,8 @@ def help_box(keys, cols, rows, head, codes_key, codes_text):
                 line += " " * column
         line += " " * max(0, inner - cells.width_of(line))
         out.append(f"\033[{head + 3 + y};{left}H" + back + " " + line + " " + cells.RESET)
-    out.append(f"\033[{head + 3 + per};{left}H" + back + ui.sgr(ui.UI_DIM) + " Any key closes this help." + " " * (width - 26)
+    note = "Any key closes this help." if pages == 1 else "Space: next page  b: back  other key: close"
+    note = cells.cut(" " + note, width)
+    out.append(f"\033[{head + 3 + per};{left}H" + back + ui.sgr(ui.UI_DIM) + note + " " * max(0, width - cells.width_of(note))
                + cells.RESET)
     return "".join(out)

@@ -658,8 +658,7 @@ class Reader(Interact, outline.Navigate, pager.Pager):
         """Act on KEY. Returns False to quit."""
         self.message = ""
         if self.helping:
-            self.helping = False
-            return True
+            return self.help_key(key)
         if self.hints:
             hint = self.hints.get(key) if isinstance(key, str) else None
             self.hints = {}

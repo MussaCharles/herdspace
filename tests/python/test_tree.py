@@ -321,6 +321,26 @@ class KeysTest(Base):
         t.handle("\r")
         self.assertEqual(len(t.rows_list), 5, "Enter opens a folder")
 
+    def test_the_tree_and_the_folder_view_page_with_the_same_control_keys(self):
+        """Ctrl+F and Ctrl+B (a page), Ctrl+D and Ctrl+U (half a page) move
+        the same number of rows in the tree and in the folder view."""
+        for n in range(60):
+            touch(os.path.join(self.work, f"f{n:02}.txt"))
+        views = {"tree": self.tree(), "folder": screen(folder.FolderView(self.work, self.home), 20, 60)}
+        for name, v in views.items():
+            where = (lambda v=v: v.cursor)
+            start = where()
+            v.handle("\x06")
+            page = where() - start
+            self.assertGreater(page, 5, name)
+            v.handle("\x02")
+            self.assertEqual(where(), start, name)
+            v.handle("\x04")
+            half = where() - start
+            self.assertEqual(half, page // 2, name)
+            v.handle("\x15")
+            self.assertEqual(where(), start, name)
+
     def test_enter_on_a_file_opens_it_next_to_the_tree(self):
         t = self.tree()
         t.handle("j")
@@ -360,7 +380,7 @@ class KeysTest(Base):
         self.assertIn("no other pane", t.message)
 
     def test_the_help_keys(self):
-        t = self.tree()
+        t = screen(tree.Tree(self.work, self.home), 30, 60)
         for key in ("?", "f1"):
             t.helping = False
             t.handle(key)

@@ -190,7 +190,8 @@ class Pager:
     head = 0  # The rows of the header at the top (crumbs.py): 0 or 1. The text starts below them.
     crumbs = None  # The header of the path, or None.
     past = 0  # Empty rows that can show under the last line (scrollpast.py).
-    helping = False  # True while the box of the keys shows. Any key closes it.
+    helping = False  # True while the box of the keys shows. Space and b change its page, and any other key closes it.
+    help_page = 0  # The page of the help box that shows, from 0.
     HELP = ()  # The keys of the help box: a tuple of (keys, what they do).
 
     def __init__(self, state_dir, fd_in=0, fd_out=1, pipe=None):
@@ -333,7 +334,22 @@ class Pager:
             return ""
         from . import outline
         return outline.help_box(self.help_keys(), self.cols, self.rows, self.head,
-                                cells.BOLD + ui.sgr(ui.UI_ACCENT), ui.sgr(ui.UI_FG))
+                                cells.BOLD + ui.sgr(ui.UI_ACCENT), ui.sgr(ui.UI_FG), self.help_page)
+
+    def help_key(self, key):
+        """A key while the help box shows. When the keys fill more than one
+        page, Space, PageDown, and the right arrow show the next page, and b,
+        PageUp, and the left arrow the page before. Any other key closes the box.
+        Returns True: the key is used."""
+        from . import outline
+        pages = outline.help_layout(len(self.help_keys()), self.cols, self.rows, self.head)[2]
+        if pages > 1 and key in (" ", "pgdn", "right"):
+            self.help_page = (self.help_page + 1) % pages
+        elif pages > 1 and key in ("b", "pgup", "left"):
+            self.help_page = (self.help_page - 1) % pages
+        else:
+            self.helping, self.help_page = False, 0
+        return True
 
     def status_bar(self, left, middle, right):
         """The status line: LEFT in the accent color, MIDDLE dim, and RIGHT at
