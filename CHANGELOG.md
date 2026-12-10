@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-10
+
 ### Changed
 
 - The screenshots of the four pane templates (`template-code.png`, `template-agent.png`, `template-grid.png`, and `template-review.png`), `btop.png`, `lazygit.png`, `ncdu.png`, `lazydocker.png`, and `system-memory.png` show the current sidebar. The four template screenshots were the same picture before, and `btop.png` showed an empty popup.
@@ -719,7 +721,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.35.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.35.1...HEAD
+[0.35.1]: https://github.com/MussaCharles/herdspace/compare/0.35.0...0.35.1
 [0.35.0]: https://github.com/MussaCharles/herdspace/compare/0.34.0...0.35.0
 [0.34.0]: https://github.com/MussaCharles/herdspace/compare/0.33.0...0.34.0
 [0.33.0]: https://github.com/MussaCharles/herdspace/compare/0.32.0...0.33.0

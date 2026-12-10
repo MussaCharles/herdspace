@@ -1,6 +1,6 @@
 # The keys of the viewer, the tree, and the reader
 
-The keys of the screens that read files. They only read: no key changes a file. `F1` or `g?` shows the keys of the viewer on the screen. In the tree, `?`, `F1`, and `g?` show its keys.
+The keys of the screens that read files. They only read: no key changes a file. `F1` or `g?` shows the keys of the viewer on the screen. In the tree, `?`, `F1`, and `g?` show its keys. In a window of 80 columns or more the box has two columns, and in a pane that is too small for every key it has pages: `Space` shows the next page, `b` the page before, and any other key closes the box. The moving keys `Ctrl+F` and `Ctrl+B` (a page) and `Ctrl+D` and `Ctrl+U` (half a page) work in the viewer, the folder view, the reader, and the tree.
 
 ## The code viewer (`hopen --view FILE`)
 
