@@ -61,6 +61,9 @@ Run each check. Do not install a missing tool without the agreement of the perso
 | A screen of `hopen` (the viewer, the tree, the Open picker, or the reader) | `python3 -B -m unittest discover -s tests/python` on your machine and in a Linux container. The speed goals have tests in `test_viewer.py`, `test_folder_view.py`, `test_tree.py`, and `test_opener.py`; `tools/bench-viewer.py` prints the numbers. |
 | The palette, quick open, or a pane helper of `hopen` | `tests/run-linux.sh`, also once with less than one CPU (see "A slow machine") |
 | The output or a question of the setup | `tests/test-ui.sh` |
+| `tests/apt-retry.sh`, or the `apt-get` steps of a test image | `tests/test-apt-retry.sh`. A test image or container runs `apt-get` through `tests/apt-retry.sh` (quiet progress, visible errors, 3 tries), never through `apt-get -qq ... >/dev/null`. |
+| The report of `tests/run-release-check.sh` | `tests/test-release-report.sh` |
+| A key of `config/herdr/config.toml` | `tests/python/test_config_keys.py` (no key with two actions) |
 | A release, before you publish it | every test above. `tools/release.sh --preflight` runs `tests/run-release-check.sh --dist` on the built files. |
 | A release, after you publish it | `tests/run-release-check.sh` |
 

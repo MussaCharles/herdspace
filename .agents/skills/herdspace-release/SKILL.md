@@ -102,6 +102,7 @@ Read the file before the edit. Change one release first, and look at its page.
 - Merge `main` into a release branch last. After each merge, commit the merge first, then run `tools/known-hashes.sh`, and commit `bootstrap/known-hashes.tsv`. The script reads only committed files, and a stale list fails "Fast checks" and makes an upgrade with no manifest ask about a file (0.28.0).
 - Never switch branches while a test matrix or a benchmark runs: it tests the wrong tree.
 - In 0.30.1, a job hung, then failed only on some runs, because the stopped-setup test stopped the setup in the middle of a download and left a half folder that broke every later start. A test that stops a setup at a fixed time can stop any download: for each folder that the setup downloads, check that a half folder is downloaded again. Read the full setup log in the artifact of the job (`linux-server-logs-*`), not only the step output.
+- In 0.35.1, the Release check of 0.34.0 (`pass=0 exit=1`) turned out to be an Ubuntu mirror in a sync, found only in the log of the first attempt of the run, and Ghostty crashed (SIGSEGV) during image captures. Read the log of the first attempt (`gh api repos/<repo>/actions/runs/<id>/attempts/1/jobs`) before you decide that a failure has no cause. When a pull request fails in a test that it does not touch, record the test name and the round or line in a comment on its issue, and run the failed jobs again once.
 - CodeQL can stop a pull request with an alert. Only the owner dismisses an alert. Write the reason, and wait.
 
 ## Rules
