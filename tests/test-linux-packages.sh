@@ -105,5 +105,44 @@ apt_log="$(tr '\n' ' ' <"$tmp/apt.log" 2>/dev/null)"
 grep -qxF 'apt-get update NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive' "$tmp/apt.log" && pass 'apt-get update runs with needrestart suspended' || fail "apt-get update runs with needrestart suspended: [$apt_log]"
 grep -qxF 'apt-get install NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive' "$tmp/apt.log" && pass 'apt-get install runs with needrestart suspended' || fail "apt-get install runs with needrestart suspended: [$apt_log]"
 
+# A package that fails to download (a mirror in the middle of a sync answers 404): the
+# setup reads the package lists again and tries once more. A second failure ends the step.
+dir="$tmp/mirror-sync"
+mkdir -p "$dir"
+printf '#!/bin/sh\nexit 1\n' >"$dir/dpkg-query"
+cat >"$dir/apt-get" <<'STUB'
+#!/bin/sh
+echo "apt-get $1" >>"$APT_LOG"
+if [ "$1" = install ]; then
+  n="$(grep -c '^apt-get install' "$APT_LOG")"
+  if [ "$n" -le "$APT_FAILS" ]; then
+    echo "E: Failed to fetch http://security.ubuntu.com/ubuntu/pool/main/libh/libheif/libheif1_1.deb  404  Not Found"
+    echo "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?"
+    exit 100
+  fi
+fi
+exit 0
+STUB
+chmod 755 "$dir"/*
+for fails in 1 5; do
+  : >"$tmp/apt2.log"
+  out="$(APT_LOG="$tmp/apt2.log" APT_FAILS="$fails" HS_APT_RETRY_WAIT=0 PATH="$dir:$PATH" "$BASH" -c '
+    set -o pipefail
+    source "$1/bootstrap/lib/common.sh"
+    source "$1/bootstrap/lib/linux-tools.sh"
+    run_root() { "$@"; }
+    apt_install some-package' _ "$ROOT" 2>&1; echo "exit=$?")"
+  apt2="$(tr '\n' ' ' <"$tmp/apt2.log")"
+  if [ "$fails" = 1 ]; then
+    [ "$apt2" = 'apt-get update apt-get install apt-get update apt-get install ' ] && pass 'a failed download reads the package lists again and tries once more' || fail "a failed download reads the package lists again and tries once more: [$apt2]"
+    case "$out" in *'trying once more'*) pass 'the setup says that it tries again' ;; *) fail "the setup says that it tries again: [$out]" ;; esac
+    case "$out" in *exit=0) pass 'the second try passes' ;; *) fail "the second try passes: [$out]" ;; esac
+  else
+    [ "$apt2" = 'apt-get update apt-get install apt-get update apt-get install ' ] && pass 'a download that fails again is tried only once more' || fail "a download that fails again is tried only once more: [$apt2]"
+    case "$out" in *'exit=1') pass 'a second failure ends the step with the errors shown' ;; *) fail "a second failure ends the step with the errors shown: [$out]" ;; esac
+    case "$out" in *'Failed to fetch'*) pass 'the error of apt-get shows' ;; *) fail "the error of apt-get shows: [$out]" ;; esac
+  fi
+done
+
 echo "RESULT failures=${failures}"
 [ "$failures" -eq 0 ]

@@ -38,7 +38,7 @@ chmod 755 /tmp/stubbin/nano
 
 echo "== install ${TAG}"
 # A fresh test image has no curl. A person downloads the setup with it.
-command -v curl >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq curl >/dev/null; } >/tmp/upgrade-curl.log 2>&1
+command -v curl >/dev/null || { sudo tests/apt-retry.sh update && sudo tests/apt-retry.sh install -y curl; } >/tmp/upgrade-curl.log 2>&1 || cat /tmp/upgrade-curl.log
 if ! curl -fsSL "https://github.com/${REPO}/releases/download/${TAG}/bootstrap.sh" | bash -s -- server "$@" >/tmp/upgrade-old.log 2>&1; then
   tail -n 20 /tmp/upgrade-old.log
   fail "${TAG} installs"

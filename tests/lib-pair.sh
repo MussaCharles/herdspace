@@ -44,7 +44,7 @@ cli_user() { docker exec -e LANG=C.UTF-8 -e DISPLAY=:9 -e LIBGL_ALWAYS_SOFTWARE=
 
 # pair_setup bootstraps both machines and connects them with an SSH key.
 pair_setup() {
-  srv_root bash -c 'apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-server >/dev/null; mkdir -p /run/sshd; chmod 755 /run/sshd; /usr/sbin/sshd'
+  srv_root bash -c 'set -e; /home/tester/repo/tests/apt-retry.sh update; DEBIAN_FRONTEND=noninteractive /home/tester/repo/tests/apt-retry.sh install -y --no-install-recommends openssh-server; mkdir -p /run/sshd; chmod 755 /run/sshd; /usr/sbin/sshd'
   flags="--skip-login-service"
   srv_user bash -c "./bootstrap.sh server ${flags}" >tests/.work/client-server.log 2>&1 || fail 'server bootstrap'
   srv_user bash tests/demo-projects.sh

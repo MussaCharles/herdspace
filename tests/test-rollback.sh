@@ -26,7 +26,7 @@ differs() {
 }
 
 echo "== install ${NEW}"
-command -v curl >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq curl >/dev/null; } >/tmp/rollback-curl.log 2>&1
+command -v curl >/dev/null || { sudo tests/apt-retry.sh update && sudo tests/apt-retry.sh install -y curl; } >/tmp/rollback-curl.log 2>&1 || cat /tmp/rollback-curl.log
 if ! curl -fsSL "https://github.com/${REPO}/releases/download/${NEW}/bootstrap.sh" | bash -s -- server "$@" >/tmp/rollback-new.log 2>&1; then
   tail -n 20 /tmp/rollback-new.log
   fail "${NEW} installs"

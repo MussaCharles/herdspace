@@ -103,18 +103,19 @@ HERDR_LINUX='mkdir -p $HOME/.local/bin && curl -fsSL -o $HOME/.local/bin/herdr h
 
 wanted() { local o; for o in "${OPTIONS[@]}"; do [ "$o" = "$1" ] && return 0; done; return 1; }
 
-# report NAME LOG STATUS prints the FAIL and RESULT lines of a log, and the exit code.
-report() {
-  grep -E '^(FAIL|RESULT)' "$2" | grep -v '^RESULT pass=' | cut -c1-300
-  echo "RESULT $1 pass=$(grep -c '^PASS' "$2") exit=$3 log=$2"
-  [ "$3" -eq 0 ] || status=1
-  ran=$((ran + 1))
-}
+# report NAME LOG STATUS prints the FAIL and RESULT lines of a log, and the exit code. It is in
+# tests/lib-release-report.sh, which tests/test-release-report.sh tests.
+# shellcheck source=tests/lib-release-report.sh
+source tests/lib-release-report.sh
 
 # A user with sudo in a fresh Linux container, as on a real server.
 # docker exec can start with no file mask, so set the usual one first.
+# /check is the folder tests/ of this repository. Each step prints a "STEP" line, so that a
+# failed run says where it stopped (see report).
 LINUX_PREP="umask 022
-apt-get update -qq && apt-get install -y -qq --no-install-recommends sudo ca-certificates curl procps python3 >/dev/null
+echo 'STEP install the packages (apt-get)'
+/check/apt-retry.sh update && /check/apt-retry.sh install -y --no-install-recommends sudo ca-certificates curl procps python3
+echo 'STEP make the user tester'
 id tester >/dev/null 2>&1 || { useradd -m -s /bin/bash tester && echo 'tester ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/tester; }"
 
 # as_tester COMMAND prints a command that runs COMMAND as the user tester.
@@ -125,6 +126,7 @@ linux_run() {
   local log="tests/.work/release-check-$1.log"
   docker run --rm --name "hs-release-check-$1-$$" -v "$PWD/tests:/check:ro" ${DIST_MOUNT[@]+"${DIST_MOUNT[@]}"} "$2" bash -c "set -e
 $LINUX_PREP
+echo 'STEP run the option of the README, and the tour'
 $3" >"$log" 2>&1
   report "linux $1" "$log" "$?"
 }
@@ -157,13 +159,16 @@ linux_options() {
 linux_client() {
   local image="$1" net="hs-rc-net-$$" srv="hs-rc-srv-$$" cli="hs-rc-cli-$$" log="tests/.work/release-check-client.log" rc=0 key cmd c
   docker network create "$net" >/dev/null
-  docker run -d --rm --name "$srv" --network "$net" --network-alias my-server ${DIST_MOUNT[@]+"${DIST_MOUNT[@]}"} "$image" sleep 7200 >/dev/null
-  docker run -d --rm --name "$cli" --network "$net" ${DIST_MOUNT[@]+"${DIST_MOUNT[@]}"} "$image" sleep 7200 >/dev/null
+  docker run -d --rm --name "$srv" --network "$net" --network-alias my-server -v "$PWD/tests:/check:ro" ${DIST_MOUNT[@]+"${DIST_MOUNT[@]}"} "$image" sleep 7200 >/dev/null
+  docker run -d --rm --name "$cli" --network "$net" -v "$PWD/tests:/check:ro" ${DIST_MOUNT[@]+"${DIST_MOUNT[@]}"} "$image" sleep 7200 >/dev/null
   {
+    echo "STEP prepare the containers"
     for c in "$srv" "$cli"; do docker exec "$c" bash -c "$LINUX_PREP" || rc=1; done
-    docker exec "$srv" bash -c "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-server >/dev/null && mkdir -p /run/sshd && chmod 755 /run/sshd && /usr/sbin/sshd" || rc=1
+    echo "STEP install openssh-server on the server"
+    docker exec "$srv" bash -c "DEBIAN_FRONTEND=noninteractive /check/apt-retry.sh install -y --no-install-recommends openssh-server && mkdir -p /run/sshd && chmod 755 /run/sshd && /usr/sbin/sshd" || rc=1
     docker exec "$srv" bash -c "$(as_tester "${CMD_SERVER}${LINUX_FLAGS}")" || rc=1
-    docker exec "$cli" bash -c "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-client >/dev/null" || rc=1
+    echo "STEP install openssh-client on the client"
+    docker exec "$cli" bash -c "DEBIAN_FRONTEND=noninteractive /check/apt-retry.sh install -y --no-install-recommends openssh-client" || rc=1
     docker exec -u tester "$cli" bash -c 'umask 077 && mkdir -p ~/.ssh && ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519 && printf "Host my-server\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n" >~/.ssh/config' || rc=1
     key="$(docker exec -u tester "$cli" cat /home/tester/.ssh/id_ed25519.pub)"
     docker exec -u tester "$srv" bash -c "umask 077 && mkdir -p ~/.ssh && echo '${key}' >>~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys" || rc=1

@@ -93,6 +93,17 @@ jobs:
       - name: Show the logs
         if: failure()
         run: tail -n 80 tests/.work/release-check-*.log
+      - name: Keep the logs
+        # The full log of each run, also of a run that ends with no result line.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-check-logs-linux-${{ matrix.runner }}-${{ matrix.option }}
+          path: tests/.work/*.log
+          # tests/.work is a hidden folder, which the upload skips by default.
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
 
   macos:
     name: macOS ${{ matrix.option }}
@@ -128,3 +139,14 @@ jobs:
       - name: Show the logs
         if: failure()
         run: tail -n 80 tests/.work/release-check-*.log
+      - name: Keep the logs
+        # The full log of each run, also of a run that ends with no result line.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-check-logs-macos-${{ matrix.option }}
+          path: tests/.work/*.log
+          # tests/.work is a hidden folder, which the upload skips by default.
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
