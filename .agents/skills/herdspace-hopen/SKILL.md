@@ -40,7 +40,7 @@ Each part has a reference file with its design and its speed rules. Read the fil
 | The command palette, quick open, the search, and where a file opens | `palette/`, `quickopen.py`, `places.py`, `panes.py`, `editor.py` | [palette-and-open.md](references/palette-and-open.md) |
 | The code viewer and the folder view: search, copy, symbols, folds, blame, the git changes as colors, and the syntax style | `viewer.py`, `folder.py`, `interact.py`, `gitmarks.py`, `blame.py`, `symbols.py`, `outline.py`, `diffview.py`, `syntaxstyle.py`, `neovim.py`, `crumbs.py`, `clipboard.py` | [viewer.md](references/viewer.md) |
 | The Markdown reader | `reader.py`, `markdown.py`, `images.py` | [reader.md](references/reader.md) |
-| The project tree, the Open picker, workspace icons, and file icons | `tree.py`, `treepane.py`, `previews.py`, `opener.py`, `opening.py`, `icons.py` | [tree-open-icons.md](references/tree-open-icons.md) |
+| The project tree, the Open picker, workspace icons, and file icons | `tree.py`, `treepane.py`, `previews.py`, `reveal.py`, `opener.py`, `opening.py`, `icons.py` | [tree-open-icons.md](references/tree-open-icons.md) |
 | Themes, modes, and the look of the menus | `mode.py`, `themes.py`, `look.py`, `ui.py`, `paint.py` | [look-and-menus.md](references/look-and-menus.md) |
 
 Three rules hold for every screen:

@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-10
+
 ### Added
 
 - A third syntax style, `lazygit` (`hopen --syntax-style lazygit`, or the palette action "Layout: Choose the syntax colors of the viewer"), next to `herdspace` and `neovim`. It gives the viewer, the folder list, the project tree, and the reader a rounded frame with a title and the place (green with the focus, dim without), a blue chosen row, the two-letter git codes before the names, and the diff colors of `delta`. It keeps the colors of your theme. See [the lazygit style](docs/files.md#the-lazygit-style).
@@ -707,7 +709,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.34.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.35.0...HEAD
+[0.35.0]: https://github.com/MussaCharles/herdspace/compare/0.34.0...0.35.0
 [0.34.0]: https://github.com/MussaCharles/herdspace/compare/0.33.0...0.34.0
 [0.33.0]: https://github.com/MussaCharles/herdspace/compare/0.32.0...0.33.0
 [0.32.0]: https://github.com/MussaCharles/herdspace/compare/0.31.0...0.32.0

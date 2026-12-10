@@ -8,7 +8,8 @@ The scripts of `tests/` record the images and videos of `docs/media` with real G
 |--------|-----------------|
 | `tests/capture-media.sh` | The README grid, the videos, the palette (`palette_shot QUERY NAME KEYS` takes one result), the Docker group, and the templates. The files go to `tests/.work/media`. |
 | `tests/shot-reader.sh` | `hopen --read`. `WIDE=1` opens a window 300 cells wide for `reader-wide.png`. |
-| `tests/shot-viewer.sh` | `hopen --view` on a sample repository: syntax colors, the git changes and their three modes, the mouse selection, search, symbols, the outline, folds, blame, the syntax styles, and the folder view. Its header names each file. |
+| `tests/shot-tree.sh` | The project tree on a sample project: the search, one click, and the reveal of a deep file. `SHOTS=search`, `click`, or `reveal` takes one part. |
+| `tests/shot-viewer.sh` | `hopen --view` on a sample repository: syntax colors, the git changes and their three modes, the mouse selection, search, symbols, the outline, folds, blame, the three syntax styles, and the folder view. Its header names each file. |
 | `tests/shot-icons.sh`, `tests/shot-themes.sh` | The file icons, and the themes in the dark and the light mode. A light theme needs the Ghostty colors of the theme (`GHOSTTY_EXTRA`), because Herdr does not paint the background of a pane. |
 | `tests/shot-workspaces.sh`, `tests/shot-open.sh` | The workspace icons, and the Open picker. |
 | `tests/run-client-linux.sh` | The screenshots of lazygit and the real key presses of the client. |
