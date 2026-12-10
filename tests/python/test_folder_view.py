@@ -190,11 +190,16 @@ class KeysTest(Base):
         self.assertEqual(v.chosen().name, "b.txt", "the search ignores case")
         v.handle("n")
         self.assertEqual(v.chosen().name, "b.txt", "one match: n stays")
-        v.mouse(("click", 2, 1))
-        self.assertEqual(v.chosen().name, "a.txt")
         with mock.patch.object(v, "view_file") as shown:
             v.mouse(("click", 2, 1))
+        self.assertEqual(v.chosen().name, "a.txt")
         shown.assert_called_once_with(os.path.join(self.work, "a.txt"))
+        with mock.patch.object(v, "open_folder") as went:
+            v.mouse(("click", 1, 1))
+        went.assert_called_once_with(os.path.join(self.work, "sub"))
+        with mock.patch.object(v, "view_file") as shown:
+            v.mouse(("click", 15, 1))
+        shown.assert_not_called()
         self.assertFalse(v.handle("q"))
 
     def test_enter_on_a_file_shows_it_in_the_viewer(self):

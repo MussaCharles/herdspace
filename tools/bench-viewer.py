@@ -638,6 +638,50 @@ def tree_follow(path, home):
         os.environ.pop("HERDR_TAB_ID", None)
 
 
+def tree_key(path, home):
+    """The time of one key in the tree (move down, and draw), as the mean of
+    200 keys, and the worst one."""
+    t = tree_fresh(path, home)
+    t.start_git = lambda: None
+    t.draw()
+    times = []
+    for n in range(200):
+        start = time.perf_counter()
+        t.handle("j" if n % 20 < 10 else "k")
+        t.draw()
+        times.append((time.perf_counter() - start) * 1000)
+    return statistics.mean(times), max(times)
+
+
+def tree_click(path, home):
+    """The time of one click on a closed folder, and on the same folder
+    again (it closes), each with its frame. In the tree, a click opens the
+    folder at once, as Enter does."""
+    t = tree_fresh(path, home)
+    t.start_git = lambda: None
+    t.draw()
+    node = biggest(t)
+    row = t.rows_list.index(node) + 1
+    start = time.perf_counter()
+    t.mouse(("click", row, 1))
+    t.draw()
+    opened = (time.perf_counter() - start) * 1000
+    start = time.perf_counter()
+    t.mouse(("click", row, 1))
+    t.draw()
+    return opened, (time.perf_counter() - start) * 1000
+
+
+def tree_search_start():
+    """The time to load what the key / of the tree needs, in a new process: it
+    is loaded when the key is pressed, never before the first frame."""
+    code = ("import sys,time;sys.path.insert(0,sys.argv[1]);t=time.perf_counter();"
+            "from hopen import treepane\ntry:\n from hopen import quickopen\nexcept ImportError:\n pass\n"
+            "print((time.perf_counter()-t)*1000)")
+    out = subprocess.run([sys.executable, "-B", "-c", code, os.path.join(ROOT, "lib")], capture_output=True, text=True)
+    return float(out.stdout.strip() or 0)
+
+
 def theme_start(home):
     """The time to choose the look and build the colors of a screen, as a start
     does: the theme of Herdr, the palette, and the colors of the syntax, the
@@ -984,6 +1028,11 @@ def main():
             print(f"RESULT tree_follow_idle_ms={idle:.4f} (each 0.5 s while idle: one stat)")
             print(f"RESULT tree_follow_reveal_ms={revealed:.2f} (open the folders down to the file, make the rows, and draw)")
             print(f"RESULT viewer_announce_ms={announced:.3f} (the viewer writes its path, after its first frame)")
+        mean, worst = min((tree_key(repo, home) for _ in range(3)), key=lambda r: r[0])
+        print(f"RESULT tree_key_ms mean={mean:.3f} max={worst:.3f} (a key and its frame)")
+        opened, closed = min((tree_click(repo, home) for _ in range(3)), key=lambda r: r[0])
+        print(f"RESULT tree_click_open_ms={opened:.2f} tree_click_close_ms={closed:.2f} (the biggest folder, with the frame)")
+        print(f"RESULT tree_search_load_ms={min(tree_search_start() for _ in range(5)):.1f} (the key /, once, after the first frame)")
         refresh = min((tree_refresh(repo, home) for _ in range(5)), key=lambda r: r[0])
         print(f"RESULT tree_refresh_ms={refresh[0]:.2f}")
         print(f"RESULT tree_idle_probe_ms={refresh[1]:.3f} (each {tree.CHECK} s while idle)")

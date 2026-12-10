@@ -363,7 +363,8 @@ class FolderHeaderTest(Base):
         touch(os.path.join(v.path, "b.py"))
         v.open_folder(v.path)
         v.layout()
-        v.mouse(("click", 3, 5))
+        with mock.patch.object(v, "view_file"):
+            v.mouse(("click", 3, 5))
         self.assertEqual(v.cursor, 1, "row 2 is the first entry, so row 3 is the second")
 
 
