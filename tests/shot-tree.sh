@@ -32,13 +32,13 @@ fi
 click_row() { cli_user xdotool mousemove --window "$win" 340 $((108 + 18 * ($1 - 1))) click 1; sleep 3; }
 if [ "${SHOTS:-all}" = all ] || [ "${SHOTS:-all}" = click ]; then
   # One click opens a folder: the tree shows its entries at once.
-  click_row 1
+  click_row 2
   shot tree-click-folder
   # One click on a file shows it in the viewer next to the tree.
-  click_row 4
+  click_row 5
   shot tree-click-file
   # One click on an open folder closes it.
-  click_row 1
+  click_row 2
   shot tree-click-close
 fi
 echo "RESULT exit=${status:-0}"
