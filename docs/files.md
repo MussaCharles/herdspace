@@ -281,6 +281,14 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 
 `hopen --tree-here [FOLDER]` shows the tree in the current terminal, with no pane. Outside Herdr, the tree cannot open a file or a diff in another pane.
 
+### The project tree follows the viewer
+
+When a viewer of the same tab shows a file, the tree opens the folders down to that file, scrolls it into view, and puts its cursor on the row, as the Explorer of VS Code does with `explorer.autoReveal`. This holds for each way to show a file: from the tree, from quick open, from a search result, or from the folder view. It also holds when the focus moves to another viewer or reader pane of the tab: the tree follows the file of that pane. The focus stays where it is, so you can keep typing in the viewer. A file outside the tree changes nothing. In branch mode, the tree follows only a file that the branch changed.
+
+Run `hopen --auto-reveal off` to turn it off (or `on`), or choose "Layout: Make the project tree follow the file of the viewer, or not" in the palette. `hopen --auto-reveal` with no value shows the choice. `HOPEN_AUTO_REVEAL` in the environment wins over the saved choice, which is the file `~/.config/hopen/auto-reveal`. The default is `on`.
+
+A viewer or a reader writes only the path that it shows, to one small file for the tab in `~/.local/state/hopen/previews/`. It writes after its first frame, and again when its pane gets the focus (the viewer asks the terminal for focus reports, which Herdr sends). The tree looks at the time of that file in its idle check, one `stat` each half second, and reads the path only when the time changed. It never walks the repository.
+
 ### Git changes as colors
 
 The viewer shows the git changes of the file as background colors, as the diff view of VS Code does. An added line has a green background over the whole width of the text. A changed line has a soft green background, and the characters that changed in it have a stronger green. The lines that git removed show where they were, as lines of their own with a red background and the old text. They have no line number and a `-` in the gutter, and the characters that changed from the new line have a stronger red. The syntax colors stay on top of the backgrounds, and the strip in the gutter stays. The changes are the ones that the strip shows: since the last commit, or not staged yet (`c`).
