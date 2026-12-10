@@ -6,6 +6,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Changed
 
+- The screenshots of the four pane templates (`template-code.png`, `template-agent.png`, `template-grid.png`, and `template-review.png`), `btop.png`, `lazygit.png`, `ncdu.png`, `lazydocker.png`, and `system-memory.png` show the current sidebar. The four template screenshots were the same picture before, and `btop.png` showed an empty popup.
+- The screenshot scripts start Ghostty again when it crashes right after the first frame of Herdr (Ghostty 1.3 can exit with SIGSEGV when the CPU is busy), and `tests/capture-media.sh` finds a workspace by its name when `hopen` puts an icon before it.
 - The Herdr configuration moves the scrollback in `$EDITOR` to `Alt+Space`, then `Shift+E` (`edit_scrollback`). A test showed that the key `Alt+Space`, then `E`, already ran the project tree, because a command key of the configuration wins over a default key of Herdr. The docs said the opposite. `docs/layout.md` and `docs/keyboard-shortcuts.md` now agree with the configuration.
 - The help box (`F1`) has two columns in a window of 80 columns or more, and pages in a pane that is too small for every key: `Space` shows the next page, `b` the page before, and any other key closes the box. Before, a pane narrower than 96 columns showed only the rows that fit.
 - The key tables of the viewer, the folder view, the reader, and the tree are only in `docs/keyboard-shortcuts.md`. `docs/files.md` links to them. The page also lists the moving keys that all four screens share (`Ctrl+F`, `Ctrl+B`, `Ctrl+D`, `Ctrl+U`), and why the other keys in conflict stay as they are.

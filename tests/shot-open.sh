@@ -14,7 +14,7 @@ pair_setup
 # A folder of 5,000 files, to try the speed by hand in the shots.
 srv_user bash -c 'mkdir -p ~/projects/data && cd ~/projects/data && seq 1 5000 | sed "s/^/file_/; s/$/.txt/" | xargs touch'
 open_ghostty
-WAIT=6 type_text 'herdr'
+WAIT=6 start_herdr
 # type_only types text and does not press Enter.
 type_only() { cli_user xdotool type --delay 80 "$1"; sleep 1.5; }
 WAIT=2 type_text 'cd ~/projects'

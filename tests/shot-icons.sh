@@ -48,7 +48,7 @@ srv_user bash -c '
   : > src/new.go
   echo log > run.log'
 open_ghostty
-WAIT=6 type_text 'herdr'
+WAIT=6 start_herdr
 if [ "$look" = light ]; then WAIT=4 type_text 'herdspace mode light'; fi
 WAIT=4 type_text "clear; cd ~/sample && hopen --view ."
 shot "icons-folder-$look"

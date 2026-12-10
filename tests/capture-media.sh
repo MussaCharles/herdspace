@@ -120,29 +120,28 @@ PY2
 }
 
 # clear_idle sends Ctrl+L to every pane that shows only its shell, so that the
-# screens start clean.
+# screens start clean. tests/media_herdr.py does the work. It is a file because
+# "docker exec" with no -i gives a "python3 -" no input, and nothing runs.
 clear_idle() {
-  srv_user python3 - <<'PY3'
-import json, os, subprocess, time
-env = dict(os.environ, HERDR_SESSION="my-projects")
-def call(*args):
-    return json.loads(subprocess.run(["herdr", *args], env=env, capture_output=True, text=True).stdout)
-for pane in call("pane", "list")["result"]["panes"]:
-    info = call("pane", "process-info", "--pane", pane["pane_id"])["result"]["process_info"]
-    if info.get("shell_pid") and info.get("foreground_process_group_id") == info.get("shell_pid"):
-        subprocess.run(["herdr", "pane", "send-keys", pane["pane_id"], "ctrl+l"], env=env, capture_output=True)
-        time.sleep(0.3)
-PY3
+  srv_user python3 tests/media_herdr.py clear-idle
   sleep 1
 }
 
 media_shot() { shot "$1" && [ -f "tests/.work/shots/$1.png" ] && mv "tests/.work/shots/$1.png" "$out/$1.png"; }
-# shellcheck disable=SC2016 # These commands run on the server.
-focus_ws() { srv_user bash -c "HERDR_SESSION=my-projects herdr workspace focus \$(HERDR_SESSION=my-projects herdr workspace list | python3 -c \"import json,sys; print([w['workspace_id'] for w in json.load(sys.stdin)['result']['workspaces'] if w['label']=='$1'][0])\")" >/dev/null; sleep 3; }
+# focus_ws NAME focuses the workspace NAME. A name that is not there stops the
+# run, because every later shot would show the wrong workspace.
+focus_ws() {
+  if ! srv_user python3 tests/media_herdr.py focus "$1"; then
+    fail "focus_ws $1: no workspace with that name"
+    echo "RESULT exit=1"
+    exit 1
+  fi
+  sleep 3
+}
 
 # 1. Move between the projects. The video starts on a full screen, with every
 # project open, because the first frame is also the preview of the GIF.
-TYPE_DELAY=70 WAIT=16 type_text 'hopen --all my-projects'
+TYPE_DELAY=70 WAIT=16 start_herdr 'hopen --all my-projects'
 clear_idle
 focus_ws website
 record_start open-projects
@@ -262,11 +261,18 @@ SPEED=1.5 record_stop workspace
 # 7. The results of the palette, with their colors, and the full-screen tools.
 # palette_shot QUERY NAME CLOSE opens the palette, runs the first row that
 # QUERY finds, takes the screenshot NAME, and presses the keys of CLOSE.
+# A full-screen tool (HERE=1) asks "Where": Return chooses "Here, in this popup".
+# Without that key, the shot shows the menu in an empty popup (the btop shot did).
 palette_shot() {
   WAIT=4 key ctrl+shift+p
   cli_user xdotool type --delay 60 "$1"
   sleep 1.5
-  WAIT="${SETTLE:-6}" key Return
+  if [ -n "${HERE:-}" ]; then
+    WAIT=2 key Return
+    WAIT="${SETTLE:-6}" key Return
+  else
+    WAIT="${SETTLE:-6}" key Return
+  fi
   media_shot "$2"
   local k
   for k in $3; do WAIT=2 key "$k"; done
@@ -275,9 +281,9 @@ focus_ws api
 clear_idle
 palette_shot 'show the containers' docker-containers Return
 palette_shot 'disk use of docker' docker-disk Return
-SETTLE=8 palette_shot 'open lazydocker' lazydocker 'q Return'
-SETTLE=8 palette_shot 'open btop' btop 'q Return'
-SETTLE=8 palette_shot 'disk use of your home' ncdu 'q Return'
+HERE=1 SETTLE=8 palette_shot 'open lazydocker' lazydocker 'q Return'
+HERE=1 SETTLE=8 palette_shot 'open btop' btop 'q Return'
+HERE=1 SETTLE=8 palette_shot 'disk use of your home' ncdu 'q Return'
 palette_shot 'show the memory use' system-memory Return
 palette_shot 'ports that your programs' ports Return
 

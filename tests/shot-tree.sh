@@ -17,7 +17,7 @@ srv_user bash -c 'cd ~/projects/website && mkdir -p src/components/navigation sr
 open_ghostty
 # type_only types text and does not press Enter.
 type_only() { cli_user xdotool type --delay 80 "$1"; sleep 2; }
-WAIT=6 type_text 'herdr'
+WAIT=6 start_herdr
 WAIT=2 type_text 'cd ~/projects/website'
 WAIT=4 key ctrl+shift+b
 shot tree-open
