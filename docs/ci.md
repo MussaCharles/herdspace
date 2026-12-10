@@ -44,7 +44,7 @@ The report compares only with releases and commits that are at least 7 days old.
 
 | Job | Runner | Tests |
 |-----|--------|-------|
-| Fast checks | `ubuntu-24.04` | `shellcheck`, `tests/test-skills.sh`, the Python unit tests in `tests/python/`, `tests/test-install.sh`, `tests/test-verify-release.sh`, `tests/test-remove-neovim.sh`, `tests/test-running-sessions.sh`, `tests/test-links.sh`, `tests/test-guides.sh`, `tests/test-docs-gate.sh`, `tests/test-ci-changes.sh`, `tests/test-ui.sh`. The zsh install and the three shell tests (`tests/test-extras-keys.sh`, `tests/test-extras-ls.sh`, `tests/test-omz-update.sh`) are steps of their own, with a time limit each, and the logs of the shell tests are the artifact `fast-checks-logs`. A run of this step once hung for 12 minutes with no output (issue 516), and the same step once took 5 minutes, while the tests take seconds, so the zsh install through `apt-get` is the first suspect: it now has retries, a network time limit, and a lock wait limit |
+| Fast checks | `ubuntu-24.04` | `shellcheck`, `tests/test-skills.sh`, the Python unit tests in `tests/python/`, `tests/test-install.sh`, `tests/test-verify-release.sh`, `tests/test-remove-neovim.sh`, `tests/test-running-sessions.sh`, `tests/test-links.sh`, `tests/test-guides.sh`, `tests/test-docs-gate.sh`, `tests/test-ci-changes.sh`, `tests/test-ui.sh`, `tests/test-apt-retry.sh`, `tests/test-release-report.sh`. The zsh install and the three shell tests (`tests/test-extras-keys.sh`, `tests/test-extras-ls.sh`, `tests/test-omz-update.sh`) are steps of their own, with a time limit each, and the logs of the shell tests are the artifact `fast-checks-logs`. A run of this step once hung for 12 minutes with no output (issue 516), and the same step once took 5 minutes, while the tests take seconds, so the zsh install through `apt-get` is the first suspect: it now has retries, a network time limit, and a lock wait limit |
 | Linux server | `ubuntu-24.04` and `ubuntu-24.04-arm`, each with the image `ubuntu:24.04` and `debian:12`: four jobs | `tests/run-linux.sh` for the image, and `tests/run-prereqs.sh` in the Ubuntu job of each runner. Each job keeps its logs in `tests/.work/` as the artifact `linux-server-logs-<runner>-<number>` for 14 days, also after a failure or a hang |
 | Linux login service and client keys | `ubuntu-24.04` | `tests/run-systemd.sh`, `tests/run-client-linux.sh` |
 | macOS server | `macos-26` | A real `bootstrap.sh server --yes` on the runner, then `bootstrap.sh server --check`, then `tests/run-macos.sh`, then `tests/test-remove-neovim.sh` and `tests/test-uninstall.sh` with the bash of macOS |
@@ -59,6 +59,8 @@ The Linux tests start their own containers on the runner, as on a machine of a c
 | Linux, one job for each option | `ubuntu-24.04` and `ubuntu-24.04-arm` | `tests/run-release-check.sh --only linux <option>`: `server`, `client`, `both`, and `hopen`, in fresh containers |
 | macOS, one job for each option | `macos-26` | `tests/run-release-check.sh --here <option>`: `server`, `both`, and `hopen`, on the runner itself |
 
+Each job keeps the full logs of its run in `tests/.work/` as the artifact `release-check-logs-linux-<runner>-<option>` or `release-check-logs-macos-<option>` for 14 days, also after a failure. A run that ends with a failure and no `PASS` line prints the step that failed (the last `STEP` line of its log) and the end of its log, so the first lines of the job say where it stopped. In 0.34.0, a job ended with only `pass=0 exit=1`. The log showed that the setup in the container failed in `apt-get install`: the Ubuntu security mirror answered 404 for a package that its lists still named. A mirror that is in the middle of a sync does this. The setup now reads the package lists again and tries the install once more.
+
 Before the install, each Linux and macOS job runs `tools/wait-release-files.sh`. Right after a publish, the download addresses of the new files and the `releases/latest` link can answer with an error for a short time. The script tries each file again every 15 seconds, for at most 5 minutes. After that, the job fails with the name of the file.
 
 To check a release again, open the Actions tab, choose "Release check", and click "Run workflow". Type the tag, or leave it empty for the latest release. With the GitHub CLI:
@@ -69,7 +71,7 @@ gh workflow run release.yml -f tag=0.5.0
 
 ## When a job fails
 
-1. Open the failed job. The step that failed shows its `FAIL` lines. For the tests that write logs, the step "Show the logs" prints the end of each log in `tests/.work`.
+1. Open the failed job. The step that failed shows its `FAIL` lines. A step of a test image or a test container that runs `apt-get` uses `tests/apt-retry.sh`: it keeps the progress quiet, shows the errors of `apt-get` and each `W:` and `E:` line, and tries a failed run again up to 3 times, with a line that says so. For the tests that write logs, the step "Show the logs" prints the end of each log in `tests/.work`.
 2. Run the same test on your own machine. Follow the `herdspace-test` skill, or the [testing guide](testing.md).
 3. If the test passes on your machine and fails on the runner, the test can depend on your machine. For example, the test can use a tool that the runner does not have. Fix the test so that it makes what it needs.
 

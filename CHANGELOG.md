@@ -4,6 +4,11 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The Linux setup tries `apt-get install` one more time, after it reads the package lists again, when a package does not download. A package mirror in the middle of a sync can answer 404 for a package that its lists still name. The Release check of 0.34.0 failed so, with only `pass=0 exit=1` in its output.
+- A failed run of the Release check prints the step that failed and the end of its log, and each Release check job keeps its full logs as an artifact (`release-check-logs-*`, 14 days). The test images and the test containers run `apt-get` through `tests/apt-retry.sh`: the progress stays quiet, the errors show, and a failed run is tried again up to 3 times, with a line that says so.
+
 ## [0.35.0] - 2026-12-10
 
 ### Added

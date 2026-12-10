@@ -5,12 +5,13 @@ FROM ${BASE}
 # default one. tests/lib-docker.sh passes them. With none, nothing changes.
 ARG APT_MIRROR_UBUNTU=""
 ARG APT_MIRROR_DEBIAN=""
-COPY tests/apt-mirror.sh /usr/local/sbin/apt-mirror.sh
+COPY tests/apt-mirror.sh tests/apt-retry.sh /usr/local/sbin/
+# apt-retry.sh keeps the progress of apt-get quiet, shows its errors, and tries a failed download again.
 # The last step keeps apt downloads, so that tests/lib-docker.sh can share them.
 RUN APT_MIRROR_UBUNTU="$APT_MIRROR_UBUNTU" APT_MIRROR_DEBIAN="$APT_MIRROR_DEBIAN" /usr/local/sbin/apt-mirror.sh \
-  && apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+  && apt-retry.sh update && apt-retry.sh install -y --no-install-recommends \
     sudo ca-certificates openssh-client xvfb openbox xdotool imagemagick \
-    libgl1-mesa-dri libegl1 fonts-dejavu-core dbus-x11 >/dev/null \
+    libgl1-mesa-dri libegl1 fonts-dejavu-core dbus-x11 \
   && useradd -m -s /bin/bash tester \
   && echo 'tester ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/tester \
   && rm -f /etc/apt/apt.conf.d/docker-clean

@@ -18,7 +18,7 @@ SAVED="${HOME}/.local/share/herdspace/last-setup"
 export PATH="${HOME}/.local/bin:${PATH}"
 
 echo "== install the client of ${TAG} with --server"
-command -v curl >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq curl >/dev/null; } >/tmp/upgrade-client-curl.log 2>&1
+command -v curl >/dev/null || { sudo tests/apt-retry.sh update && sudo tests/apt-retry.sh install -y curl; } >/tmp/upgrade-client-curl.log 2>&1 || cat /tmp/upgrade-client-curl.log
 if ! curl -fsSL "https://github.com/${REPO}/releases/download/${TAG}/bootstrap.sh" |
   HS_NO_TTY=1 bash -s -- client --server old-server.invalid --no-ghostty --yes >/tmp/upgrade-client-old.log 2>&1; then
   tail -n 20 /tmp/upgrade-client-old.log
