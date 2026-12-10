@@ -154,6 +154,7 @@ class FilterTest(Base):
 class KeysTest(Base):
     def test_the_help_box_opens_with_f1_and_question_mark_and_any_key_closes_it(self):
         v = self.picker()
+        v.rows = 24
         for key in ("f1", "?"):
             v.handle(key)
             self.assertTrue(v.helping)

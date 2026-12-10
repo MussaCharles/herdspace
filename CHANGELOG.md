@@ -4,6 +4,12 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The Herdr configuration moves the scrollback in `$EDITOR` to `Alt+Space`, then `Shift+E` (`edit_scrollback`). A test showed that the key `Alt+Space`, then `E`, already ran the project tree, because a command key of the configuration wins over a default key of Herdr. The docs said the opposite. `docs/layout.md` and `docs/keyboard-shortcuts.md` now agree with the configuration.
+- The help box (`F1`) has two columns in a window of 80 columns or more, and pages in a pane that is too small for every key: `Space` shows the next page, `b` the page before, and any other key closes the box. Before, a pane narrower than 96 columns showed only the rows that fit.
+- The key tables of the viewer, the folder view, the reader, and the tree are only in `docs/keyboard-shortcuts.md`. `docs/files.md` links to them. The page also lists the moving keys that all four screens share (`Ctrl+F`, `Ctrl+B`, `Ctrl+D`, `Ctrl+U`), and why the other keys in conflict stay as they are.
+
 ## [0.35.0] - 2026-12-10
 
 ### Added
