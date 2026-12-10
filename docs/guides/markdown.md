@@ -6,6 +6,8 @@ Scope: read a Markdown file rendered, with its images and its contents, search i
 
 The reader shows a Markdown file as formatted text, with its images, in the terminal. It never changes the file, and it shows new text when the file changes, for example while an agent writes it.
 
+Inline code (a path or a command in backticks) shows in the code color only, with no box. A fenced code block keeps its box.
+
 ## Open a Markdown file
 
 Quick open, the project tree, the search, and the Open picker open a Markdown file in the reader by themselves. In the shell, run `hopen --read FILE`. The palette action is "Files: Read a Markdown file, rendered". It asks where the reader opens.
