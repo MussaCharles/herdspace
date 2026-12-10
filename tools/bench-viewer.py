@@ -596,6 +596,40 @@ def tree_refresh(path, home):
     return took, probe
 
 
+def tree_key(path, home):
+    """The time of one key in the tree (move down, and draw), as the mean of
+    200 keys, and the worst one."""
+    t = tree_fresh(path, home)
+    t.start_git = lambda: None
+    t.draw()
+    times = []
+    for n in range(200):
+        start = time.perf_counter()
+        t.handle("j" if n % 20 < 10 else "k")
+        t.draw()
+        times.append((time.perf_counter() - start) * 1000)
+    return statistics.mean(times), max(times)
+
+
+def tree_click(path, home):
+    """The time of one click on a closed folder, and on the same folder
+    again (it closes), each with its frame. In the tree, a click opens the
+    folder at once, as Enter does."""
+    t = tree_fresh(path, home)
+    t.start_git = lambda: None
+    t.draw()
+    node = biggest(t)
+    row = t.rows_list.index(node) + 1
+    start = time.perf_counter()
+    t.mouse(("click", row, 1))
+    t.draw()
+    opened = (time.perf_counter() - start) * 1000
+    start = time.perf_counter()
+    t.mouse(("click", row, 1))
+    t.draw()
+    return opened, (time.perf_counter() - start) * 1000
+
+
 def theme_start(home):
     """The time to choose the look and build the colors of a screen, as a start
     does: the theme of Herdr, the palette, and the colors of the syntax, the
@@ -937,6 +971,10 @@ def main():
         print(f"RESULT tree_repo files={count}")
         print(f"RESULT tree_first_frame_ms={best(tree_first_frame, repo, home):.2f}")
         print(f"RESULT tree_expand_biggest_folder_ms={best(tree_expand, repo, home):.2f}")
+        mean, worst = min((tree_key(repo, home) for _ in range(3)), key=lambda r: r[0])
+        print(f"RESULT tree_key_ms mean={mean:.3f} max={worst:.3f} (a key and its frame)")
+        opened, closed = min((tree_click(repo, home) for _ in range(3)), key=lambda r: r[0])
+        print(f"RESULT tree_click_open_ms={opened:.2f} tree_click_close_ms={closed:.2f} (the biggest folder, with the frame)")
         refresh = min((tree_refresh(repo, home) for _ in range(5)), key=lambda r: r[0])
         print(f"RESULT tree_refresh_ms={refresh[0]:.2f}")
         print(f"RESULT tree_idle_probe_ms={refresh[1]:.3f} (each {tree.CHECK} s while idle)")

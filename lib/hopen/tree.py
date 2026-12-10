@@ -43,7 +43,7 @@ COMPARING = "Comparing with the default branch."
 NO_BASE = "There is no default branch (or no commit) to compare with."
 HELP = (("j k", "move down, up"), ("space", "page down"), ("Ctrl+D u", "half page down, up"), ("g G", "top, end"),
         ("l →", "open a folder"), ("h ←", "close a folder"), ("Enter", "open a folder, or show a file"),
-        ("p", "keep a file in its own pane"), ("o", "open a file and choose where"),
+        ("click", "open a file or a folder, or close an open folder"), ("p", "keep a file in its own pane"), ("o", "open a file and choose where"),
         ("d", "git diff of the file, at the right"), ("b", "changes against the default branch"),
         ("/", "find a file (quick open)"), ("yp yP", "copy the path, the path from the top"),
         ("r", "load again"), ("q", "close"), ("F1 ? g?", "this help"))
@@ -893,10 +893,10 @@ class Tree(pager.Pager):
             row, _ = where
             k = self.top + row - 1
             if row <= self.height and k < len(self.rows_list):
-                if k == self.cursor:
-                    self.activate()
-                else:
-                    self.cursor = k
+                # One click acts, as in lazygit: it chooses the row, and opens
+                # the file or the folder, or closes an open folder.
+                self.cursor = k
+                self.activate()
 
     # Changes on the disk and in git ------------------------------------------------------
 

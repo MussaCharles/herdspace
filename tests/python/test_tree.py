@@ -382,9 +382,28 @@ class KeysTest(Base):
         self.assertEqual(t.chosen().rel, "b.txt")
         t.handle("g")
         self.assertEqual(t.chosen().rel, "sub")
-        t.mouse(("click", 3, 1))
+        with mock.patch.object(tree.Tree, "open_file") as opened:
+            t.mouse(("click", 3, 1))
         self.assertEqual(t.chosen().rel, "b.txt")
+        opened.assert_called_once()
         self.assertFalse(t.handle("q"))
+
+    def test_one_click_opens_and_closes_a_folder(self):
+        t = self.tree()
+        t.mouse(("click", 1, 1))
+        self.assertEqual(t.chosen().rel, "sub")
+        self.assertIn("sub", t.open, "one click on a closed folder opens it")
+        self.assertIn("sub/inner.txt", [n.rel for n in t.rows_list])
+        t.mouse(("click", 1, 1))
+        self.assertNotIn("sub", t.open, "one click on an open folder closes it")
+
+    def test_a_click_below_the_last_row_does_nothing(self):
+        t = self.tree()
+        before = (t.cursor, set(t.open), len(t.rows_list))
+        with mock.patch.object(tree.Tree, "open_file") as opened:
+            t.mouse(("click", 15, 1))
+        self.assertEqual((t.cursor, set(t.open), len(t.rows_list)), before)
+        opened.assert_not_called()
 
     def test_the_diff_command_of_each_kind(self):
         t = self.tree()
