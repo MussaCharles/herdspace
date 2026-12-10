@@ -37,6 +37,7 @@ NO_NOW = "\033[27;22;24m"
 # The terminal modes of the pager: the other screen, no cursor, and the mouse
 # with clicks, drags, and the wheel (SGR 1006).
 ENTER = "\033[?1049h\033[?25l\033[?1000h\033[?1002h\033[?1006h\033[2J"
+FOCUS_ON, FOCUS_OFF = "\033[?1004h", "\033[?1004l"  # Focus reporting: the terminal sends ESC [ I and ESC [ O.
 LEAVE = "\033[?1002l\033[?1000l\033[?1006l\033[?25h\033[?1049l"
 
 
@@ -164,6 +165,8 @@ def keys_of(data):
                 keys.append(tilde.get(params.split(";")[0], ""))
             elif lead == "" and final == "Z":
                 keys.append("backtab")
+            elif lead == "" and params == "" and final in "IO":
+                keys.append("focusin" if final == "I" else "focusout")  # Only a screen that asked for mode 1004.
             continue
         if text.startswith("\033b", i) or text.startswith("\033f", i):
             keys.append("back" if text[i + 1] == "b" else "forward")  # Alt+Left, Alt+Right on a Mac.

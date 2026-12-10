@@ -20,7 +20,7 @@ import sys
 import time
 import urllib.parse
 
-from . import core, crumbs, editor, icons, images, markdown, mode, outline, paint, pager, panes, scrollpast, ui
+from . import core, crumbs, editor, icons, images, markdown, mode, outline, paint, pager, panes, reveal, scrollpast, ui
 from .gitmarks import GLYPHS, MARK_STYLES, git_marks
 from .interact import EDGE, Interact
 from .pager import MATCH, NO_MATCH, find, keys_of, mark, terminal_size  # noqa: F401  (used as reader.X)
@@ -1020,6 +1020,11 @@ class Reader(Interact, outline.Navigate, pager.Pager):
         if key == "git":
             self.apply_marks()
             return True
+        if key == "focusin":
+            reveal.announce(self.home, self.path)  # The tree follows the file of this pane.
+            return None
+        if key == "focusout":
+            return None
         if not self.handle(key):
             self.keep_place()
             return False
@@ -1038,6 +1043,7 @@ class Reader(Interact, outline.Navigate, pager.Pager):
                 self.top = max(0, min(self.page.line_of(source), self.bottom()))
             else:
                 self.go_place()
+            reveal.announce(self.home, self.path)
             self.loop()
         finally:
             self.exit_source = self.source_line(self.top)  # Where the code viewer goes back to.
@@ -1047,11 +1053,14 @@ class Reader(Interact, outline.Navigate, pager.Pager):
         self.load()
         previous = signal.signal(signal.SIGWINCH, lambda *_: self.wake(b"r"))
         self.start()
+        self.write(pager.FOCUS_ON)
         try:
             self.layout()
             self.go_place()
+            reveal.announce(self.home, self.path)
             self.loop()
         finally:
+            self.write(pager.FOCUS_OFF)
             self.stop()
             signal.signal(signal.SIGWINCH, previous)
         return 0

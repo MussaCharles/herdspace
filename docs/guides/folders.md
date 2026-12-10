@@ -36,6 +36,13 @@ The tree starts at the top of the git repository that holds your folder. If the 
 5. To choose where a file opens, press `o`. A menu offers a new pane on any side or a new tab.
 6. To find a file by name, press `/`. The tree pane gets wider for the search. `Esc` closes it, and the tree has its old width back.
 
+## Let the tree follow the viewer
+
+1. Open a file in the viewer, from the tree, from quick open, or from a search.
+2. The tree opens the folders down to that file, scrolls to it, and puts its cursor on the file. The focus stays in the viewer.
+3. Move the focus to another viewer pane of the tab. The tree follows the file of that pane.
+4. To stop this, run `hopen --auto-reveal off`, or choose "Layout: Make the project tree follow the file of the viewer, or not" in the palette.
+
 ## See what changed
 
 - Press `b` to show only the files that your branch changed, with their line counts, against the default branch. Press `b` again to go back to the whole tree.
@@ -53,6 +60,7 @@ For a flat list of one folder, with its git marks, press `Cmd+Shift+O` on a Mac 
 ## Go further
 
 - [The project tree](../files.md#the-project-tree): every detail, the key table, and the speed rules.
+- [The project tree follows the viewer](../files.md#the-project-tree-follows-the-viewer): the setting and how it works.
 - [View a folder](../files.md#view-a-folder): the keys of the folder list.
 - [Quick open a folder](../hopen.md#quick-open-a-folder): the menu after you choose a folder.
 - [File icons](../files.md#file-icons): turn the icons on or off.

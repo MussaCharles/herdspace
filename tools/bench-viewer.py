@@ -29,6 +29,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 from hopen import folder, mode, opener, previews, reader, themes, tree, viewer  # noqa: E402
 try:
+    from hopen import reveal  # noqa: E402
+except ImportError:  # An older release has no reveal.
+    reveal = None
+try:
     from hopen import outline, symbols  # noqa: E402
 except ImportError:  # An older release has no symbols.
     outline = symbols = None
@@ -596,6 +600,44 @@ def tree_refresh(path, home):
     return took, probe
 
 
+def tree_follow(path, home):
+    """The tree follows the viewer (reveal.py): the idle check with nothing new
+    (one stat), and the time to follow a file in the deepest folder (open the
+    folders down to it, read them, and make the rows, with the frame). Returns
+    (idle_ms, reveal_ms, announce_ms), the last one for the viewer that writes
+    the path."""
+    os.environ.update(HERDR_SOCKET_PATH="/bench/herdr.sock", HERDR_TAB_ID="bench:t1")
+    try:
+        t = tree_fresh(path, home)
+        t.start_git = lambda: None
+        t.draw()
+        t.follow()  # The first check only records the time.
+        idle = []
+        for _ in range(200):
+            start = time.perf_counter()
+            t.follow()
+            idle.append((time.perf_counter() - start) * 1000)
+        target, depth = "", -1
+        for here, folders, names in os.walk(path):
+            folders[:] = [f for f in folders if not f.startswith(".")]
+            level = here[len(path):].count(os.sep)
+            if names and level > depth:
+                target, depth = os.path.join(here, sorted(names)[0]), level
+        start = time.perf_counter()
+        t.reveal_path(target)
+        t.draw()
+        revealed = (time.perf_counter() - start) * 1000
+        times = []
+        for _ in range(50):
+            start = time.perf_counter()
+            reveal.announce(home, target)
+            times.append((time.perf_counter() - start) * 1000)
+        return min(idle), revealed, statistics.mean(times)
+    finally:
+        os.environ.pop("HERDR_SOCKET_PATH", None)
+        os.environ.pop("HERDR_TAB_ID", None)
+
+
 def tree_key(path, home):
     """The time of one key in the tree (move down, and draw), as the mean of
     200 keys, and the worst one."""
@@ -981,6 +1023,11 @@ def main():
         print(f"RESULT tree_repo files={count}")
         print(f"RESULT tree_first_frame_ms={best(tree_first_frame, repo, home):.2f}")
         print(f"RESULT tree_expand_biggest_folder_ms={best(tree_expand, repo, home):.2f}")
+        if reveal is not None:
+            idle, revealed, announced = min((tree_follow(repo, home) for _ in range(3)), key=lambda r: r[1])
+            print(f"RESULT tree_follow_idle_ms={idle:.4f} (each 0.5 s while idle: one stat)")
+            print(f"RESULT tree_follow_reveal_ms={revealed:.2f} (open the folders down to the file, make the rows, and draw)")
+            print(f"RESULT viewer_announce_ms={announced:.3f} (the viewer writes its path, after its first frame)")
         mean, worst = min((tree_key(repo, home) for _ in range(3)), key=lambda r: r[0])
         print(f"RESULT tree_key_ms mean={mean:.3f} max={worst:.3f} (a key and its frame)")
         opened, closed = min((tree_click(repo, home) for _ in range(3)), key=lambda r: r[0])

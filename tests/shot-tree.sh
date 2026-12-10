@@ -4,7 +4,7 @@
 # viewer, and the search (/) of the tree. It presses the real keys: Ctrl+Shift+B
 # opens the tree. The files go to tests/.work/shots, and their names start with
 # tree-. Run it in the background with a log, and look at each file.
-# SHOTS=search or SHOTS=click takes only that part.
+# SHOTS=search, SHOTS=click, or SHOTS=reveal takes only that part.
 # Usage: tests/shot-tree.sh
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
@@ -40,6 +40,14 @@ if [ "${SHOTS:-all}" = all ] || [ "${SHOTS:-all}" = click ]; then
   # One click on an open folder closes it.
   click_row 2
   shot tree-click-close
+fi
+if [ "${SHOTS:-all}" = all ] || [ "${SHOTS:-all}" = reveal ]; then
+  # Quick open shows a file that is deep in the project: the tree opens the folders down to it.
+  WAIT=2 key alt+space
+  WAIT=2 key f
+  type_only 'checkout'
+  WAIT=3 key Return
+  shot tree-reveal
 fi
 echo "RESULT exit=${status:-0}"
 exit "${status:-0}"

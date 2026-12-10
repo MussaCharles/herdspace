@@ -73,6 +73,7 @@ The look of these screens has one setting for each choice, and the palette has a
 | Choose whether the viewer paints its background | `hopen --background auto`, `on`, or `off` |
 | Choose how the viewer shows the git changes (backgrounds and deleted lines, backgrounds only, or the strip only) | `hopen --diff full`, `colors`, or `strip`, or `D` in the viewer |
 | Show or hide the path at the top of the viewer, the folder view, and the reader | `hopen --breadcrumbs on` or `off` |
+| Make the project tree follow the file of the viewer, or not (default on) | `hopen --auto-reveal on` or `off` |
 | Change how many lines the viewer scrolls past the end of the file (default 3) | `hopen --scroll-past 5`, `hopen --scroll-past 0` for none |
 
 The light or dark mode, the Herdr theme, and the accent color have their own commands: see "Change the prefix key, the theme, or the accent color" below.
