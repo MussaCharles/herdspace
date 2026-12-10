@@ -27,6 +27,10 @@ UI_MATCH = "#ffffff"
 UI_MARK = "#50fa7b"
 # The background of the status lines. None: UI_ROW. The Neovim style sets it (StatusLine).
 UI_STATUS = None
+# The lazygit look (mode.py) draws a rounded frame around each screen (pager.py).
+# FRAME turns it on, and UI_FOCUS is the color of the border of the pane with the focus.
+FRAME = False
+UI_FOCUS = "#50fa7b"
 
 GROUP_COLORS = {
     "Projects": "#50fa7b",

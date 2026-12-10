@@ -41,7 +41,7 @@ USAGE = """Usage: hopen <session> [--template NAME] [--file PATH] [--no-attach] 
        hopen --scroll-past [0-20]
        hopen --diff [full|colors|strip]
        hopen --theme [herdr|NAME]
-       hopen --syntax-style [herdspace|neovim]
+       hopen --syntax-style [herdspace|neovim|lazygit]
        hopen --background [auto|on|off]
        hopen --palette
        hopen --version"""

@@ -28,7 +28,7 @@ hopen --theme gruvbox
 
 ## Choose the syntax style
 
-The style `herdspace` uses the colors of your theme. The style `neovim` looks like Neovim with LazyVim, and needs no Neovim. Choose with "Layout: Choose the syntax colors of the viewer: the herdspace style or the Neovim style", or run `hopen --syntax-style neovim`. `hopen --background auto`, `on`, or `off` chooses whether the screens paint their background.
+The style `herdspace` uses the colors of your theme. The style `neovim` looks like Neovim with LazyVim, and needs no Neovim. The style `lazygit` looks like lazygit: a frame around each pane, a blue chosen row, and git codes before the names. Choose with "Layout: Choose the syntax colors of the viewer", or run `hopen --syntax-style lazygit`. `hopen --background auto`, `on`, or `off` chooses whether the screens paint their background.
 
 ![The viewer in the Neovim style](../media/viewer-style-neovim.png)
 
@@ -47,5 +47,6 @@ Each one has an action in the Layout group of the palette. The text size belongs
 
 - [Theme and colors](../look.md): the modes, the themes, the colors, and what stays after an update.
 - [The Neovim style](../files.md#the-neovim-style)
+- [The lazygit style](../files.md#the-lazygit-style)
 - [File icons](../files.md#file-icons)
 - [Change the text size](../layout.md#change-the-text-size)

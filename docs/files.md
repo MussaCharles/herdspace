@@ -12,7 +12,7 @@ herdspace reads files in its own programs, and your editor edits them. The readi
 - [Git changes as colors](#git-changes-as-colors), in the gutter and as backgrounds.
 - [The folder view](#view-a-folder) and [the project tree](#the-project-tree), with [file icons](#file-icons).
 - [The path at the top](#the-path-at-the-top) and [scroll past the end](#scroll-past-the-end).
-- [The syntax style](#the-neovim-style): the herdspace colors, or a look like Neovim with LazyVim. It is a choice of colors only, and herdspace installs no Neovim.
+- [The syntax style](#the-neovim-style): the herdspace colors, a look like Neovim with LazyVim, or a look like lazygit (see [the lazygit style](#the-lazygit-style)). It is a choice of colors only, and herdspace installs no Neovim.
 - [The editor that you choose](#edit-a-file), for changes. [Why a viewer and not an editor](#why-a-viewer-and-not-an-editor) gives the reason.
 
 ## Why a viewer and not an editor
@@ -311,6 +311,18 @@ The Neovim style changes four things:
 - The speed. The Neovim style colors a line with the finer kinds only when the line shows. A full-screen frame (50 rows of 200 columns) takes about 0.4 ms and a frame of a scroll takes about 0.07 ms, against 0.3 ms and 0.03 ms in the herdspace style.
 
 `hopen --background auto|on|off` sets the painted background on its own, in either style: `auto` (the default) paints in the Neovim style and keeps the background of the terminal in the herdspace style, `on` paints in both, and `off` paints in neither. `HOPEN_BACKGROUND` wins over the saved choice (`~/.config/hopen/background`), and the palette action "Layout: Choose whether the viewer paints its background" sets it. A screen that is open takes a new style or background in about a second, with no restart.
+
+### The lazygit style
+
+`hopen --syntax-style lazygit` gives the viewer, the folder list, the project tree, and the Markdown reader the look of lazygit, for people who are used to it. It needs no lazygit. It keeps the colors of your theme and the background of your terminal. It changes five things:
+
+- The frame. Each pane has a rounded border with a title at the top left (`Files` for the tree, the name of the folder or the file for the others) and the place at the bottom right (`3 of 40`). The border is bold green when the pane has the focus and dim when it does not. The viewer and the reader ask the terminal for focus reports, which Herdr sends, so the border follows the focus. The border takes one row and one column on each side. A pane with fewer than 8 rows or 24 columns has no frame. The picker menus have no frame.
+- The chosen row. It has a blue background that is the blue of your theme, mixed with the background until the text and the git colors stay readable on it.
+- The git codes. The tree and the folder list show the two letters of git before the name (` M`, `A `, `MM`, `??`). The first letter is the index, in green. The second is the work tree, in red. An untracked file or a conflict is red, and an ignored entry is dim.
+- The diff colors. The viewer shows an added line on dark green and a removed line on dark red, with a stronger color on the changed characters. These are the colors of `delta`, the pager of lazygit.
+- The mouse. A click counts inside the frame, so the first row of a pane is the row under its top border.
+
+The palette action "Layout: Choose the syntax colors of the viewer" shows a sample of each style. A screen that is open takes the new style in about a second.
 
 ### Scroll past the end
 

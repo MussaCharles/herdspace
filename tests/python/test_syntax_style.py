@@ -273,10 +273,10 @@ class SettingTest(Isolated):
 
     def test_the_menu_of_the_palette_shows_a_sample_of_each_style(self):
         rows = look.style_rows("herdspace", "tokyo-night", True)
-        self.assertEqual([r.split("\t")[0] for r in rows.split("\n")], ["herdspace", "herdspace", "neovim", "neovim"])
+        self.assertEqual([r.split("\t")[0] for r in rows.split("\n")], ["herdspace", "herdspace", "neovim", "neovim", "lazygit", "lazygit"])
         self.assertIn("\033[48;2;26;27;38m", rows, "the Neovim sample has the background of its scheme")
         self.assertIn("(now)", rows)
-        self.assertEqual(len(look.style_rows("neovim", "tokyo-night", False).split("\n")), 2, "no samples without color")
+        self.assertEqual(len(look.style_rows("neovim", "tokyo-night", False).split("\n")), 3, "no samples without color")
         self.assertEqual(mode.STYLE, "herdspace", "a sample does not change the style")
 
 

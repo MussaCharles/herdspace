@@ -6,6 +6,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Added
 
+- A third syntax style, `lazygit` (`hopen --syntax-style lazygit`, or the palette action "Layout: Choose the syntax colors of the viewer"), next to `herdspace` and `neovim`. It gives the viewer, the folder list, the project tree, and the reader a rounded frame with a title and the place (green with the focus, dim without), a blue chosen row, the two-letter git codes before the names, and the diff colors of `delta`. It keeps the colors of your theme. See [the lazygit style](docs/files.md#the-lazygit-style).
 - Task guides in `docs/guides/` (for example `folders.md` and `viewer.md`), one for each feature area (folders and the project tree, the viewer, Markdown, workspaces and Open, panes and layouts, sessions, coding agents, git, the palette and quick open, your editor, themes and looks, tools in panes and popups, and updating and removing). Each guide walks one job from start to end and links the reference pages. `docs/guides/README.md` lists them, `tests/test-guides.sh` fails when the index and the folder differ, and the user skill sends an agent to the guides first for a how-to question.
 - The docs gate: a pull request that changes what the docs describe must update the reference page and the guide of its area, and a release waits until every changelog entry matches the docs. `tools/release.sh --preflight` runs `tools/check-docs-gate.sh`, and `AGENTS.md` and the skills describe the manual step.
 

@@ -69,7 +69,7 @@ The look of these screens has one setting for each choice, and the palette has a
 | The person wants to | Run |
 |---------------------|-----|
 | Use another theme than the theme of Herdr | `hopen --theme NAME` (`hopen --theme herdr` follows Herdr again) |
-| Choose the syntax style of the viewer (the colors of the theme, or the look of Neovim with its color scheme) | `hopen --syntax-style herdspace` or `neovim` |
+| Choose the syntax style of the viewer (the colors of the theme, the look of Neovim with its color scheme, or the look of lazygit with a frame around each pane) | `hopen --syntax-style herdspace`, `neovim`, or `lazygit` |
 | Choose whether the viewer paints its background | `hopen --background auto`, `on`, or `off` |
 | Choose how the viewer shows the git changes (backgrounds and deleted lines, backgrounds only, or the strip only) | `hopen --diff full`, `colors`, or `strip`, or `D` in the viewer |
 | Show or hide the path at the top of the viewer, the folder view, and the reader | `hopen --breadcrumbs on` or `off` |
