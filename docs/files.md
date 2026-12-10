@@ -79,6 +79,8 @@ An older herdspace installed its own Neovim. The setup removes it at the update,
 
 `hopen --read FILE` shows a Markdown file, rendered, in the terminal. It shows the images of the file, and a table of contents on the left when the terminal is wide. The text fills the width of the window. It is a viewer and never changes the file. When the file changes, for example while an agent writes it, the reader shows the new text. The palette action "Files: Read a Markdown file, rendered" asks where it opens: in the popup, in a new pane on the right, on the left, below, or above, or in a new tab. The place of the last time comes first.
 
+Inline code (a path, a command, or a key in backticks, `<code>`, or `<kbd>`) shows in the code color with no background box, so that a page with many paths stays calm. A fenced code block keeps its box, which shows where the block starts and ends.
+
 The reader is the default for Markdown files. Quick open, the search, `ff`, and `fif` open a Markdown file in the reader, not in an editor. To open the file in your editor, press `e` in the reader, or `Ctrl+E` in place of Enter in quick open and in the search of the palette. To keep the editor for all Markdown files, set `export HOPEN_MARKDOWN=editor` in your shell.
 
 The reader keeps the place where you stopped in each file, and opens the file there the next time. It also keeps the width of the contents and the `w` mode for all files. It keeps them in `~/.cache/herdspace/reader/settings.json`.

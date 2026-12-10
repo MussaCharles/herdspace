@@ -141,7 +141,7 @@ def inline(text, style=""):
         here = style + "".join(tag_style)
         if m.group("code"):
             pieces.append((m.group("code_text").strip(" ") if m.group("code_text").strip() else m.group("code_text"),
-                           here + "\033[39m" + ui.sgr(ORANGE) + bg(CODE_BG)))
+                           here + "\033[39m" + ui.sgr(ORANGE)))
         elif m.group("img_src") is not None:
             pieces.append(("", ("img", m.group("img_src").strip("<>"), m.group("img_alt"), 0)))
         elif m.group("link_text") is not None:
@@ -169,7 +169,7 @@ def inline(text, style=""):
             elif name in ("em", "i"):
                 tag_style.append(ITALIC)
             elif name in ("code", "kbd"):
-                tag_style.append(ui.sgr(ORANGE) + bg(CODE_BG))
+                tag_style.append(ui.sgr(ORANGE))
             elif name == "a":
                 tag_style.append(ui.sgr(CYAN) + UNDERLINE + link_open(attrs(tag).get("href", "")))
             elif name in ("span", "sub", "sup"):

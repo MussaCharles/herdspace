@@ -41,7 +41,17 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(lines, ["Some bold, italic, code, gone, and a link *star*."])
         colored = markdown.render("**bold** `code`", 40).lines[0]
         self.assertIn(markdown.BOLD, colored)
-        self.assertIn(markdown.bg(markdown.CODE_BG), colored)
+        self.assertNotIn("\033[48;", colored)
+
+    def test_inline_code_html_and_kbd_have_no_background_box(self):
+        for text in ("`a/b.py`", "<code>a/b.py</code>", "<kbd>Ctrl</kbd>"):
+            line = markdown.render(text, 40).lines[0]
+            self.assertIn(markdown.ui.sgr(markdown.ORANGE), line)
+            self.assertNotIn("\033[48;", line)
+
+    def test_fenced_code_keeps_its_background_box(self):
+        lines = markdown.render("```\nx = 1\n```", 40).lines
+        self.assertTrue(any(markdown.bg(markdown.CODE_BG) in line for line in lines))
 
     def test_lists_nest_and_stay_tight(self):
         text = "- one\n- two\n  - nested\n- [x] done\n- [ ] open\n\n1. first\n2. second\n"
