@@ -7,7 +7,7 @@ Scope: quick open, find and search in the files, the editor that you choose, Mar
 herdspace reads files in its own programs, and your editor edits them. The reading features are:
 
 - [The Markdown reader](#read-a-markdown-file): rendered text, images, diagrams, a table of contents, and search. `m` shows the source.
-- [The code viewer](#view-a-file-of-code): syntax colors, line numbers, search, copy keys, mouse selection, and the [key table](#the-keys-of-the-viewer) with the inline git blame (`gb`).
+- [The code viewer](#view-a-file-of-code): syntax colors, line numbers, search, copy keys, mouse selection, and the [key table](keyboard-shortcuts.md#the-viewer) with the inline git blame (`gb`).
 - [Symbols, the outline, and folds](#symbols-the-outline-and-folds) of the viewer.
 - [Git changes as colors](#git-changes-as-colors), in the gutter and as backgrounds.
 - [The folder view](#view-a-folder) and [the project tree](#the-project-tree), with [file icons](#file-icons).
@@ -87,25 +87,7 @@ The reader keeps the place where you stopped in each file, and opens the file th
 
 ![The reader in a wide window: the text fills the width, and a search marks each match](media/reader-wide.png)
 
-| Action | Keys |
-|--------|------|
-| Scroll a line | `j`, `k`, the arrow keys, or the mouse wheel |
-| Scroll a page, or half a page | `Space` and `b`, or `d` and `u` |
-| Go to the top, or the end | `g`, `G` |
-| Go to the next, or the previous heading | `]`, `[` |
-| Search, and go to the next or the previous result | `/`, then `n` or `N`. `Esc` clears the search. |
-| Show or hide the contents | `t`, or click the arrow `«` at the bottom of the contents, or `»` at the bottom left |
-| Move in the contents: the text follows the chosen heading | `h` or `Tab`, then `j` and `k`, `d` and `u`, `g` and `G`. Or click a heading. |
-| Go back to the text | `l`, `Enter`, `Tab`, or `Esc` |
-| Make the contents narrower, or wider | `<`, `>`, or drag the line beside the contents with the mouse |
-| Show the text at most 100 cells wide, or fill the window again | `w` |
-| Make the images and diagrams bigger, or smaller | `+` (or `=`), `-` |
-| Follow a link | Click it, or press `o`, then the letter on the link |
-| Go back, or forward again, after a link | `Alt+Left` or `Backspace`, `Alt+Right`, a click on `‹` or `›` on the status line, or the back and forward buttons of a mouse |
-| Show a folder of the path at the top, in the folder view | Click the folder |
-| Open the file in the editor | `e` |
-| Show the keys | `?` |
-| Quit | `q` |
+Every key of the reader is in the [keyboard shortcuts page](keyboard-shortcuts.md#the-markdown-reader). `F1` or `?` shows them in a box.
 
 A link opens where it points. A link to a Markdown file of the project, for example `docs/setup.md#update`, opens that file in the same reader, at the heading. A link to a heading of the same file, for example `#update`, goes to the heading. A link to another file, for example a script, opens in the editor, as quick open does. A web link opens in the browser when the reader runs on your computer. Over SSH, the server has no browser, so the reader copies the link to your clipboard, and you paste it in your browser. Herdr does not pass a web link on to Ghostty, so a `Cmd` click on a link does not work inside Herdr. The reader keeps the files that you left, as a browser does: back and forward go through them, and a new link drops the forward steps.
 
@@ -179,36 +161,7 @@ The viewer keeps the place where you stopped in each file, and the choice of `c`
 
 ![The inline git blame of the chosen line: the author, the age, and the subject of the commit](media/viewer-blame.png)
 
-| Action | Keys |
-|--------|------|
-| Scroll a line | `j`, `k`, the arrow keys, or the mouse wheel |
-| Scroll a page, or half a page | `Space` and `b`, or `d` and `u` |
-| Go to the top, or the end | `g`, `G` |
-| Move the text to the left or the right, for long lines | `h` and `l`, the left and right arrow keys, or the wheel with `Shift`. `0` goes back to the start of the lines. |
-| Go to the next, or the previous change | `]`, `[` |
-| Show the changes since the last commit, or only the changes that are not staged | `c` |
-| Go to a line | `:` or `Ctrl+G`, then the number and `Enter`. `$` is the last line, and `+20` and `-20` go 20 lines down and up from the chosen line. |
-| Go to a symbol (a function, a class, a heading) | `gs`, then type to filter the list, `Up` and `Down` to move, and `Enter` to go. The palette action "Files: Go to a symbol in the viewer" does the same. In the Markdown reader, `gs` lists the headings. |
-| Go to the next, or the previous symbol of the top level | `]]`, `[[` (a single `]` or `[` is still the next change) |
-| Show or hide the outline, a pane of the symbols at the right | `go`. It marks the symbol of your place. `Tab` moves the focus to the outline and back, `j` and `k` choose, `Enter` goes, `Esc` gives the focus back, and a click goes to a symbol. The palette action "Files: Show or hide the outline of the viewer" does the same. |
-| Show or hide the git blame of the chosen line (who changed it, and when), or show its commit | `gb` shows the author, the age, and the subject of the commit in dim text after the line, `gB` shows the commit with its message and the diff for this file (`q` comes back). `Not committed yet` marks a line that no commit holds. git runs once in a thread after the first frame and again after a change on disk or in git. The choice is kept. The palette actions "Files: Show or hide the git blame of the line in the viewer" and "Files: Show the commit of the line in the viewer" press these keys. |
-| Close, open, or toggle the fold under your place | `zc`, `zo`, `za` |
-| Close, or open, all folds | `zM`, `zR`. The palette actions "Files: Close all folds in the viewer" and "Files: Open all folds in the viewer" do the same. |
-| Search forward, or backward | `/` or `?`, then the text and `Enter`. The matches show while you type, and `Esc` puts everything back. An empty answer repeats the last search. |
-| Go to the next, or the previous match | `n`, `N` (`n` goes on in the direction of the last search). `Esc` clears the search. |
-| Go back, or forward again, after a jump | `Backspace` or `Alt+Left`, `Alt+Right`, or the back and forward buttons of a mouse |
-| Choose a line | Click it |
-| Show a folder of the path at the top, in the folder view | Click the folder |
-| Keep this file in its own pane, when the tree opened the viewer (the tree opens its next file in a new pane) | `p` |
-| Copy the path of the file | `yp` (absolute) or `yP` (relative to the folder where the viewer runs) |
-| Copy `path:line` of the chosen line (with no chosen line, the fourth line of the screen, where a jump puts its line) | `yl` (absolute) or `yL` (relative) |
-| Copy the text of the chosen line | `yy` |
-| Select text with the mouse, and copy it | Drag with the left button. The text copies when you let go of the button. A double click selects a word, and a triple click selects a line. Drag past the top or the bottom to scroll. `Esc`, or a click with no drag, clears the selection. `Shift` with the drag leaves the selection to the terminal. |
-| Select lines, and copy them | `v` starts at the chosen line, `j`, `k`, `Space`, `b`, `d`, `u`, `g`, `G`, or a click move the end, `y` copies the text, `l` or `L` copy `path:first-last`, and `Esc` or `v` stop |
-| Open the file in the editor, at the chosen line | `e` |
-| Load the file again | `r` |
-| Show the keys | `F1` or `g?` |
-| Quit | `q` |
+Every key of the viewer is in the [keyboard shortcuts page](keyboard-shortcuts.md#the-viewer). `F1` or `g?` shows them in a box.
 
 A long line goes past the right side of the window, and a `›` at its end shows that it goes on. The viewer colors at most the first 5,000 characters of a line, so that a file with one very long line, such as minified JavaScript, stays fast. It does not open a file larger than 256 MB. When the output is a pipe or a file, `hopen --view FILE` prints the file with no pager, as `cat` does.
 
@@ -226,20 +179,7 @@ The list shows at once, also for a large folder. It reads only one level of the 
 
 Quick open for folders shows the chosen folder in this list by default. See [Quick open a folder](hopen.md#quick-open-a-folder). The palette action "Files: View the files of this folder, with their git changes" shows the current folder, and asks where the list opens.
 
-| Action | Keys |
-|--------|------|
-| Move the cursor | `j`, `k`, the arrow keys, or the mouse wheel |
-| Move a page, or half a page | `Space` and `b`, or `d` and `u` |
-| Go to the first, or the last entry | `g`, `G` |
-| Show a file, or go into a folder | `Enter`, `l`, the right arrow key, or a click on the entry |
-| Go to a folder of the path at the top | Click the folder |
-| Go up to the folder above | `h`, `Backspace`, `-`, the left arrow key, or the back button of a mouse |
-| Search the names, and go to the next or the previous match | `/`, then `n` or `N`. `Esc` clears the search. |
-| Show or hide the ignored entries | `i` |
-| Open the chosen file, or the folder, in the editor | `e` |
-| Read the folder again | `r` |
-| Show the keys | `?` |
-| Quit | `q` |
+Every key of the folder view is in the [keyboard shortcuts page](keyboard-shortcuts.md#the-folder-view). `F1` or `?` shows them in a box.
 
 When the output is a pipe or a file, `hopen --view FOLDER` prints the names, one on each line.
 
@@ -263,23 +203,7 @@ Press `b` to show only the files that the branch changed, with their line counts
 
 The tree shows at once, also in a large repository, and it never waits for git. It reads only the folders that you open, with no walk of the whole repository. git runs in the background, and the colors, the letters, and the counts show when git is done. The first frame shows no color until then. After a change on the disk or in git, the tree reads again only the open folders that changed, and waits until a burst of changes has stopped, so that a burst makes one refresh. It sees a change of a file that shows on the screen. Press `r` to read everything again, for example for a change of a file that is out of sight.
 
-| Action | Keys |
-|--------|------|
-| Move the cursor | `j`, `k`, the arrow keys, or the mouse wheel |
-| Move a page, or half a page | `Space` and `Ctrl+B`, or `Ctrl+D` and `u` |
-| Go to the first, or the last row | `g`, `G` |
-| Open a folder, or go into an open folder | `l`, or the right arrow key |
-| Close a folder, or go to the folder above | `h`, or the left arrow key |
-| Open a file, or open or close a folder | `Enter`, or one click on the row |
-| Open the file in a pane of its own, that later `Enter` keys do not reuse | `p` |
-| Copy the path of the row, or the path from the top of the tree | `yp`, `yP` |
-| Open the file in a pane that you choose | `o` |
-| Show the git diff of the file | `d` |
-| Show the files that the branch changed, or the whole tree | `b` |
-| Find a file of the project (quick open), in a wider tree pane | `/` |
-| Read the folders and git again | `r` |
-| Show the keys | `?` |
-| Close the tree | `q` |
+Every key of the tree is in the [keyboard shortcuts page](keyboard-shortcuts.md#the-project-tree). `F1`, `?`, or `g?` shows them in a box.
 
 `hopen --tree-here [FOLDER]` shows the tree in the current terminal, with no pane. Outside Herdr, the tree cannot open a file or a diff in another pane.
 

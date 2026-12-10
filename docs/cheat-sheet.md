@@ -136,8 +136,8 @@ Each program of `hopen` has its own keys, and `F1` shows them in a box. These ke
 
 | Task | Keys |
 |------|------|
-| Show the keys of the program | `F1` (in the viewer also `g?`, in the others also `?`) |
-| Move, page, top, end | `j` `k`, `Space` `b`, `g` `G` (the tree: `Space` `PageUp`) |
+| Show the keys of the program. In a small pane the box has pages: `Space` next, `b` back. | `F1` (in the viewer also `g?`, in the others also `?`) |
+| Move, page, top, end | `j` `k`, `Space` `b` (or `Ctrl+F` `Ctrl+B`), `g` `G` (the tree: `Space` `PageUp`) |
 | Search, next, previous | `/`, `n`, `N` (the viewer searches backward with `?`) |
 | Go to a line, a symbol, or a heading | `:` (viewer), `gs` (viewer and reader) |
 | Next, previous change of git | `]`, `[` (the viewer) |

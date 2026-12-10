@@ -88,7 +88,7 @@ class ListTest(Base):
 
     def test_the_help_box(self):
         for key in ("f1", "?"):
-            v = screen(folder.FolderView(self.work, self.home))
+            v = screen(folder.FolderView(self.work, self.home), 24)
             v.handle(key)
             self.assertTrue(v.helping)
             self.assertIn("this help", PLAIN.sub("", v.help_over()))

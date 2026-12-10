@@ -14,7 +14,7 @@ Goal: read a file of code, and check what an agent changed. The viewer never cha
 
 ![The code viewer: syntax colors, and the git changes as colors, with a removed line in red](../media/viewer.png)
 
-Press `F1` or `g?` at any time to show the keys in a box. Press `q` to quit.
+Press `F1` or `g?` at any time to show the keys in a box. In a small pane the box has pages: `Space` shows the next page, and `b` the page before. Press `q` to quit.
 
 ## Move and search
 
@@ -62,7 +62,7 @@ Run `hopen --syntax-style neovim` for the look of Neovim, or `herdspace` for the
 ## Go further
 
 - [View a file of code](../files.md#view-a-file-of-code): every detail.
-- [The keys of the viewer](../files.md#the-keys-of-the-viewer): the full key table.
+- [The keys of the viewer](../keyboard-shortcuts.md#the-viewer): the full key table.
 - [Symbols, the outline, and folds](../files.md#symbols-the-outline-and-folds)
 - [Git changes as colors](../files.md#git-changes-as-colors)
 - [The path at the top](../files.md#the-path-at-the-top) and [scroll past the end](../files.md#scroll-past-the-end)

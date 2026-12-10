@@ -114,8 +114,9 @@ These keys of Herdr also work with the prefix, and herdspace does not change the
 | Copy mode | `Alt+Space`, then `[` |
 | Show every active key | `Alt+Space`, then `?` |
 | Leave, and keep every program running | `Alt+Space`, then `Q` |
+| Open the scrollback of the pane in `$EDITOR` | `Alt+Space`, then `Shift+E` |
 
-`Alt+Space`, then `E` is a key that both Herdr and herdspace use: Herdr has it for the scrollback in `$EDITOR`, and the herdspace configuration binds it to the project tree. See [Keys in conflict](#keys-in-conflict).
+`Alt+Space`, then `E` is a key that both Herdr and herdspace want. Herdr has it by default for the scrollback in `$EDITOR`. The herdspace configuration binds it to the project tree, and a key that a configuration binds wins over a default key of Herdr. So `E` shows the tree, and the herdspace configuration moves the scrollback in `$EDITOR` to `Alt+Space`, then `Shift+E` (the setting `edit_scrollback`). See [Keys in conflict](#keys-in-conflict).
 
 ## The prefix key
 
@@ -137,34 +138,34 @@ The [cheat sheet](cheat-sheet.md) has every key for daily use. The [keyboard doc
 
 ## The viewer
 
-`hopen --view FILE` shows a file of code. It never changes the file. `F1` or `g?` shows these keys in a box. The key `?` is the search backward here, so it is not the help key. The [files guide](files.md#view-a-file-of-code) explains each feature.
+`hopen --view FILE` shows a file of code. It never changes the file. `F1` or `g?` shows these keys in a box. In a window of 80 columns or more, the box has two columns. When the keys do not fit in a small pane, the box has pages: `Space` shows the next page, `b` the page before, and any other key closes the box. The key `?` is the search backward here, so it is not the help key. The [files guide](files.md#view-a-file-of-code) explains each feature.
 
 | Task | Keys |
 |------|------|
-| Move one line, a page, or half a page | `j` and `k`, `Space` and `b`, `d` and `u` (or the arrow keys and the wheel) |
+| Move one line, a page, or half a page | `j` and `k`, `Space` and `b`, `d` and `u` (or the arrow keys and the wheel). `Ctrl+F` and `Ctrl+B` also move a page, and `Ctrl+D` and `Ctrl+U` half a page, as in every screen of `hopen`. |
 | Go to the top, or the end | `g`, `G` |
-| Move the text left or right, or to the start of the line | `h` and `l`, `0` |
+| Move the text left or right, or to the start of the line | `h` and `l`, the left and right arrow keys, or the wheel with `Shift`. `0` goes back to the start. |
 | Go to a line | `:` or `Ctrl+G`, then the number. `$` is the last line, and `+20` and `-20` move from the chosen line. |
-| Search forward, or backward | `/`, `?`. An empty answer repeats the last search. |
-| Next, or previous match | `n`, `N` |
+| Search forward, or backward | `/`, `?`, then the text and `Enter`. The matches show while you type, and `Esc` puts everything back. An empty answer repeats the last search. |
+| Next, or previous match | `n`, `N` (`n` goes on in the direction of the last search) |
 | Clear the search and the selection | `Esc` |
 | Next, or previous change of git | `]`, `[` |
 | Show the changes since the last commit, or only the changes that are not staged | `c` |
 | Change the diff colors: full, colors only, or strip only | `D` |
-| Go to a symbol (a function, a class, a heading) | `gs`, then type, `Up` and `Down`, `Enter` |
+| Go to a symbol (a function, a class, a heading) | `gs`, then type to filter the list, `Up` and `Down` to move, and `Enter` to go. In the reader, `gs` lists the headings. |
 | Next, or previous symbol of the top level | `]]`, `[[` |
-| Show or hide the outline pane | `go`. `Tab` moves the focus to it and back. In the pane: `j`, `k`, `Enter`, `Esc`. |
+| Show or hide the outline pane, a pane of the symbols at the right | `go`. It marks the symbol of your place. `Tab` moves the focus to it and back. In the pane: `j`, `k`, `Enter` (go), `Esc` (give the focus back), or a click. |
 | Close, open, or toggle the fold under your place | `zc`, `zo`, `za` |
-| Close, or open, all folds | `zM`, `zR` |
-| Show or hide the git blame of the chosen line, or show its commit | `gb`, `gB` |
+| Close, or open, all folds | `zM`, `zR` (also palette actions) |
+| Show or hide the git blame of the chosen line (who changed it, and when), or show its commit | `gb` shows the author, the age, and the subject after the line, and `gB` shows the commit with its message and the diff of this file (`q` comes back). The choice is kept. |
 | Copy the path, absolute or relative | `yp`, `yP` |
-| Copy `path:line`, absolute or relative | `yl`, `yL` |
+| Copy `path:line`, absolute or relative (with no chosen line, the fourth line of the screen) | `yl`, `yL` |
 | Copy the text of the chosen line | `yy` |
-| Select lines, then copy the text, or copy `path:first-last` | `v`, then `j` and `k`, then `y` or `l` (`Esc` stops) |
-| Select with the mouse, and copy when you let go | Drag. `Shift` with the drag leaves the selection to the terminal. |
+| Select lines, then copy the text, or copy `path:first-last` | `v` starts at the chosen line. `j`, `k`, `Space`, `b`, `d`, `u`, `g`, `G`, or a click move the end. `y` copies the text, `l` or `L` copy `path:first-last`, and `Esc` or `v` stop. |
+| Select with the mouse, and copy when you let go | Drag with the left button. A double click selects a word, and a triple click selects a line. Drag past the top or the bottom to scroll. `Esc`, or a click with no drag, clears the selection. `Shift` with the drag leaves the selection to the terminal. |
 | Choose a line, or go to a folder of the path at the top | Click |
-| Go back, or forward, after a jump or a file change | `Backspace` or `Alt+Left`, `Alt+Right` |
-| Keep the file in its own pane (when the tree opened it) | `p` |
+| Go back, or forward, after a jump or a file change | `Backspace` or `Alt+Left`, `Alt+Right`, or the back and forward buttons of a mouse |
+| Keep the file in its own pane (when the tree opened the viewer, its next file opens in a new pane) | `p` |
 | Edit the file at the chosen line | `e` |
 | Load the file again | `r` |
 | Show a Markdown file rendered, in the reader | `m` |
@@ -177,14 +178,14 @@ The [cheat sheet](cheat-sheet.md) has every key for daily use. The [keyboard doc
 
 | Task | Keys |
 |------|------|
-| Move one row, a page, or half a page | `j` and `k`, `Space` and `b`, `d` and `u` |
+| Move one row, a page, or half a page | `j` and `k` (or the arrow keys and the wheel), `Space` and `b`, `d` and `u` |
 | Go to the first, or the last row | `g`, `G` |
 | Show a file in the viewer, or go into a folder | `Enter`, `l`, the right arrow, or a click on the chosen row |
-| Go up a folder | `h`, the left arrow, `Backspace`, or `-` |
+| Go up a folder, with the cursor on the folder that you came from | `h`, the left arrow, `Backspace`, `-`, or the back button of a mouse |
 | Search the names, and go to the next or the previous match | `/`, then `n` and `N`. `Esc` clears the search. |
 | Show or hide the ignored files | `i` |
 | Go to a folder of the path at the top | Click the folder |
-| Edit the file, or load the list again | `e`, `r` |
+| Edit the chosen file or folder, or load the list again | `e`, `r` |
 | Show the keys, or quit | `F1` or `?`, `q` |
 
 ## The Markdown reader
@@ -198,16 +199,17 @@ The [cheat sheet](cheat-sheet.md) has every key for daily use. The [keyboard doc
 | Search, next match, previous match | `/`, `n`, `N`. `Esc` clears the search. |
 | Next, or previous heading | `]`, `[` |
 | Go to a heading from a list | `gs` |
-| Show or hide the contents | `t` |
-| Move the focus to the contents, then move in it, go, or come back | `h` or `Tab`, then `j` and `k`, `Enter`, `Esc` or `Tab` |
-| Make the contents wider, or narrower | `>`, `<` |
-| Make the text narrow, or let it fill the window | `w` |
-| Make the images bigger, or smaller | `+`, `-` |
-| Open a link | `o`, then the letters that show beside the link |
+| Show or hide the contents | `t`, or click the arrow `«` at the bottom of the contents, or `»` at the bottom left |
+| Move in the contents: the text follows the chosen heading (or click a heading) | `h` or `Tab`, then `j` and `k`, `d` and `u`, `g` and `G` |
+| Go back to the text | `l`, `Enter`, `Tab`, or `Esc` |
+| Make the contents wider, or narrower | `>`, `<`, or drag the line beside the contents with the mouse |
+| Show the text at most 100 cells wide, or let it fill the window again | `w` |
+| Make the images and diagrams bigger, or smaller | `+` (or `=`), `-` |
+| Follow a link | Click it, or press `o`, then the letters that show beside the link |
 | Copy the path, `path:line`, the text, or the Markdown source | `yp` and `yP`, `yl` and `yL`, `yy`, `ys` |
 | Select lines, or select with the mouse | `v`, drag |
 | Show the Markdown source in the viewer | `m` |
-| Go back, or forward, after a link | `Backspace` or `Alt+Left`, `Alt+Right` |
+| Go back, or forward, after a link | `Backspace` or `Alt+Left`, `Alt+Right`, a click on `‹` or `›` on the status line, or the back and forward buttons of a mouse |
 | Edit the file, or load it again | `e`, `r` |
 | Show the keys, or quit | `F1` or `?`, `q` |
 
@@ -217,16 +219,16 @@ The [cheat sheet](cheat-sheet.md) has every key for daily use. The [keyboard doc
 
 | Task | Keys |
 |------|------|
-| Move one row, a page, or half a page | `j` and `k`, `Space` and `PageUp`, `Ctrl+D` and `u` |
+| Move one row, a page, or half a page | `j` and `k` (or the arrow keys and the wheel), `Space` and `PageUp` (`Ctrl+F` and `Ctrl+B` also page), `Ctrl+D` and `u` (`Ctrl+U` too) |
 | Go to the first, or the last row | `g`, `G` |
-| Open a folder, or close it | `l` or the right arrow, `h` or the left arrow |
+| Open a folder (or go into an open one), or close it (or go to the folder above) | `l` or the right arrow, `h` or the left arrow |
 | Open or close a folder, or show a file in the viewer pane that the tree reuses | `Enter`, or a click on the chosen row |
 | Keep a file in its own pane | `p` |
 | Open a file, and choose where | `o` |
 | Show the git diff of a file, in a pane on the right | `d` |
 | Show the files that changed against the default branch, or go back to the tree | `b` |
 | Find a file (this runs quick open) | `/` |
-| Copy the path, or the path from the top of the tree | `yp`, `yP` |
+| Copy the path of the row, or the path from the top of the tree | `yp`, `yP` |
 | Load the tree again | `r` |
 | Show the keys, or close the tree | `F1`, `?`, or `g?`, `q` |
 
@@ -264,6 +266,10 @@ Outside Herdr, there is no pane to open, so these keys do nothing.
 
 Some keys have a different meaning in two programs. These are the places where the same key does different things.
 
+The moving keys are the same in the viewer, the folder view, the reader, and the tree: `j` and `k`, `Space` and `Ctrl+F` for a page down, `Ctrl+B` and `PageUp` for a page up, `Ctrl+D` and `Ctrl+U` for half a page, `g` and `G`, and the arrow keys. A test checks the control keys in the tree and the folder view. `e`, `r`, `q`, and `F1` also mean the same in all of them.
+
+herdspace keeps a key that Neovim, less, or lazygit users know, and does not change it to make two screens equal. The viewer keeps `?` for the search backward (as in Vim and less), and the tree keeps `d` and `b` for the git diff and the branch changes (as in lazygit, where a key names an action). In the tree, `d` and `b` are not paging keys, so use `Ctrl+D` and `Ctrl+B` there. The keys below stay different on purpose, and each row says where.
+
 | Key | What it does | Where |
 |-----|--------------|-------|
 | `?` | Search backward | Viewer. Its help is `F1` or `g?`. |
@@ -284,7 +290,7 @@ Some keys have a different meaning in two programs. These are the places where t
 | `/` | Search the text | Viewer and reader |
 | `/` | Search the names | Folder view |
 | `/` | Find a file with quick open | Project tree |
-| `Alt+Space`, then `E` | Show the project tree (herdspace) | Herdr. Herdr also has this key for the scrollback in `$EDITOR`. Use `Cmd+B` (Linux: `Ctrl+Shift+B`) for the tree. |
+| `Alt+Space`, then `E` | Show the project tree (herdspace) | Herdr. The herdspace binding wins over the default of Herdr (the scrollback in `$EDITOR`), which moved to `Alt+Space`, then `Shift+E`. |
 | `Alt+Space` | The prefix of herdspace | Raycast, Alfred, and the window menu of GNOME and KDE also use it. See [The prefix key](#the-prefix-key). |
 | `Cmd+E`, `Cmd+Shift+G`, `Cmd+J` | A Ghostty action with a selection or an open search | Ghostty gets the key first in these cases. See [The keys that change](#the-keys-that-change). |
 

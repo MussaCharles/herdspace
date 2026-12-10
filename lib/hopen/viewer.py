@@ -1300,8 +1300,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         if not (isinstance(key, tuple) and key[0] in ("wheel", "hwheel")):
             self.target = None  # A key stops a wheel scroll where it is.
         if self.helping:
-            self.helping = False
-            return True
+            return self.help_key(key)
         if self.picker:
             self.picker_key(key)
             return True
@@ -1576,7 +1575,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         if not self.helping:
             return ""
         return outline.help_box(self.help_keys(), self.cols, self.rows, self.head, self.codes["head"] + cells.BOLD,
-                                ui.sgr(ui.UI_FG))
+                                ui.sgr(ui.UI_FG), self.help_page)
 
     def show_rendered(self):
         """m: show a Markdown file rendered, in the reader, at the same place.

@@ -71,7 +71,7 @@ The command palette opens a program beside the current pane. Press `Ctrl+V` (rig
 | Start a selection in copy mode | `v` or `Space` |
 | Copy in copy mode | `y` or `Enter` |
 | Leave copy mode | `q` or `Esc` |
-| Open the scrollback in `$EDITOR` | `alt+space`, `e` |
+| Open the scrollback in `$EDITOR`. Herdr has `alt+space`, `e` for this, but the herdspace configuration gives that key to the project tree and moves the scrollback to `shift+e`. | `alt+space`, `shift+e` |
 
 ## References
 

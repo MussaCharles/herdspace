@@ -9,7 +9,7 @@ Goal: get a tree of the folder on the left, and open its files on the right, as 
 ## Open the whole tree of the current folder
 
 1. Go to the pane that works in your project folder.
-2. Press `Cmd+B` on a Mac, or `Ctrl+Shift+B` on Linux. `Alt+Space`, then `E` also works. The palette action is "Layout: Show, focus, or hide the project tree on the left".
+2. Press `Cmd+B` on a Mac, or `Ctrl+Shift+B` on Linux. `Alt+Space`, then `E` also works (the scrollback in `$EDITOR` is on `Alt+Space`, then `Shift+E`). The palette action is "Layout: Show, focus, or hide the project tree on the left".
 3. The tree opens in a new pane on the left, and it has the focus. It opens the folders down to the folder of your pane.
 
 The tree starts at the top of the git repository that holds your folder. If the folder is in no repository, the tree starts at the folder itself. Each file shows its git state as a color and a letter at the right: `A` added, `M` changed, `?` not known to git, `D` deleted, `U` conflict, and `!` ignored.
@@ -25,7 +25,7 @@ The tree starts at the top of the git repository that holds your folder. If the 
 | Jump to the top or the end | `g`, `G` |
 | Find a file by name | `/` (quick open: the tree pane gets wider while you search) |
 | Copy the path of a row | `yp` (full path) or `yP` (from the top of the tree) |
-| Show the keys | `?`, `F1`, or `g?` |
+| Show the keys (in a small pane, `Space` shows the next page of the box) | `?`, `F1`, or `g?` |
 
 ## Open a file from the tree
 

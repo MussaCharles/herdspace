@@ -62,6 +62,10 @@ previous_workspace = "ctrl+up"
 next_workspace = "ctrl+down"
 cycle_pane_next = ["prefix+tab", "alt+up"]
 cycle_pane_previous = ["prefix+shift+tab", "alt+down"]
+# Herdr opens the scrollback in $EDITOR with the prefix, then e. The project tree
+# below takes that key (like Cmd+B), and a key of "keys.command" wins over a
+# default key of Herdr. So the scrollback moves to the prefix, then Shift+E.
+edit_scrollback = "prefix+shift+e"
 
 # The hopen command palette, like Ctrl+Shift+P in VS Code. Esc closes it.
 [[keys.command]]

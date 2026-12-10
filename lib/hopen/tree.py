@@ -864,8 +864,7 @@ class Tree(pager.Pager):
         """Act on KEY. Returns False to quit."""
         self.message = ""
         if self.helping:
-            self.helping = False
-            return True
+            return self.help_key(key)
         if isinstance(key, tuple):
             self.mouse(key)
             return True
