@@ -101,6 +101,7 @@ class ViewerTest(Base):
     def screen(self, cls, path):
         v = cls(path, self.home)
         v.fd_out = os.open(os.devnull, os.O_WRONLY)
+        self.addCleanup(os.close, v.fd_out)
         return v
 
     def test_the_viewer_announces_its_file_when_it_shows_it_and_when_it_gets_the_focus(self):
@@ -141,6 +142,7 @@ class TreeTest(Base):
         self.in_herdr()
         t = tree.Tree(self.work, self.home)
         t.fd_out = os.open(os.devnull, os.O_WRONLY)
+        self.addCleanup(os.close, t.fd_out)
         t.rows, t.cols, t.height = 8, 60, 7
         t.start_git = lambda: None
         t.idle()  # The first check only looks.
@@ -193,6 +195,7 @@ class TreeTest(Base):
         reveal.announce(self.home, os.path.join(self.work, "src/app/main.py"))
         t = tree.Tree(self.work, self.home)
         t.fd_out = os.open(os.devnull, os.O_WRONLY)
+        self.addCleanup(os.close, t.fd_out)
         t.start_git = lambda: None
         self.assertFalse(t.idle())
         self.assertNotIn("src", t.open)
@@ -206,6 +209,7 @@ class TreeTest(Base):
     def test_outside_herdr_the_tree_does_not_follow(self):
         t = tree.Tree(self.work, self.home)
         t.fd_out = os.open(os.devnull, os.O_WRONLY)
+        self.addCleanup(os.close, t.fd_out)
         t.idle()
         self.assertEqual(t.shown_file, "")
         self.assertFalse(t.idle())
