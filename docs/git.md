@@ -1,6 +1,6 @@
 # Git and worktrees
 
-[Documentation index](README.md) · [Cheat sheet](cheat-sheet.md) · [Words](cheat-sheet.md#words)
+[Task guide](guides/git.md) · [Documentation index](README.md) · [Cheat sheet](cheat-sheet.md) · [Words](cheat-sheet.md#words)
 
 Scope: lazygit, and one worktree for each agent.
 

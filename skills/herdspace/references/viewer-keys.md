@@ -37,7 +37,7 @@ The tree is a pane on the left, beside the agent, for the git repository of the 
 
 | Task | Keys |
 |------|------|
-| Move | `j` and `k`, `space` and `b`, `g` and `G` |
+| Move | `j` and `k`, `space` and `PageUp` (or `Ctrl+B`) for a page, `g` and `G`. In the tree, `b` is not a page key: it shows the branch changes. |
 | Open or close a folder | `l` or the right arrow opens, `h` or the left arrow closes |
 | Show a file | `Enter`. The file shows in one reused viewer pane, as the preview tab of VS Code does, so the next `Enter` replaces it. |
 | Show a file in its own pane | `p` |

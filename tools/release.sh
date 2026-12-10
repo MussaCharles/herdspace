@@ -103,6 +103,11 @@ if [ "$PUBLISH" -eq 1 ] || [ "$PREFLIGHT" -eq 1 ]; then
       printf '%s' "$stale"
     fi
   fi
+  # The docs gate of AGENTS.md: a change of a feature needs a change of a
+  # reference page and of a guide. Each CHANGELOG entry is checked by hand.
+  if [ -n "$last" ]; then
+    tools/check-docs-gate.sh "$last" HEAD || { echo "Update the docs and the guides, merge the change, and run --preflight again." >&2; exit 1; }
+  fi
   echo "Preflight: ${head} is the head of main, its pull request passed $(printf '%s\n' "$runs" | grep -c .) checks, and ${TAG} has no release."
   if [ "$PREFLIGHT" -eq 1 ] && [ "$TOUR" -eq 1 ]; then
     # Build the files, and try the tour on them, in fresh containers. The tour

@@ -13,6 +13,10 @@ Scope: each guide of herdspace, in groups. herdspace helps you stay in the loop 
 - [Ask an agent to do the setup](agent-setup.md): what to say to a coding agent.
 - [Agent install steps](../install.md): the steps that a coding agent follows to install herdspace.
 
+## Task guides
+
+- [Task guides](guides/README.md): one short guide for each feature area, from the first step to the last. Start here when you ask "how do I do this?", for example how to open the tree of a folder and open files from it.
+
 ## Keys and commands by task
 
 - [Move around](navigation.md): workspaces, tabs, the focus between panes, the Goto picker and the keys of the lists, folder jumps, and the mouse.

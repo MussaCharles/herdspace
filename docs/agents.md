@@ -1,6 +1,6 @@
 # Agents
 
-[Documentation index](README.md) · [Cheat sheet](cheat-sheet.md) · [Words](cheat-sheet.md#words)
+[Task guide](guides/agents.md) · [Documentation index](README.md) · [Cheat sheet](cheat-sheet.md) · [Words](cheat-sheet.md#words)
 
 Scope: agents in panes: start them, see their state, go to them, and the Herdr integrations.
 

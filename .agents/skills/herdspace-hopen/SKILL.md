@@ -107,6 +107,7 @@ Each of these mistakes broke `hopen` one time:
 
 ## Rules
 
+- A change of a key, a flag, a palette action, a setting, or a default follows the [docs gate](../../../AGENTS.md#the-docs-gate): fix the reference page and the guide of its area in the same pull request.
 - `hopen` must be safe to run again. A second run adds only the folders with no workspace.
 - `hopen` must never close or rename something that a person made.
 - Keep the version line `HOPEN_VERSION="dev"`. `tools/release.sh` writes the release tag into it.

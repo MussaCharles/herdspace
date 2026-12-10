@@ -6,7 +6,7 @@ Stay in the loop with your coding agents: open, find, read, and review, from one
 
 [Herdr](https://herdr.dev) runs your agents, and it keeps them running after you disconnect. herdspace is your side. It sets up Herdr and the tools around it with one command, so that you follow the agents and steer them in the same terminal, with no second app.
 
-[Documentation index](docs/README.md) · [Setup guide](docs/setup.md) · [Cheat sheet](docs/cheat-sheet.md) · [Keys by task](docs/cheat-sheet.md#by-task) · [Changelog](CHANGELOG.md)
+[Documentation index](docs/README.md) · [Setup guide](docs/setup.md) · [Cheat sheet](docs/cheat-sheet.md) · [Task guides](docs/guides/README.md) · [Keys by task](docs/cheat-sheet.md#by-task) · [Changelog](CHANGELOG.md)
 
 ## What you get
 
@@ -134,7 +134,7 @@ A template splits a project into named panes, and it starts a program in each pa
 
 The palette lists every action, as in VS Code: projects, tasks, files, git, agents, layout, tabs, sessions, Docker, the system, and help. Type a few letters to find an action. See [The command palette](docs/hopen.md#the-command-palette).
 
-The keys for each task have their own page: [move around](docs/navigation.md), [panes and layout](docs/layout.md), [files and the editor](docs/files.md), [git and worktrees](docs/git.md), [sessions](docs/sessions.md), and [agents](docs/agents.md).
+For a walk-through of one job, start with the [task guides](docs/guides/README.md). The keys for each task have their own page: [move around](docs/navigation.md), [panes and layout](docs/layout.md), [files and the editor](docs/files.md), [git and worktrees](docs/git.md), [sessions](docs/sessions.md), and [agents](docs/agents.md).
 
 ## Commands
 

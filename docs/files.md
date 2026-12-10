@@ -243,7 +243,7 @@ When the output is a pipe or a file, `hopen --view FOLDER` prints the names, one
 
 ### The project tree
 
-`hopen --tree` opens a read-only project tree in a pane on the left of the current pane, so that you see the project, and the files that an agent changed, without leaving the tab. It shows the git repository of the folder of the pane, from the top of the repository. In Herdr, `Cmd+B` (Mac), `Ctrl+Shift+B` (Linux), or the prefix, then `E`, runs it. The key does three things:
+`hopen --tree` opens a read-only project tree in a pane on the left of the current pane, so that you see the project, and the files that an agent changed, without leaving the tab. It shows the git repository of the folder of the pane, from the top of the repository, and opens the folders down to the folder of the pane. A folder in no repository shows as its own tree. In Herdr, `Cmd+B` (Mac), `Ctrl+Shift+B` (Linux), or the prefix, then `E`, runs it. The key does three things:
 
 - With no tree in the tab, it opens one on the left, with the focus on it.
 - With a tree that has no focus, it moves the focus to the tree.

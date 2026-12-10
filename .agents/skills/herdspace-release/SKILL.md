@@ -18,17 +18,18 @@ A tag is the version alone, with no v in front, for example `0.1.2`. Use [Semant
 Follow these steps only when the person asks for a release.
 
 1. In `CHANGELOG.md`, change `## [Unreleased]` to `## [<tag>] - <date>`, and add a new empty `## [Unreleased]` above it. Use the date of today, not the date of the last release. Change the links at the end of the file. Commit the change first. Then run `tools/known-hashes.sh`, and commit `bootstrap/known-hashes.tsv`, so that it holds the `hopen` of the new tag. The script reads the committed `CHANGELOG.md`. A run before the commit misses the new tag, and the CI check "List of older file versions" fails. If the list is not up to date, `--preflight` stops too.
-2. Review every skill against the changes since the last tag, as [Review the skills](#review-the-skills) says. Merge the skill changes first.
-3. Run all tests. `docs/testing.md` lists them. All tests must pass. `tests/run-upgrade.sh` must pass: an update from each of the last 3 releases, also with no manifest, asks about no file that the test did not change.
-4. Merge the change to `main` after every CI check is done and passed. The `herdspace-ci` skill has the merge command, and says how to wait for every check.
-5. Build the files:
+2. Check the docs gate (see the [docs gate](../../../AGENTS.md#the-docs-gate)). Read each `CHANGELOG.md` entry since the last tag. For each one, find its key, flag, command, setting, or default in the reference pages and in the guide of its area in `docs/guides/`, and fix what does not match. The release waits until they match. `tools/release.sh --preflight` runs `tools/check-docs-gate.sh`, which stops when a feature file changed and no reference page or no guide did. The script cannot check the entries, so this step stays manual.
+3. Review every skill against the changes since the last tag, as [Review the skills](#review-the-skills) says. Merge the skill changes first.
+4. Run all tests. `docs/testing.md` lists them. All tests must pass. `tests/run-upgrade.sh` must pass: an update from each of the last 3 releases, also with no manifest, asks about no file that the test did not change.
+5. Merge the change to `main` after every CI check is done and passed. The `herdspace-ci` skill has the merge command, and says how to wait for every check.
+6. Build the files:
 
    ```bash
    tools/release.sh 0.1.2
    ```
 
-6. Show `dist/0.1.2.notes.md` to the person. `tools/release-notes.sh` writes it: a link to the install steps, the changelog section of the tag, and the list of the merged pull requests with their authors. GitHub makes that list with its generate-notes API, from the previous tag of `CHANGELOG.md` to the new tag. The API saves nothing. If the list is missing, `gh` cannot reach GitHub: the script prints a note, and the notes have no list.
-7. Run the checks of `--publish` with no publish. They make sure that the commit is the head of `origin/main`, that each CI check of its pull request passed, and that the tag has no release:
+7. Show `dist/0.1.2.notes.md` to the person. `tools/release-notes.sh` writes it: a link to the install steps, the changelog section of the tag, and the list of the merged pull requests with their authors. GitHub makes that list with its generate-notes API, from the previous tag of `CHANGELOG.md` to the new tag. The API saves nothing. If the list is missing, `gh` cannot reach GitHub: the script prints a note, and the notes have no list.
+8. Run the checks of `--publish` with no publish. They make sure that the commit is the head of `origin/main`, that each CI check of its pull request passed, and that the tag has no release:
 
    ```bash
    tools/release.sh 0.1.2 --preflight
@@ -36,7 +37,7 @@ Follow these steps only when the person asks for a release.
 
    `--preflight` also builds the files and runs the tour on them (`tests/run-release-check.sh --dist dist/<tag> --version <tag> server both hopen`) in Linux containers, and writes `dist/<tag>.tour-ok`. If the tour fails, find the cause and fix it before the tag exists. `--publish` refuses a commit with no passed tour. It needs Docker, and it takes a while, so run it in the background with a log.
 
-8. When the person agrees, publish:
+9. When the person agrees, publish:
 
    ```bash
    tools/release.sh 0.1.2 --publish
@@ -69,14 +70,14 @@ The `hopen` in both archives has the tag in `HOPEN_VERSION`. In an early pre-rel
 
 1. Make sure that `https://github.com/MussaCharles/herdspace/releases/latest/download/bootstrap.sh` and `install.sh` return 200.
 2. Install `hopen` with `install.sh`, and make sure that `hopen --version` shows the new tag.
-3. Run `bootstrap.sh server --check` from `curl`. It changes nothing in the setup. It only downloads the release files.
-4. The workflow "Release check" starts by itself for a published release. Right after a publish, the new files and the `releases/latest` link can fail to download for a short time. So its install jobs first run `tools/wait-release-files.sh`. If an install job still fails within seconds, run the failed jobs again with `gh run rerun <run-id> --failed` before you look for a bug. Its job "Release files match the tag" builds the release again from the tag, compares each published file with the build, and signs the files with an attestation. If this job fails, a release file differs from its tag: tell the person at once, and do not use the release. The other jobs install the release on Linux and macOS runners and try each feature. They do not run for a pre-release. Wait for the result:
+4. Run `bootstrap.sh server --check` from `curl`. It changes nothing in the setup. It only downloads the release files.
+5. The workflow "Release check" starts by itself for a published release. Right after a publish, the new files and the `releases/latest` link can fail to download for a short time. So its install jobs first run `tools/wait-release-files.sh`. If an install job still fails within seconds, run the failed jobs again with `gh run rerun <run-id> --failed` before you look for a bug. Its job "Release files match the tag" builds the release again from the tag, compares each published file with the build, and signs the files with an attestation. If this job fails, a release file differs from its tag: tell the person at once, and do not use the release. The other jobs install the release on Linux and macOS runners and try each feature. They do not run for a pre-release. Wait for the result:
 
    ```bash
    gh run list --workflow release.yml --limit 1
    ```
 
-5. Follow the `herdspace-test` skill to run `tests/run-release-check.sh --version <tag>`. It installs the published release in fresh sandboxes and runs the tour of each feature. Report each sandbox that it skipped. Before the tag, `--preflight` runs the same check on the built files with `--dist`, on Linux only, so the macOS part runs only after the publish.
+6. Follow the `herdspace-test` skill to run `tests/run-release-check.sh --version <tag>`. It installs the published release in fresh sandboxes and runs the tour of each feature. Report each sandbox that it skipped. Before the tag, `--preflight` runs the same check on the built files with `--dist`, on Linux only, so the macOS part runs only after the publish.
 
 ## Update the notes of a published release
 
