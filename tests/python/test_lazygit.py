@@ -37,6 +37,10 @@ class Base(unittest.TestCase):
         os.makedirs(self.home)
         self.work = os.path.join(self.dir, "work")
         os.makedirs(self.work)
+        # XDG_CONFIG_HOME, when set (as in CI), wins over the home folder: keep the files in the test home.
+        xdg = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": os.path.join(self.home, ".config")})
+        xdg.start()
+        self.addCleanup(xdg.stop)
 
     def lazygit(self, look_name="tokyo-night"):
         mode.STYLE = "lazygit"
