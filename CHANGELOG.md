@@ -11,6 +11,7 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ### Fixed
 
+- The Markdown reader draws inline code, `<code>`, and `<kbd>` in the code color only, with no gray background box, in every look and theme. Fenced code blocks keep their box.
 - The key reference of the user skill said that `b` pages up in the project tree. In the tree, `b` shows the branch changes, and `PageUp` or `Ctrl+B` pages up.
 
 ### Changed
