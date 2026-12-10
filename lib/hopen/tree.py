@@ -45,7 +45,7 @@ HELP = (("j k", "move down, up"), ("space", "page down"), ("Ctrl+D u", "half pag
         ("l →", "open a folder"), ("h ←", "close a folder"), ("Enter", "open a folder, or show a file"),
         ("click", "open a file or a folder, or close an open folder"), ("p", "keep a file in its own pane"), ("o", "open a file and choose where"),
         ("d", "git diff of the file, at the right"), ("b", "changes against the default branch"),
-        ("/", "find a file (quick open)"), ("yp yP", "copy the path, the path from the top"),
+        ("/", "find a file (quick open, in a wider pane)"), ("yp yP", "copy the path, the path from the top"),
         ("r", "load again"), ("q", "close"), ("F1 ? g?", "this help"))
 USAGE = "Usage: hopen --tree-here [FOLDER]"
 
@@ -689,25 +689,32 @@ class Tree(pager.Pager):
             self.message = "Copy: p path   P path from the top of the tree"
 
     def open_file(self, node, ask, keep=False):
-        """Show the file in the viewer, in a pane next to the tree, through the
+        """Show the file of NODE. See open_path."""
+        self.open_path(self.path_of(node.rel), ask, keep)
+
+    def open_path(self, path, ask, keep=False, where="", read=True):
+        """Show the file PATH in the viewer, in a pane next to the tree, through the
         placement of quick open. The viewer is the preview viewer of the tab:
         a later Enter shows its file in the same pane (previews.py), as the
         preview tab of VS Code does. With ASK, a menu asks where first, and
         with KEEP (the key p), the file gets a pane of its own: neither of
-        them reuses the preview viewer."""
+        them reuses the preview viewer. WHERE (right, left, down, up, or tab)
+        is a place that the person chose already, and READ False opens the
+        editor: quick open gives them."""
         from . import editor, panes
-        path = self.path_of(node.rel)
         place = self.place()
         if not place.pane:
             self.message = "Outside Herdr there is no other pane to open the file in."
             return
-        preview = not ask and not keep and not editor.is_markdown(path) and editor.is_viewable(path)
+        preview = not ask and not keep and not where and read and not editor.is_markdown(path) and editor.is_viewable(path)
         if preview and not panes.editor_pane(place.tab) and self.reuse(place, path):
             return
         if ask:
             where = self.menu()
             if not where:
                 return
+            place.where = where
+        elif where:
             place.where = where
         elif not panes.editor_pane(place.tab):
             # No Neovim or Vim in the tab to take the file: open the viewer on the
@@ -716,7 +723,7 @@ class Tree(pager.Pager):
             if beside:
                 place.pane, place.where = beside, "right"
         try:
-            panes.open_target(place, path, self.root, "", self.home, preview=preview)
+            panes.open_target(place, path, self.root, "", self.home, read=read, preview=preview)
         except core.Fail as fail:
             self.message = str(fail)
 
@@ -782,16 +789,24 @@ class Tree(pager.Pager):
         panes.run_at(place, "right", "diff " + node.shown, self.root, self.diff_command(node))
 
     def find_file(self):
-        """Run quick open from the tree, in the folder of the top."""
-        from . import editor
+        """Quick open from the tree, in the folder of the top. The search needs
+        room, so the tree pane gets wider while the menu is open, and has its
+        old width again before the file opens (see treepane.widen)."""
+        from . import quickopen, treepane
+        pane = os.environ.get("HERDR_PANE_ID", "")
+        was = treepane.widen(pane) if pane else None
         self.leave()
         try:
-            core.run([editor.hopen_path(), "--quick-open"], cwd=self.root)
-        except OSError:
-            pass
+            root, key, name, _ = quickopen.choose(self.root, [], self.home)
+        except core.Fail as fail:
+            root, key, name = "", "", ""
+            self.message = str(fail)
         finally:
             self.enter()
+            treepane.restore(pane, was)
             self.layout()
+        if name:
+            self.open_path(os.path.join(root, name), False, where=quickopen.KEYS.get(key, ""), read=key != "ctrl-e")
 
     def toggle_branch(self):
         if not self.in_repo:

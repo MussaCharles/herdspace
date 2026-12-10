@@ -259,6 +259,8 @@ Press `b` to show only the files that the branch changed, with their line counts
 
 `Enter` on a file shows it in the [code viewer](#view-a-file-of-code), in a pane next to the tree. It uses the same rules as [quick open](hopen.md#quick-open): a Markdown file opens in the reader. The first `Enter` opens a viewer, and each later `Enter` shows its file in that same pane, as the preview tab of VS Code does, so that panes do not pile up. The viewer keeps its place, and the new file shows at once. The focus moves to the viewer, as before. To keep a file open in its own pane, press `p` on it in the tree, or press `p` in the viewer when it shows the file: the next `Enter` then opens a new viewer. If you closed the viewer, the next `Enter` opens a new one. The viewer for a tab is the one that the tree started, found through a small file in `~/.local/state/hopen/previews/`; it works in the same tab and the same Herdr session only. `o` asks first where to open the file, with the menu of quick open. `d` shows the git diff of the file in a pane next to the tree: against the last commit, or against the default branch in branch mode, and the whole file for a file that git does not know. Press `Enter` in that pane to close it.
 
+`/` runs [quick open](hopen.md#quick-open) from the tree. The tree pane is narrow, so the search makes the pane wider while it is open: 100 cells, or 70% of the tab if that is less. Herdr opens a popup only from one of its own keys, and a program in a pane cannot ask for one, so the search cannot use the popup that quick open has in other panes. `Esc` closes the search, gives the pane its old width back, and leaves the cursor where it was. `Enter` gives the width back first, and then opens the file as `Enter` does in the tree (the preview viewer next to the tree, with the same reuse rules). `Ctrl+V`, `Alt+V`, `Ctrl+S`, `Alt+S`, `Ctrl+T`, and `Ctrl+E` work as in quick open. A tree pane that is wide enough already, or the only pane of its tab, does not change.
+
 The tree shows at once, also in a large repository, and it never waits for git. It reads only the folders that you open, with no walk of the whole repository. git runs in the background, and the colors, the letters, and the counts show when git is done. The first frame shows no color until then. After a change on the disk or in git, the tree reads again only the open folders that changed, and waits until a burst of changes has stopped, so that a burst makes one refresh. It sees a change of a file that shows on the screen. Press `r` to read everything again, for example for a change of a file that is out of sight.
 
 | Action | Keys |
@@ -274,7 +276,7 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 | Open the file in a pane that you choose | `o` |
 | Show the git diff of the file | `d` |
 | Show the files that the branch changed, or the whole tree | `b` |
-| Find a file of the project (quick open) | `/` |
+| Find a file of the project (quick open), in a wider tree pane | `/` |
 | Read the folders and git again | `r` |
 | Show the keys | `?` |
 | Close the tree | `q` |

@@ -23,7 +23,7 @@ The tree starts at the top of the git repository that holds your folder. If the 
 | Move down and up | `j` and `k`, or the arrow keys, or the mouse wheel |
 | Open a folder, or close it | `l` or the right arrow, `h` or the left arrow, or one click on the folder |
 | Jump to the top or the end | `g`, `G` |
-| Find a file by name | `/` (this runs quick open) |
+| Find a file by name | `/` (quick open: the tree pane gets wider while you search) |
 | Copy the path of a row | `yp` (full path) or `yP` (from the top of the tree) |
 | Show the keys | `?`, `F1`, or `g?` |
 
@@ -34,6 +34,7 @@ The tree starts at the top of the git repository that holds your folder. If the 
 3. Press `Enter` on another file. It shows in the same pane, like the preview tab of VS Code, so panes do not pile up.
 4. To keep a file in its own pane, press `p` on it in the tree, or press `p` in the viewer. The next `Enter` then opens a new viewer.
 5. To choose where a file opens, press `o`. A menu offers a new pane on any side or a new tab.
+6. To find a file by name, press `/`. The tree pane gets wider for the search. `Esc` closes it, and the tree has its old width back.
 
 ## See what changed
 

@@ -75,7 +75,11 @@ def path_of(line, extra):
     return line.split("\t", 1)[-1] if extra else line
 
 
-def quick_open(folder, search_in, home):
+def choose(folder, search_in, home):
+    """Ask for a file with the menu of quick open. Returns (root, key, name,
+    place): the top of the project, the key that ended the menu ("" for
+    Enter), the path from the top, and the Herdr place of this process. The name
+    is "" when the person closed the menu."""
     need("fzf", "hopen --quick-open")
     need_terminal("hopen --quick-open")
     top = core.run(["git", "-C", folder, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
@@ -91,9 +95,13 @@ def quick_open(folder, search_in, home):
                           "--preview", preview_file(field), "--height", "100%", "--reverse", *extra)
     lines = out.split("\n")
     key, name = (lines + ["", ""])[:2]
+    return root, key, path_of(name, extra) if name else "", place
+
+
+def quick_open(folder, search_in, home):
+    root, key, name, place = choose(folder, search_in, home)
     if not name:
         return 0
-    name = path_of(name, extra)
     read = key != "ctrl-e"
     if not place.pane:
         os.chdir(root)

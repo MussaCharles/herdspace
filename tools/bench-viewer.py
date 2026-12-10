@@ -630,6 +630,16 @@ def tree_click(path, home):
     return opened, (time.perf_counter() - start) * 1000
 
 
+def tree_search_start():
+    """The time to load what the key / of the tree needs, in a new process: it
+    is loaded when the key is pressed, never before the first frame."""
+    code = ("import sys,time;sys.path.insert(0,sys.argv[1]);t=time.perf_counter();"
+            "from hopen import treepane\ntry:\n from hopen import quickopen\nexcept ImportError:\n pass\n"
+            "print((time.perf_counter()-t)*1000)")
+    out = subprocess.run([sys.executable, "-B", "-c", code, os.path.join(ROOT, "lib")], capture_output=True, text=True)
+    return float(out.stdout.strip() or 0)
+
+
 def theme_start(home):
     """The time to choose the look and build the colors of a screen, as a start
     does: the theme of Herdr, the palette, and the colors of the syntax, the
@@ -975,6 +985,7 @@ def main():
         print(f"RESULT tree_key_ms mean={mean:.3f} max={worst:.3f} (a key and its frame)")
         opened, closed = min((tree_click(repo, home) for _ in range(3)), key=lambda r: r[0])
         print(f"RESULT tree_click_open_ms={opened:.2f} tree_click_close_ms={closed:.2f} (the biggest folder, with the frame)")
+        print(f"RESULT tree_search_load_ms={min(tree_search_start() for _ in range(5)):.1f} (the key /, once, after the first frame)")
         refresh = min((tree_refresh(repo, home) for _ in range(5)), key=lambda r: r[0])
         print(f"RESULT tree_refresh_ms={refresh[0]:.2f}")
         print(f"RESULT tree_idle_probe_ms={refresh[1]:.3f} (each {tree.CHECK} s while idle)")
