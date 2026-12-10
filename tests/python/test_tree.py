@@ -641,6 +641,100 @@ class ToggleTest(unittest.TestCase):
         self.assertEqual(len(treepane.read_state(path)), 1)
 
 
+class FakeWidths:
+    """A tab of two panes side by side: the tree on the left, and a viewer.
+    It answers "pane layout" and "pane resize" as Herdr does: the amount is a
+    share of the whole width, and the boundary moves in the direction."""
+
+    def __init__(self, tree_width=30, area=120):
+        self.area, self.tree_width, self.calls = area, tree_width, []
+
+    def layout(self):
+        return {"area": {"width": self.area}, "panes": [
+            {"pane_id": "w1:p1", "rect": {"x": 0, "width": self.tree_width}},
+            {"pane_id": "w1:p2", "rect": {"x": self.tree_width, "width": self.area - self.tree_width}}]}
+
+    def __call__(self, *args):
+        self.calls.append(list(args))
+        if args[:2] == ("pane", "layout"):
+            return {"layout": self.layout()}
+        if args[:2] == ("pane", "resize"):
+            amount = float(args[args.index("--amount") + 1]) * self.area
+            sign = 1 if args[args.index("--direction") + 1] == "right" else -1
+            self.tree_width = max(5, min(self.area - 5, round(self.tree_width + sign * amount)))
+            return {"resize": {"layout": self.layout()}}
+        raise AssertionError(f"unexpected Herdr call: {args}")
+
+
+class SearchRoomTest(Base):
+    """/ in the tree: the pane gets wider for quick open, and has its old
+    width again before the file opens."""
+
+    def setUp(self):
+        super().setUp()
+        self.herdr = FakeWidths()
+        patch = mock.patch.object(treepane.terminal, "call", self.herdr)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_widen_and_restore(self):
+        was = treepane.widen("w1:p1")
+        self.assertEqual(was, 30)
+        self.assertEqual(self.herdr.tree_width, 84, "70% of the tab, as 100 cells are more")
+        treepane.restore("w1:p1", was)
+        self.assertEqual(self.herdr.tree_width, 30)
+
+    def test_a_wide_tab_gives_100_cells(self):
+        self.herdr.area = 300
+        self.assertEqual(treepane.widen("w1:p1"), 30)
+        self.assertEqual(self.herdr.tree_width, 100)
+
+    def test_a_pane_that_is_wide_enough_does_not_change(self):
+        self.herdr.tree_width = 90
+        self.assertIsNone(treepane.widen("w1:p1"))
+        self.assertEqual([c[1] for c in self.herdr.calls], ["layout"])
+
+    def test_a_pane_with_no_neighbor_does_not_change(self):
+        self.herdr.tree_width = 120
+        self.assertIsNone(treepane.widen("w1:p1"))
+
+    def test_herdr_that_does_not_answer(self):
+        with mock.patch.object(treepane.terminal, "call", lambda *a: None):
+            self.assertIsNone(treepane.widen("w1:p1"))
+            treepane.restore("w1:p1", 30)
+
+    def search(self, answer, on_open=None):
+        t = self.tree()
+        t.leave = t.enter = t.layout = lambda: None
+        seen = []
+
+        def choose(folder_, search_in, home):
+            seen.append(self.herdr.tree_width)
+            return answer
+
+        with mock.patch.dict(os.environ, {"HERDR_PANE_ID": "w1:p1"}), \
+                mock.patch("hopen.quickopen.choose", choose), mock.patch.object(tree.Tree, "open_path", side_effect=on_open) as opened:
+            t.find_file()
+        return seen, opened
+
+    def test_the_menu_runs_in_the_wide_pane_and_the_file_opens_in_the_narrow_one(self):
+        widths = []
+        seen, _ = self.search((self.work, "", "a.py", panes.Place("w1:p1")),
+                              lambda *a, **k: widths.append(self.herdr.tree_width))
+        self.assertEqual((seen, widths, self.herdr.tree_width), ([84], [30], 30))
+
+    def test_esc_gives_the_width_back_and_opens_nothing(self):
+        seen, opened = self.search((self.work, "", "", panes.Place("w1:p1")))
+        self.assertEqual((seen, self.herdr.tree_width), ([84], 30))
+        opened.assert_not_called()
+
+    def test_a_key_of_quick_open_gives_its_place(self):
+        _, opened = self.search((self.work, "ctrl-v", "a.py", panes.Place("w1:p1")))
+        opened.assert_called_once_with(os.path.join(self.work, "a.py"), False, where="right", read=True)
+        _, opened = self.search((self.work, "ctrl-e", "a.py", panes.Place("w1:p1")))
+        self.assertEqual(opened.call_args.kwargs, {"where": "", "read": False})
+
+
 class TerminalRunTest(Base):
     """Run hopen --tree-here in a pseudo terminal: the first frame, a move, an
     open folder, and q."""

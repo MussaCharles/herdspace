@@ -105,3 +105,77 @@ def start(home, place, folder):
     records[(os.environ.get("HERDR_SOCKET_PATH", ""), place.tab)] = new
     write_state(path, records)
     return new
+
+
+# The search -----------------------------------------------------------------
+#
+# The tree pane is narrow, so the paths of quick open do not fit in it. Herdr
+# opens a popup only from a key of its configuration: it has no call that a
+# program in a pane can use to open one. So the tree makes its own pane wider
+# while the search is open, and gives the width back when the search closes.
+
+WIDE = 100  # The width in cells that the search asks for...
+WIDE_SHARE = 0.7  # ...but never more than this share of the tab.
+SLACK = 1  # A pane within this many cells of its goal is close enough.
+
+
+def widths(pane):
+    """(x, width, area) of PANE in its tab, in cells, or None."""
+    layout = terminal.layout_of(pane)
+    area = (layout.get("area") or {}).get("width", 0)
+    for item in layout.get("panes", []):
+        rect = item.get("rect") or {}
+        if item.get("pane_id") == pane and area and "width" in rect:
+            return rect.get("x", 0), rect["width"], area
+    return None
+
+
+def fit_width(pane, goal):
+    """Resize PANE toward GOAL cells wide, in at most three steps of Herdr
+    (a step is a share of the split, so a nested split needs a second one).
+    Returns the width that the pane has at the end, or None when Herdr does
+    not answer or the pane has no neighbor to give or take room."""
+    found = widths(pane)
+    if not found:
+        return None
+    x, width, area = found
+    # The edge that moves is the one with a neighbor: the right edge of a pane
+    # on the left, else the left edge.
+    right = x + width < area
+    if not right and x == 0:
+        return width
+    for _ in range(3):
+        if abs(goal - width) <= SLACK:
+            break
+        grow = goal > width
+        direction = ("right" if grow else "left") if right else ("left" if grow else "right")
+        result = terminal.call("pane", "resize", "--pane", pane, "--direction", direction,
+                      "--amount", f"{abs(goal - width) / area:.4f}")
+        if result is None:
+            break
+        layout = ((result.get("resize") or {}).get("layout")) or {}
+        now = next((p.get("rect", {}).get("width") for p in layout.get("panes", []) if p.get("pane_id") == pane), None)
+        if now is None or now == width:
+            break
+        width = now
+    return width
+
+
+def widen(pane):
+    """Make the tree PANE wide enough for the search. Returns the width to give
+    back with restore(), or None when the pane did not change."""
+    found = widths(pane)
+    if not found:
+        return None
+    _, width, area = found
+    goal = min(max(WIDE, width), int(area * WIDE_SHARE))
+    if goal - width <= SLACK:
+        return None
+    now = fit_width(pane, goal)
+    return width if now is not None and now != width else None
+
+
+def restore(pane, width):
+    """Give the tree PANE its old WIDTH back."""
+    if pane and width:
+        fit_width(pane, width)

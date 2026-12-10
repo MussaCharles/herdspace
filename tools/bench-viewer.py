@@ -596,6 +596,31 @@ def tree_refresh(path, home):
     return took, probe
 
 
+def tree_key(path, home):
+    """The time of one key in the tree (move down, and draw), as the mean of
+    200 keys, and the worst one."""
+    t = tree_fresh(path, home)
+    t.start_git = lambda: None
+    t.draw()
+    times = []
+    for n in range(200):
+        start = time.perf_counter()
+        t.handle("j" if n % 20 < 10 else "k")
+        t.draw()
+        times.append((time.perf_counter() - start) * 1000)
+    return statistics.mean(times), max(times)
+
+
+def tree_search_start():
+    """The time to load what the key / of the tree needs, in a new process: it
+    is loaded when the key is pressed, never before the first frame."""
+    code = ("import sys,time;sys.path.insert(0,sys.argv[1]);t=time.perf_counter();"
+            "from hopen import treepane\ntry:\n from hopen import quickopen\nexcept ImportError:\n pass\n"
+            "print((time.perf_counter()-t)*1000)")
+    out = subprocess.run([sys.executable, "-B", "-c", code, os.path.join(ROOT, "lib")], capture_output=True, text=True)
+    return float(out.stdout.strip() or 0)
+
+
 def theme_start(home):
     """The time to choose the look and build the colors of a screen, as a start
     does: the theme of Herdr, the palette, and the colors of the syntax, the
@@ -937,6 +962,9 @@ def main():
         print(f"RESULT tree_repo files={count}")
         print(f"RESULT tree_first_frame_ms={best(tree_first_frame, repo, home):.2f}")
         print(f"RESULT tree_expand_biggest_folder_ms={best(tree_expand, repo, home):.2f}")
+        mean, worst = min((tree_key(repo, home) for _ in range(3)), key=lambda r: r[0])
+        print(f"RESULT tree_key_ms mean={mean:.3f} max={worst:.3f} (a key and its frame)")
+        print(f"RESULT tree_search_load_ms={min(tree_search_start() for _ in range(5)):.1f} (the key /, once, after the first frame)")
         refresh = min((tree_refresh(repo, home) for _ in range(5)), key=lambda r: r[0])
         print(f"RESULT tree_refresh_ms={refresh[0]:.2f}")
         print(f"RESULT tree_idle_probe_ms={refresh[1]:.3f} (each {tree.CHECK} s while idle)")
