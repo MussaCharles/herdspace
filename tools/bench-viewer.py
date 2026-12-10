@@ -60,6 +60,7 @@ def fresh(path, home, look="dark", rows=None, cols=None):
     v = viewer.Viewer(path, home, fd_in=0, fd_out=null, look=look)
     v.scan_due = False  # The scan of the symbols is measured on its own (symbols_section), not by chance in a later number.
     v.head = 1 if getattr(v, "crumbs", None) else 0  # The path at the top takes one row.
+    rows, cols, _ = getattr(v, "fit", lambda r, c: (r, c, None))(rows, cols)  # The lazygit style takes a row and a column on each side.
     v.rows, v.cols, v.height = rows, cols, rows - 1 - v.head
     v.text_width = cols - v.number_width - 2
     return v
@@ -535,7 +536,8 @@ def sample_repo(work, folders=500, per_folder=100):
 def tree_fresh(path, home):
     null = os.open(os.devnull, os.O_WRONLY)
     t = tree.Tree(path, home, fd_in=0, fd_out=null)
-    t.rows, t.cols, t.height = ROWS, COLS, ROWS - 1
+    rows, cols, _ = getattr(t, "fit", lambda r, c: (r, c, None))(ROWS, COLS)
+    t.rows, t.cols, t.height = rows, cols, rows - 1
     return t
 
 
@@ -811,6 +813,7 @@ def style_frames(path, home, style, paint, rows=50, cols=200):
     cold rows, the background painted or not), and of the frames of a scroll
     by 3 lines, in the syntax style STYLE, for the theme tokyo-night."""
     mode.STYLE, mode.PAINT = style, paint
+    getattr(mode, "apply_ui", lambda look: None)("tokyo-night")  # The frame of the lazygit style follows the style.
     start = time.perf_counter()
     v = fresh(path, home, "tokyo-night", rows, cols)
     v.draw()
@@ -833,11 +836,13 @@ def style_section(path, home):
     """The first frame, a full-screen frame, and a scroll frame of each syntax
     style, with the background of the terminal and with the painted one."""
     for label, style, paint in (("herdspace", "herdspace", False), ("herdspace_painted", "herdspace", True),
-                                ("neovim", "neovim", True), ("neovim_terminal", "neovim", False)):
+                                ("neovim", "neovim", True), ("neovim_terminal", "neovim", False),
+                                ("lazygit", "lazygit", False)):
         first, full, mean, worst = min((style_frames(path, home, style, paint) for _ in range(5)), key=lambda r: r[1])
         print(f"RESULT style_{label}_ms first_frame={first:.2f} full_screen_frame={full:.2f} "
               f"scroll_frame mean={mean:.3f} max={worst:.3f} (50 rows of 200 columns)")
     mode.STYLE, mode.PAINT = "herdspace", False
+    mode.apply_ui("tokyo-night")
 
 
 def blame_repo(work, lines=5000, commits=1000):
@@ -1030,6 +1035,14 @@ def main():
             print(f"RESULT viewer_announce_ms={announced:.3f} (the viewer writes its path, after its first frame)")
         mean, worst = min((tree_key(repo, home) for _ in range(3)), key=lambda r: r[0])
         print(f"RESULT tree_key_ms mean={mean:.3f} max={worst:.3f} (a key and its frame)")
+        for style in ("lazygit",):
+            mode.STYLE = style
+            mode.apply_ui("dark")
+            first = best(tree_first_frame, repo, home)
+            mean, worst = min((tree_key(repo, home) for _ in range(3)), key=lambda r: r[0])
+            print(f"RESULT tree_{style}_first_frame_ms={first:.2f} tree_{style}_key_ms mean={mean:.3f} max={worst:.3f}")
+            mode.STYLE = "herdspace"
+            mode.apply_ui("dark")
         opened, closed = min((tree_click(repo, home) for _ in range(3)), key=lambda r: r[0])
         print(f"RESULT tree_click_open_ms={opened:.2f} tree_click_close_ms={closed:.2f} (the biggest folder, with the frame)")
         print(f"RESULT tree_search_load_ms={min(tree_search_start() for _ in range(5)):.1f} (the key /, once, after the first frame)")

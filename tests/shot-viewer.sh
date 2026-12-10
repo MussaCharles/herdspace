@@ -8,12 +8,12 @@
 # D in the viewer shows the three modes of the git changes (viewer-diff-colors, viewer-diff-strip).
 # It also drags the mouse in the viewer, and takes the screenshots viewer-select and viewer-select-word.
 # gs, go, and zM in the viewer give viewer-symbols, viewer-outline, and viewer-folds.
-# The syntax styles give viewer-style-* (the viewer, in both styles, a dark and a light theme), and the folder list, the tree, and the reader in the Neovim style.
+# The syntax styles give viewer-style-* (the viewer, in the three styles, a dark and a light theme), and the folder list, the tree, and the reader in the Neovim and lazygit styles.
 # Usage: tests/shot-viewer.sh           All the screenshots.
 #        SHOTS=folder tests/shot-viewer.sh   Only the folder list.
 #        SHOTS=symbols tests/shot-viewer.sh  Only the symbols, the outline, and the folds.
 #        SHOTS=blame tests/shot-viewer.sh    Only the inline blame, on a repository with made-up authors.
-#        SHOTS=style tests/shot-viewer.sh    Only the two syntax styles, in a dark and a light theme.
+#        SHOTS=style tests/shot-viewer.sh    Only the three syntax styles, in a dark and a light theme.
 OPEN_CMD=/home/tester/repo/tests/open-shell.sh
 # shellcheck source=tests/lib-pair.sh
 source "$(dirname "$0")/lib-pair.sh"
@@ -156,6 +156,11 @@ for theme in tokyo-night tokyo-night-day; do
   WAIT=2 key q
   WAIT=4 type_text "clear; hopen --syntax-style neovim >/dev/null && hopen --view app.py:248"
   shot viewer-style-neovim-$theme
+  WAIT=2 key q
+  WAIT=4 type_text "clear; hopen --syntax-style lazygit >/dev/null && hopen --view app.py:248"
+  shot viewer-style-lazygit-$theme
+  WAIT=2 key q
+  WAIT=4 type_text "clear; hopen --syntax-style neovim >/dev/null && hopen --view app.py:248"
   WAIT=1 key slash
   TYPE_DELAY=60 WAIT=3 type_text 'glide'
   shot viewer-style-neovim-search-$theme
@@ -173,6 +178,15 @@ shot reader-style-neovim
 WAIT=2 key q
 WAIT=4 type_text "clear; hopen --tree-here ."
 shot tree-style-neovim
+WAIT=2 key q
+WAIT=4 type_text "clear; hopen --syntax-style lazygit >/dev/null; hopen --view ."
+shot folder-style-lazygit
+WAIT=2 key q
+WAIT=4 type_text "clear; hopen --read docs/files.md"
+shot reader-style-lazygit
+WAIT=2 key q
+WAIT=4 type_text "clear; hopen --tree-here ."
+shot tree-style-lazygit
 WAIT=2 key q
 WAIT=4 type_text "clear; hopen --syntax-style herdspace >/dev/null; hopen --theme herdr >/dev/null"
 fi
