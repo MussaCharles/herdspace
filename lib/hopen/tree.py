@@ -26,7 +26,7 @@ import shlex
 import signal
 import time
 
-from . import cells, clipboard, core, folder, icons, mode, pager, previews, ui
+from . import cells, clipboard, core, folder, icons, mode, pager, previews, reveal, ui
 
 CHECK = 0.5  # The tree looks for a change after this many idle seconds.
 SETTLE = 0.3  # A refresh waits until nothing changed for this long...
@@ -43,7 +43,7 @@ COMPARING = "Comparing with the default branch."
 NO_BASE = "There is no default branch (or no commit) to compare with."
 HELP = (("j k", "move down, up"), ("space", "page down"), ("Ctrl+D u", "half page down, up"), ("g G", "top, end"),
         ("l →", "open a folder"), ("h ←", "close a folder"), ("Enter", "open a folder, or show a file"),
-        ("p", "keep a file in its own pane"), ("o", "open a file and choose where"),
+        ("click", "open a file or a folder, or close an open folder"), ("p", "keep a file in its own pane"), ("o", "open a file and choose where"),
         ("d", "git diff of the file, at the right"), ("b", "changes against the default branch"),
         ("/", "find a file (quick open, in a wider pane)"), ("yp yP", "copy the path, the path from the top"),
         ("r", "load again"), ("q", "close"), ("F1 ? g?", "this help"))
@@ -308,6 +308,8 @@ class Tree(pager.Pager):
         self.cursor = 0
         self.changed_at = self.first_change = 0.0
         self.checked = 0.0
+        self.shown_file = None  # The file that the viewers of the tab write (reveal.py): looked up at the first idle check.
+        self.shown_stamp = 0
         self.asof = time.time_ns()
         rel = os.path.relpath(self.start, self.root)
         self.reveal(rel if rel != "." else "")
@@ -936,10 +938,10 @@ class Tree(pager.Pager):
             row, _ = where
             k = self.top + row - 1
             if row <= self.height and k < len(self.rows_list):
-                if k == self.cursor:
-                    self.activate()
-                else:
-                    self.cursor = k
+                # One click acts, as in lazygit: it chooses the row, and opens
+                # the file or the folder, or closes an open folder.
+                self.cursor = k
+                self.activate()
 
     # Changes on the disk and in git ------------------------------------------------------
 
@@ -991,7 +993,7 @@ class Tree(pager.Pager):
     def idle_timeout(self):
         return SETTLE if self.changed_at else CHECK
 
-    def idle(self):
+    def check(self):
         """Look for a change, and refresh when it has settled: nothing changed
         for SETTLE seconds, or LONGEST seconds passed since the first change.
         Returns True when the screen needs a new frame."""
@@ -1010,6 +1012,63 @@ class Tree(pager.Pager):
             self.seen = self.probe()
             return True
         return False
+
+    def follow(self):
+        """Follow the file that the viewer of this tab shows (reveal.py): when
+        the file of the tab changed, open the folders down to the path, put
+        the cursor on its row, and scroll to it. The focus stays where it is.
+        A path outside the tree changes nothing. The check is one stat of one
+        small file. Returns True when the screen needs a new frame."""
+        if self.shown_file is None:
+            env = os.environ
+            socket, tab = env.get("HERDR_SOCKET_PATH", ""), env.get("HERDR_TAB_ID", "")
+            self.shown_file = reveal.shown_file(self.home, socket, tab) if socket and tab else ""
+            self.shown_stamp = reveal.stamp(self.shown_file) if self.shown_file else 0
+            return False
+        if not self.shown_file:
+            return False
+        stamp = reveal.stamp(self.shown_file)
+        if stamp == self.shown_stamp:
+            return False
+        self.shown_stamp = stamp
+        if not stamp or not reveal.enabled(self.home):
+            return False
+        return self.reveal_path(reveal.read(self.shown_file))
+
+    def reveal_path(self, path):
+        """Show the file PATH in the tree: open the folders on the way, and
+        put the cursor on its row. False when the file is outside the tree, or
+        has no row (for example a file that branch mode does not list)."""
+        root = os.path.realpath(self.root)
+        rel = os.path.relpath(os.path.realpath(path), root) if path else ".."
+        if rel == "." or rel == ".." or rel.startswith("../"):
+            return False
+        node = self.chosen()
+        if node and node.rel == rel:
+            return False
+        opened = self.branch_open if self.branch_mode else self.open
+        before = set(opened)
+        parts = rel.split("/")
+        for n in range(len(parts)):
+            opened.add("/".join(parts[:n]))
+        self.flatten()
+        for k, row in enumerate(self.rows_list):
+            if row.rel == rel:
+                self.cursor = k
+                self.keep_cursor()
+                if opened != before and not self.branch_mode:
+                    self.start_git()
+                return True
+        opened.clear()
+        opened.update(before)
+        self.flatten()
+        return False
+
+    def idle(self):
+        """Follow the viewer, then look for a change (see check). Returns True
+        when the screen needs a new frame."""
+        moved = self.follow()
+        return self.check() or moved
 
     def event(self, key):
         if key == "resize":

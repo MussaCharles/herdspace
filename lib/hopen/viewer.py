@@ -27,7 +27,7 @@ import signal
 import sys
 import time
 
-from . import blame, cells, core, crumbs, diffview, finder, mode, outline, pager, previews, scrollpast, syntax, ui
+from . import blame, cells, core, crumbs, diffview, finder, mode, outline, pager, previews, reveal, scrollpast, syntax, ui
 from .gitmarks import GIT_TIME, GLYPHS, HUNK, MARK_STYLES, git_marks, git_staged, parse_diff  # noqa: F401  (viewer.X)
 from .interact import EDGE, MULTI, Interact  # noqa: F401  (MULTI: used as viewer.MULTI)
 
@@ -1740,6 +1740,12 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         if key == "open":
             self.open_next()
             return self.next_viewer is None
+        if key == "focusin":
+            # This pane got the focus: the tree follows its file.
+            reveal.announce(self.home, self.path)
+            return None
+        if key == "focusout":
+            return None
         if key == "git":
             if self.git_again:
                 self.start_git()
@@ -1799,6 +1805,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
             before = signal.signal(signal.SIGUSR1, lambda *_: current[0].wake(b"o"))
             self.register()
         self.enter()
+        self.write(pager.FOCUS_ON)  # Herdr sends a key when the pane gets the focus.
         try:
             while True:
                 current[0].run_inside()
@@ -1806,6 +1813,7 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
                     break
                 current[0] = current[0].next_viewer
         finally:
+            self.write(pager.FOCUS_OFF)
             self.leave()
             if self.registry:
                 previews.unregister(self.registry)
@@ -1859,6 +1867,8 @@ class Viewer(Interact, outline.Navigate, pager.Pager):
         # git and bat start after the first frame, so the frame never waits.
         self.start_git()
         self.start_bat()
+        # The project tree of the tab follows the file that this viewer shows.
+        reveal.announce(self.home, self.path)
         self.loop()
 
     g_undo = None  # The place before g, so that g? can put it back.

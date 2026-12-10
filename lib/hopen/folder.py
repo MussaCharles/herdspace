@@ -27,7 +27,7 @@ UNITS = ("B", "K", "M", "G", "T")
 HELP = (("j k", "move down, up"), ("Enter l →", "open the file or folder"), ("h ← Backspace -", "up a folder"),
         ("space b", "page down, up"), ("d u", "half page down, up"), ("g G", "top, end"),
         ("/", "search the names"), ("n N", "next, previous match"), ("Esc", "clear the search"),
-        ("i", "show or hide the ignored files"), ("click", "choose a row, again: open it"), ("click path", "go to a folder of the path"),
+        ("i", "show or hide the ignored files"), ("click", "open a file, or go into a folder"), ("click path", "go to a folder of the path"),
         ("e", "edit the file"), ("r", "load again"), ("q", "quit"), ("F1 ?", "this help"))
 
 
@@ -527,10 +527,9 @@ class FolderView(pager.Pager):
                 return
             k = self.top + row - 1 - self.head
             if row - self.head <= self.height and k < len(self.entries):
-                if k == self.cursor:
-                    self.open_entry()
-                else:
-                    self.cursor = k
+                # One click acts, as in lazygit: it chooses the row and opens it.
+                self.cursor = k
+                self.open_entry()
 
     def edit(self):
         """Open the chosen file, or this folder, in the editor, in the place of

@@ -8,7 +8,7 @@ from . import core
 ZSH = r'''#compdef hopen
 _hopen() {
   local -a options
-  options=(--all --list --templates --apply --convert --file --template --no-attach --trust --task --find --quick-open --quick-folder --grep --with-ignored --read --view --edit --ports --terminal --tree --tree-here --open --icons --breadcrumbs --scroll-past --diff --syntax-style --background --theme --palette --completion --version --help)
+  options=(--all --list --templates --apply --convert --file --template --no-attach --trust --task --find --quick-open --quick-folder --grep --with-ignored --read --view --edit --ports --terminal --tree --tree-here --open --icons --breadcrumbs --auto-reveal --scroll-past --diff --syntax-style --background --theme --palette --completion --version --help)
   case "${words[CURRENT-1]}" in
     --template | --apply) compadd -- ${(f)"$(hopen --complete templates 2>/dev/null)"}; return ;;
     --convert) compadd -- ${(f)"$(hopen --complete lists 2>/dev/null)"}; return ;;
@@ -16,7 +16,7 @@ _hopen() {
     --file | --read | --view | --edit) _files; return ;;
     --completion) compadd zsh bash; return ;;
     --icons) compadd on off auto; return ;;
-    --breadcrumbs) compadd on off; return ;;
+    --breadcrumbs|--auto-reveal) compadd on off; return ;;
     --scroll-past) compadd 0 1 3 5 10; return ;;
     --diff) compadd full colors strip; return ;;
     --syntax-style) compadd herdspace neovim lazygit; return ;;
@@ -41,7 +41,7 @@ _hopen() {
     --task) words="$(hopen --complete tasks 2>/dev/null)" ;;
     --completion) words=$'zsh\nbash' ;;
     --icons) words=$'on\noff\nauto' ;;
-    --breadcrumbs) words=$'on\noff' ;;
+    --breadcrumbs|--auto-reveal) words=$'on\noff' ;;
     --scroll-past) words=$'0\n1\n3\n5\n10' ;;
     --diff) words=$'full\ncolors\nstrip' ;;
     --syntax-style) words=$'herdspace\nneovim\nlazygit' ;;
@@ -50,7 +50,7 @@ _hopen() {
     --file | --read | --view | --edit) COMPREPLY=($(compgen -f -- "$cur")); return ;;
     *)
       case "$cur" in
-        -*) words=$'--all\n--list\n--templates\n--apply\n--convert\n--file\n--template\n--no-attach\n--trust\n--task\n--find\n--quick-open\n--quick-folder\n--grep\n--read\n--view\n--edit\n--ports\n--terminal\n--tree\n--tree-here\n--open\n--icons\n--breadcrumbs\n--scroll-past\n--diff\n--syntax-style\n--background\n--theme\n--palette\n--completion\n--version\n--help' ;;
+        -*) words=$'--all\n--list\n--templates\n--apply\n--convert\n--file\n--template\n--no-attach\n--trust\n--task\n--find\n--quick-open\n--quick-folder\n--grep\n--read\n--view\n--edit\n--ports\n--terminal\n--tree\n--tree-here\n--open\n--icons\n--breadcrumbs\n--auto-reveal\n--scroll-past\n--diff\n--syntax-style\n--background\n--theme\n--palette\n--completion\n--version\n--help' ;;
         */* | .*) COMPREPLY=($(compgen -d -- "$cur")); return ;;
         *) words="$(hopen --complete lists 2>/dev/null)" ;;
       esac

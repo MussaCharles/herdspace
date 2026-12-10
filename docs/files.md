@@ -231,7 +231,7 @@ Quick open for folders shows the chosen folder in this list by default. See [Qui
 | Move the cursor | `j`, `k`, the arrow keys, or the mouse wheel |
 | Move a page, or half a page | `Space` and `b`, or `d` and `u` |
 | Go to the first, or the last entry | `g`, `G` |
-| Show a file, or go into a folder | `Enter`, `l`, the right arrow key, or a click on the chosen entry |
+| Show a file, or go into a folder | `Enter`, `l`, the right arrow key, or a click on the entry |
 | Go to a folder of the path at the top | Click the folder |
 | Go up to the folder above | `h`, `Backspace`, `-`, the left arrow key, or the back button of a mouse |
 | Search the names, and go to the next or the previous match | `/`, then `n` or `N`. `Esc` clears the search. |
@@ -270,7 +270,7 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 | Go to the first, or the last row | `g`, `G` |
 | Open a folder, or go into an open folder | `l`, or the right arrow key |
 | Close a folder, or go to the folder above | `h`, or the left arrow key |
-| Open a file, or open or close a folder | `Enter`, or a click on the chosen row |
+| Open a file, or open or close a folder | `Enter`, or one click on the row |
 | Open the file in a pane of its own, that later `Enter` keys do not reuse | `p` |
 | Copy the path of the row, or the path from the top of the tree | `yp`, `yP` |
 | Open the file in a pane that you choose | `o` |
@@ -282,6 +282,14 @@ The tree shows at once, also in a large repository, and it never waits for git. 
 | Close the tree | `q` |
 
 `hopen --tree-here [FOLDER]` shows the tree in the current terminal, with no pane. Outside Herdr, the tree cannot open a file or a diff in another pane.
+
+### The project tree follows the viewer
+
+When a viewer of the same tab shows a file, the tree opens the folders down to that file, scrolls it into view, and puts its cursor on the row, as the Explorer of VS Code does with `explorer.autoReveal`. This holds for each way to show a file: from the tree, from quick open, from a search result, or from the folder view. It also holds when the focus moves to another viewer or reader pane of the tab: the tree follows the file of that pane. The focus stays where it is, so you can keep typing in the viewer. A file outside the tree changes nothing. In branch mode, the tree follows only a file that the branch changed.
+
+Run `hopen --auto-reveal off` to turn it off (or `on`), or choose "Layout: Make the project tree follow the file of the viewer, or not" in the palette. `hopen --auto-reveal` with no value shows the choice. `HOPEN_AUTO_REVEAL` in the environment wins over the saved choice, which is the file `~/.config/hopen/auto-reveal`. The default is `on`.
+
+A viewer or a reader writes only the path that it shows, to one small file for the tab in `~/.local/state/hopen/previews/`. It writes after its first frame, and again when its pane gets the focus (the viewer asks the terminal for focus reports, which Herdr sends). The tree looks at the time of that file in its idle check, one `stat` each half second, and reads the path only when the time changed. It never walks the repository.
 
 ### Git changes as colors
 

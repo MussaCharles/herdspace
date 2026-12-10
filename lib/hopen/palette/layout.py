@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import crumbs, diffview, icons, look, mode, panes, prefix, scrollpast, syntaxstyle, templates, terminal, treepane, ui
+from .. import crumbs, diffview, icons, look, mode, panes, prefix, reveal, scrollpast, syntaxstyle, templates, terminal, treepane, ui
 from . import then_wait
 
 # The text size belongs to the terminal on the computer of the person, not to
@@ -33,6 +33,11 @@ CRUMB_CHOICES = [
     ("off", "Hide the path, for one more line of text"),
 ]
 assert tuple(value for value, _ in CRUMB_CHOICES) == crumbs.CHOICES
+REVEAL_CHOICES = [
+    ("on", "The project tree follows the file that the viewer shows"),
+    ("off", "The project tree stays where it is"),
+]
+assert tuple(value for value, _ in REVEAL_CHOICES) == reveal.CHOICES
 
 
 def template_dir(home):
@@ -58,6 +63,8 @@ def items(ctx):
             "hopen --icons")
     ctx.add("breadcrumbs", "Layout", "Show or hide the path at the top of the viewer, the folder view, and the reader",
             f"hopen --breadcrumbs, now {crumbs.setting(ctx.home)}")
+    ctx.add("auto-reveal", "Layout", "Make the project tree follow the file of the viewer, or not",
+            f"hopen --auto-reveal, now {reveal.setting(ctx.home)}")
     ctx.add("scroll-past", "Layout", "Choose how many lines the viewer scrolls past the end of the file",
             f"hopen --scroll-past, now {scrollpast.lines(ctx.home)}")
     ctx.add("diff-colors", "Layout", "Choose how the viewer shows the git changes: with the deleted lines, as colors, or as a strip",
@@ -162,6 +169,18 @@ def path_header(ctx, action):
     return then_wait(ctx.self_path, "--breadcrumbs", pick)
 
 
+def tree_follow(ctx, action):
+    """Choose on or off for the tree that follows the viewer, and show the result."""
+    rows = "\n".join(f"{value}\t{label}" for value, label in REVEAL_CHOICES)
+    try:
+        pick = ui.choose("Project tree follows the viewer", rows)
+    except ui.NoItem:
+        pick = ""
+    if not pick:
+        return 0
+    return then_wait(ctx.self_path, "--auto-reveal", pick)
+
+
 def view_theme(ctx, action):
     """Choose a theme for the viewer, the folder view, the tree, and the reader
     (or herdr, to follow Herdr), with a sample of each, and show the result."""
@@ -214,6 +233,7 @@ ACTIONS = {
     "text-size": text_size,
     "icons": file_icons,
     "breadcrumbs": path_header,
+    "auto-reveal": tree_follow,
     "scroll-past": scroll_past,
     "diff-colors": diff_colors,
     "view-theme": view_theme,
