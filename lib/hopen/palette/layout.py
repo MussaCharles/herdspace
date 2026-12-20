@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-from .. import crumbs, diffview, icons, look, mode, panes, prefix, reveal, scrollpast, syntaxstyle, templates, terminal, treepane, ui
+from .. import arrange, crumbs, diffview, icons, look, mode, panes, prefix, reveal, scrollpast, syntaxstyle, templates, terminal, treepane, ui
 from . import then_wait
 
 # The text size belongs to the terminal on the computer of the person, not to
@@ -54,6 +54,12 @@ def items(ctx):
         key = prefix.now(ctx.home)
         ctx.add("split-right", "Layout", "Split right", f"{key} V")
         ctx.add("split-down", "Layout", "Split down", f"{key} -")
+        ctx.add("move-right", "Layout", "Move the pane to the right of its neighbor", "herdr pane move")
+        ctx.add("move-left", "Layout", "Move the pane to the left of its neighbor", "herdr pane move")
+        ctx.add("move-above", "Layout", "Move the pane above its neighbor", "herdr pane move")
+        ctx.add("move-below", "Layout", "Move the pane below its neighbor", "herdr pane move")
+        ctx.add("move-stack", "Layout", "Switch the direction of the stack: one above the other, or side by side",
+                "herdr pane move")
         ctx.add("zoom", "Layout", "Zoom the pane, or return", f"{key} Z")
         ctx.add("terminal", "Layout", "Show or hide the terminal below", f"Cmd+J, {key} T")
         ctx.add("tree", "Layout", "Show, focus, or hide the project tree on the left", f"Cmd+B, {key} E")
@@ -222,10 +228,22 @@ def viewer_background(ctx, action):
     return then_wait(ctx.self_path, "--background", pick)
 
 
+def move_pane(ctx, side):
+    """Move the pane that had the focus next to its neighbor. A reason that it
+    did nothing stays on the screen until a key."""
+    reason = arrange.move_next_to(ctx.pane, side)
+    return then_wait(print, reason) if reason else 0
+
+
 ACTIONS = {
     "apply:": lambda ctx, action: then_wait(ctx.self_path, "--apply", action[len("apply:"):]),
     "split-right": lambda ctx, action: panes.split_run(ctx.place, "right", ctx.dir),
     "split-down": lambda ctx, action: panes.split_run(ctx.place, "down", ctx.dir),
+    "move-right": lambda ctx, action: move_pane(ctx, "right"),
+    "move-left": lambda ctx, action: move_pane(ctx, "left"),
+    "move-above": lambda ctx, action: move_pane(ctx, "above"),
+    "move-below": lambda ctx, action: move_pane(ctx, "below"),
+    "move-stack": lambda ctx, action: move_pane(ctx, "stack"),
     "zoom": lambda ctx, action: panes.herdr_run("pane", "zoom", "--pane", ctx.pane, "--toggle"),
     "terminal": lambda ctx, action: terminal.toggle(ctx.home, ctx.place, ctx.dir),
     "tree": lambda ctx, action: treepane.toggle(ctx.home, ctx.place, ctx.dir),
