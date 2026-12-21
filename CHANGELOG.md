@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.36.1] - 2026-12-21
+
 ### Fixed
 
 - The palette actions "Layout: Move the pane ..." and "Layout: Switch the direction of the stack" did nothing, because Herdr does not move a pane inside its own tab. They now move the pane through a new tab, and "Switch the direction of the stack" keeps the order of the two panes (#580).
@@ -731,7 +733,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.36.0...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.36.1...HEAD
+[0.36.1]: https://github.com/MussaCharles/herdspace/compare/0.36.0...0.36.1
 [0.36.0]: https://github.com/MussaCharles/herdspace/compare/0.35.1...0.36.0
 [0.35.1]: https://github.com/MussaCharles/herdspace/compare/0.35.0...0.35.1
 [0.35.0]: https://github.com/MussaCharles/herdspace/compare/0.34.0...0.35.0
