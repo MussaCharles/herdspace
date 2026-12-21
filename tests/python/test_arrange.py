@@ -1,6 +1,7 @@
 """Move a pane next to its neighbor: the choice of the neighbor and of the
 side. Herdr is not called."""
 import unittest
+from unittest import mock
 
 import helpers  # noqa: F401  (puts lib/ on sys.path)
 from hopen import arrange
@@ -35,15 +36,36 @@ class ArrangeTest(unittest.TestCase):
 
     def test_stack_becomes_a_row_and_back(self):
         self.assertEqual(arrange.stack_side(STACK), "right")
-        self.assertEqual(arrange.stack_side(ROW), "below")
+        self.assertEqual(arrange.stack_side(ROW), "above")
+        # The order stays: top goes left, left goes top.
+        self.assertEqual(arrange.stack_side(dict(STACK, focused_pane_id="a")), "left")
+        self.assertEqual(arrange.stack_side(dict(ROW, focused_pane_id="b")), "below")
         self.assertIsNone(arrange.stack_side(THREE))
 
     def test_herdr_moves_only_right_and_down(self):
-        self.assertEqual(arrange.move_args("right", "f", "n"), ["f", "--target-pane", "n", "--split", "right"])
-        self.assertEqual(arrange.move_args("below", "f", "n"), ["f", "--target-pane", "n", "--split", "down"])
+        self.assertEqual(arrange.move_args("right", "f", "n"), ("f", "n", "right"))
+        self.assertEqual(arrange.move_args("below", "f", "n"), ("f", "n", "down"))
         # Left and above move the neighbor onto the focused pane.
-        self.assertEqual(arrange.move_args("left", "f", "n"), ["n", "--target-pane", "f", "--split", "right"])
-        self.assertEqual(arrange.move_args("above", "f", "n"), ["n", "--target-pane", "f", "--split", "down"])
+        self.assertEqual(arrange.move_args("left", "f", "n"), ("n", "f", "right"))
+        self.assertEqual(arrange.move_args("above", "f", "n"), ("n", "f", "down"))
+
+    def test_move_goes_through_a_new_tab(self):
+        # Herdr 0.9.5 answers "same_tab" to a move inside the tab, so the pane
+        # goes to a new tab first and then back next to the target.
+        calls = []
+        moved = '{"result": {"move_result": {"changed": true}}}'
+        with mock.patch.object(arrange.panes, "herdr", side_effect=lambda *a: calls.append(a) or moved):
+            arrange.move_pane("w1:p2", "w1:p1", "right", "w1:t1")
+        self.assertEqual(calls, [
+            ("pane", "move", "w1:p2", "--new-tab", "--no-focus"),
+            ("pane", "move", "w1:p2", "--tab", "w1:t1", "--split", "right", "--target-pane", "w1:p1", "--no-focus"),
+        ])
+
+    def test_move_that_herdr_refuses_fails(self):
+        refused = '{"result": {"move_result": {"changed": false, "reason": "same_tab"}}}'
+        with mock.patch.object(arrange.panes, "herdr", return_value=refused):
+            with self.assertRaises(arrange.core.Fail):
+                arrange.move_pane("w1:p2", "w1:p1", "right", "w1:t1")
 
 
 if __name__ == "__main__":

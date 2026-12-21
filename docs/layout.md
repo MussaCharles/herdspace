@@ -60,7 +60,7 @@ A swap never changes the direction of a stack. Herdr has no key for that, so the
 | Layout: Move the pane below its neighbor | The pane goes below its neighbor. |
 | Layout: Switch the direction of the stack | Two panes, one above the other, become side by side. Run it again to go back. It needs a tab with exactly two panes. |
 
-With two panes, the neighbor is the other pane. With more panes, the neighbor is the nearest pane on the opposite side (for "right", the nearest pane on the left), or the nearest pane if none is there. The actions use `herdr pane move`, which moves a pane only to the right of or below another pane. For "left" and "above", the neighbor moves onto the focused pane.
+With two panes, the neighbor is the other pane. With more panes, the neighbor is the nearest pane on the opposite side (for "right", the nearest pane on the left), or the nearest pane if none is there. The actions use `herdr pane move`, which moves a pane only to the right of or below another pane. For "left" and "above", the neighbor moves onto the focused pane. Herdr does not move a pane inside its own tab, so the pane goes to a new tab first and then back next to the other pane. The pane keeps its program and its text, and the focus stays on it. "Switch the direction of the stack" keeps the order: the top pane goes to the left, and the left pane goes to the top.
 
 Each swap needs the prefix again. The prefix ends after one command. Thus, a `shift+h` with no prefix types `H` in the pane.
 

@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- The palette actions "Layout: Move the pane ..." and "Layout: Switch the direction of the stack" did nothing, because Herdr does not move a pane inside its own tab. They now move the pane through a new tab, and "Switch the direction of the stack" keeps the order of the two panes (#580).
+
 ## [0.36.0] - 2026-12-21
 
 ### Added
