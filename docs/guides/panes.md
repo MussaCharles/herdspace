@@ -25,10 +25,10 @@ A swap only trades the places of two panes. To change the direction of a stack, 
 
 1. Put the focus on the pane that you want to move.
 2. Press `Cmd+Shift+P` on a Mac, or `Ctrl+Shift+P` on Linux, to open the palette.
-3. Choose "Layout: Switch the direction of the stack". Two panes, one above the other, become side by side. Run it again to go back.
+3. Choose "Layout: Switch the direction of the stack". Two panes, one above the other, become side by side. The top pane goes to the left. Run it again to go back.
 4. To choose the side yourself, use "Layout: Move the pane to the right of its neighbor", or the actions for left, above, and below.
 
-The focus stays on the pane that you moved. See [Move a pane next to its neighbor](../layout.md#move-a-pane-next-to-its-neighbor).
+The focus stays on the pane that you moved, and its program continues to run. See [Move a pane next to its neighbor](../layout.md#move-a-pane-next-to-its-neighbor).
 
 ## Use tabs and workspaces
 
