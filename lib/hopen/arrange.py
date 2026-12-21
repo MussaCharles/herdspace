@@ -4,6 +4,11 @@ becomes a row of panes, and back.
 Herdr moves a pane only to the right of or below a target pane. To put the
 focused pane on the left of or above its neighbor, the neighbor moves onto
 the focused pane instead.
+
+Herdr 0.9.5 does not move a pane inside its own tab: "pane move" answers
+"changed": false with the reason "same_tab". So the pane goes to a new tab
+first, and then back to its tab, next to the target pane. Herdr removes the
+empty tab. The pane keeps its id, its program, and its text.
 """
 import json
 
@@ -41,28 +46,48 @@ def choose_neighbor(layout, side):
 
 
 def stack_side(layout):
-    """The side for "switch the direction of the stack": "right" when the
-    focused pane is above or below the other pane, and "below" when it is
-    beside it. None unless the tab has exactly two panes."""
+    """The side for "switch the direction of the stack". The order stays: a
+    pane on top goes to the left, a pane at the bottom goes to the right, a
+    pane on the left goes to the top, and a pane on the right goes to the
+    bottom. None unless the tab has exactly two panes."""
     centers = _rects(layout)
     here = layout.get("focused_pane_id")
     if len(centers) != 2 or here not in centers:
         return None
     other = next(c for pane, c in centers.items() if pane != here)
     (hx, hy), (ox, oy) = centers[here], other
-    return "right" if abs(oy - hy) > abs(ox - hx) else "below"
+    if abs(oy - hy) > abs(ox - hx):
+        return "left" if hy < oy else "right"
+    return "above" if hx < ox else "below"
 
 
 def move_args(side, focused, neighbor):
-    """The arguments of "herdr pane move" for SIDE: the pane that moves, the
-    pane that it goes next to, and the split."""
+    """The pane that moves, the pane that it goes next to, and the split of
+    "herdr pane move" for SIDE."""
     if side == "right":
-        return [focused, "--target-pane", neighbor, "--split", "right"]
+        return focused, neighbor, "right"
     if side == "below":
-        return [focused, "--target-pane", neighbor, "--split", "down"]
+        return focused, neighbor, "down"
     if side == "left":
-        return [neighbor, "--target-pane", focused, "--split", "right"]
-    return [neighbor, "--target-pane", focused, "--split", "down"]
+        return neighbor, focused, "right"
+    return neighbor, focused, "down"
+
+
+def _moved(output):
+    """True when the output of "herdr pane move" says that the pane moved."""
+    try:
+        return bool(json.loads(output).get("result", {}).get("move_result", {}).get("changed"))
+    except ValueError:
+        return False
+
+
+def move_pane(mover, target, split, tab):
+    """Put MOVER next to TARGET in TAB, with SPLIT "right" or "down"."""
+    if not _moved(panes.herdr("pane", "move", mover, "--new-tab", "--no-focus")):
+        raise core.Fail("Herdr did not move the pane.")
+    if not _moved(panes.herdr("pane", "move", mover, "--tab", tab, "--split", split,
+                              "--target-pane", target, "--no-focus")):
+        raise core.Fail("Herdr did not move the pane back to its tab. It is in a new tab.")
 
 
 def read_layout(pane):
@@ -87,7 +112,9 @@ def move_next_to(pane, side):
     neighbor = choose_neighbor(layout, side)
     if neighbor is None:
         return "  There is no other pane in this tab."
-    if panes.herdr_run("pane", "move", *move_args(side, pane, neighbor), "--no-focus") != 0:
-        raise core.Fail("Herdr did not move the pane.")
+    tab = layout.get("tab_id")
+    if not tab:
+        return "  Herdr did not show the tab of the pane."
+    move_pane(*move_args(side, pane, neighbor), tab)
     panes.focus_pane(pane)
     return ""
