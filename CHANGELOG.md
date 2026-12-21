@@ -4,6 +4,8 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-21
+
 ### Added
 
 - Palette actions to move the focused pane to the right of, left of, above, or below its neighbor, and "Layout: Switch the direction of the stack", which changes two panes from one above the other to side by side, and back (#577).
@@ -725,7 +727,8 @@ The first release of herdspace.
 - `install.md` has steps that a coding agent follows to do the setup.
 - Guides for setup, SSH, templates, WSL, updating, and testing.
 
-[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.35.1...HEAD
+[Unreleased]: https://github.com/MussaCharles/herdspace/compare/0.36.0...HEAD
+[0.36.0]: https://github.com/MussaCharles/herdspace/compare/0.35.1...0.36.0
 [0.35.1]: https://github.com/MussaCharles/herdspace/compare/0.35.0...0.35.1
 [0.35.0]: https://github.com/MussaCharles/herdspace/compare/0.34.0...0.35.0
 [0.34.0]: https://github.com/MussaCharles/herdspace/compare/0.33.0...0.34.0
