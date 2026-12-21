@@ -107,6 +107,7 @@ These keys of Herdr also work with the prefix, and herdspace does not change the
 | Move to the pane on the left, below, above, or on the right | `Alt+Space`, then `H`, `J`, `K`, or `L` |
 | Zoom the pane, or return | `Alt+Space`, then `Z` |
 | Swap the pane with the pane on a side | `Alt+Space`, then `Shift+H`, `Shift+J`, `Shift+K`, or `Shift+L` |
+| Move the pane next to its neighbor, or switch the direction of a stack | No key. Use the palette actions "Layout: Move the pane ..." and "Layout: Switch the direction of the stack" |
 | Resize mode | `Alt+Space`, then `R` |
 | Go to tab 1 to 9 | `Alt+Space`, then `1` to `9` |
 | New workspace, or new worktree for an agent | `Alt+Space`, then `Shift+N` or `Shift+G` |

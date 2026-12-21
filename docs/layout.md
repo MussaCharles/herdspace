@@ -48,6 +48,20 @@ A swap moves the focused pane, with its program, to the place of its neighbor. T
 
 The focus moves with the pane. Thus, a second `alt+space`, `shift+h` moves the same pane one more place to the left. When the pane is at the left edge, the key does nothing. To move the pane back, press `alt+space`, `shift+l`.
 
+### Move a pane next to its neighbor
+
+A swap never changes the direction of a stack. Herdr has no key for that, so the palette has actions in the Layout group. Each one acts on the pane that had the focus before the palette opened, and the focus stays on that pane.
+
+| Palette action | Result |
+|----------------|--------|
+| Layout: Move the pane to the right of its neighbor | The pane goes to the right of its neighbor. |
+| Layout: Move the pane to the left of its neighbor | The pane goes to the left of its neighbor. |
+| Layout: Move the pane above its neighbor | The pane goes above its neighbor. |
+| Layout: Move the pane below its neighbor | The pane goes below its neighbor. |
+| Layout: Switch the direction of the stack | Two panes, one above the other, become side by side. Run it again to go back. It needs a tab with exactly two panes. |
+
+With two panes, the neighbor is the other pane. With more panes, the neighbor is the nearest pane on the opposite side (for "right", the nearest pane on the left), or the nearest pane if none is there. The actions use `herdr pane move`, which moves a pane only to the right of or below another pane. For "left" and "above", the neighbor moves onto the focused pane.
+
 Each swap needs the prefix again. The prefix ends after one command. Thus, a `shift+h` with no prefix types `H` in the pane.
 
 `tests/verify-server.sh` presses these keys in a real Herdr client, with three panes in a row, and makes sure that each swap moves the pane.

@@ -4,6 +4,10 @@ All notable changes to herdspace are in this file. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- Palette actions to move the focused pane to the right of, left of, above, or below its neighbor, and "Layout: Switch the direction of the stack", which changes two panes from one above the other to side by side, and back (#577).
+
 ## [0.35.1] - 2026-12-10
 
 ### Changed
